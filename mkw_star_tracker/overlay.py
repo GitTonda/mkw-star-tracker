@@ -167,7 +167,9 @@ class Overlay:
         root.configure(bg=self.bg)
         self._set_alpha()
         self._screen = self._screen_box()
-        if self.cfg.get("manual_pos"):
+        self._game = None          # gamewin.GameWindow: the overlay sits on the game's screen and desktop
+        self._mapped_on = None     # the desktop the overlay was last shown on
+        if self.cfg.get("manual_pos") and self.cfg.get("rel_x") is None:
             root.geometry(f"+{int(self.cfg['x'])}+{int(self.cfg['y'])}")
 
         sans = _pick(set(tkfont.families(root)), SANS)
@@ -281,7 +283,7 @@ class Overlay:
         config.save(self.cfg)
 
     def reset_layout(self) -> None:
-        for k in ("x", "y", "scale", "manual_pos"):
+        for k in ("x", "y", "scale", "manual_pos", "rel_x", "rel_y"):
             self.cfg[k] = config.DEFAULTS[k]
         self._apply_scale()
         self._last = self._size = None
@@ -311,6 +313,11 @@ class Overlay:
         if self._drag and (self.root.winfo_x(), self.root.winfo_y()) != self._drag_from:
             self.cfg["x"], self.cfg["y"] = self.root.winfo_x(), self.root.winfo_y()
             self.cfg["manual_pos"] = True
+            g = self._game
+            if g:  # remember where it is on the game, so it follows the game to other screens
+                self.cfg["rel_x"], self.cfg["rel_y"] = self.cfg["x"] - g.x, self.cfg["y"] - g.y
+            else:
+                self.cfg["rel_x"] = self.cfg["rel_y"] = None
         self._drag = self._resize = None
         config.save(self.cfg)
 
@@ -342,9 +349,56 @@ class Overlay:
         else:
             self.root.destroy()
 
+    def follow(self, game) -> None:
+        """Sit on the game: same screen, same desktop. `game` is a gamewin.GameWindow, or None
+        if the game window can't be found (then: the top of the screen, as before)."""
+        moved = (game.rect if game else None) != (self._game.rect if self._game else None)
+        self._game = game
+        if moved and self._size and self.visible:
+            self._place(*self._size)
+        # Some compositors (Hyprland, sway) keep an overlay on the desktop that was showing when it
+        # appeared. If the game is on another desktop, show it again once that desktop is on screen.
+        if (self.visible and not self.managed and game and game.desktop is not None and game.showing
+                and game.desktop != self._mapped_on):
+            self._mapped_on = game.desktop
+            self.root.withdraw()
+            self.root.deiconify()
+            self._next_lift = 0.0
+
+    def follow_game(self, every: float = 1.0) -> None:
+        """Look for the game's window about once a second (cheap) and follow it."""
+        now = time.monotonic()
+        if now < getattr(self, "_next_follow", 0.0) or self.session is None:
+            return
+        self._next_follow = now + every
+        from . import gamewin
+        d = self.session.dolphin
+        self.follow(gamewin.find(d.pid) if d.hooked else None)
+
+    def _place(self, w: int, h: int) -> None:
+        """Size, and position unless the window manager does that (--managed)."""
+        if self.managed:
+            self.root.geometry(f"{int(w)}x{int(h)}")
+            return
+        g = self._game
+        if self.cfg.get("manual_pos"):
+            if g and self.cfg.get("rel_x") is not None:  # where you put it, on the game's window
+                x = g.x + min(max(int(self.cfg["rel_x"]), 0), max(g.w - w, 0))
+                y = g.y + min(max(int(self.cfg["rel_y"]), 0), max(g.h - h, 0))
+            else:
+                x, y = int(self.cfg["x"]), int(self.cfg["y"])
+        elif g:  # centred at the top of the game (its screen, when it's fullscreen)
+            x, y = g.x + (g.w - w) // 2, g.y + self.u(10)
+        else:
+            mx, my, mw, _ = self._screen
+            x, y = mx + (mw - w) // 2, my + self.u(10)
+        self.root.geometry(f"{int(w)}x{int(h)}+{int(x)}+{int(y)}")
+
     def show(self) -> None:
         if not self.visible:
             self.visible = True
+            g = self._game
+            self._mapped_on = g.desktop if g and g.showing else None
             self._fade(0)
             self.root.deiconify()
             self._size = None  # re-apply geometry once mapped again
@@ -723,11 +777,7 @@ class Overlay:
         c.configure(width=w, height=h)
         if (w, h) != self._size:  # override-redirect windows don't auto-resize everywhere
             self._size = (w, h)
-            if self.cfg.get("manual_pos") or self.managed:
-                self.root.geometry(f"{int(w)}x{int(h)}")
-            else:  # centred at the top of the screen until you move it
-                mx, my, mw, _ = self._screen
-                self.root.geometry(f"{int(w)}x{int(h)}+{int(mx + (mw - w) // 2)}+{int(my + u(10))}")
+            self._place(w, h)
 
     def update(self, v: View) -> None:
         """Draw a view; also re-assert topmost now and then."""
@@ -743,6 +793,7 @@ class Overlay:
 
     def tick(self) -> None:
         v = self.session.poll()
+        self.follow_game()
         self.update(v)
         # Poll fast only while a race is running; menus and loading screens are slow.
         self.root.after(self.interval if v.live else 500, self.tick)

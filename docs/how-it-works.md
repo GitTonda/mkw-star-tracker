@@ -92,6 +92,13 @@ The overlay is built to stay out of the game's way:
 - **Priority**: it runs at lowered CPU priority (`nice 10` / below-normal on Windows).
 - **Measured**: about 1.3% of one CPU core during a race.
 
+## Multiple screens and desktops
+The overlay follows the game. About once a second while you race it looks up Dolphin's game window and sits centred at the top of it: on the game's screen, whether Dolphin is fullscreen or a window. If you drag the overlay, it remembers where it is on the game window, so it keeps that spot when the game moves to another screen.
+
+How it finds the window: Hyprland's IPC socket, `swaymsg` on sway, Xlib on any X11 desktop (KDE, GNOME, Xfce, i3…), and the window list on Windows. On Hyprland and sway, which keep an overlay on the workspace it first appeared on, it shows itself again on the game's workspace as soon as that workspace is on screen. On X11 and Windows the overlay is on every desktop anyway. Elsewhere (macOS, or Dolphin running as a native Wayland window outside Hyprland and sway) it sits at the top of the main screen.
+
+On Windows, Dolphin's *exclusive* fullscreen (Graphics → General → "Use Exclusive Fullscreen", off by default) draws over every other window, the overlay included. Leave it off.
+
 ## Window managers
 The default overlay is a borderless "override-redirect" window. Every window manager, tiling ones included (i3, bspwm, dwm, Hyprland and sway through XWayland), leaves it unmanaged: it isn't tiled, it stays where it's put, and it stays on top. If that doesn't work for you, use `--managed` and add a rule matching the window **title** `mkw-star-tracker` (Tk changes the class to `Mkw-star-tracker`):
 

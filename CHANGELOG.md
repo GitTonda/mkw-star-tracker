@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0
+
+- The overlay now follows the game: it sits at the top of Dolphin's game window, on whichever screen and desktop that is, fullscreen or windowed. If you move the overlay, it keeps that spot on the game.
+- Fixed: the overlay never appeared if Star Tracker was opened before Mario Kart Wii had finished booting.
+- The Getting started checklist now spots the game reliably.
+
 ## 1.0.0
 
 First public release.

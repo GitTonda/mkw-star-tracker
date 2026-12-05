@@ -8,7 +8,8 @@ from pathlib import Path
 
 DEFAULTS = {"x": 0, "y": 0, "manual_pos": False, "scale": 1.0, "alpha": 0.9, "expanded": False,
             "save_path": None, "auto_overlay": True,
-            "update_checks": True, "skip_version": None}
+            "update_checks": True, "skip_version": None,
+            "rel_x": None, "rel_y": None}
 
 
 def config_path() -> Path:

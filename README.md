@@ -42,7 +42,7 @@ Reading the overlay:
 - **The bar**: the line is the time limit for 250, the dot is where you're heading. Left of the line is good.
 - **The stars** on the right: one per race. Gold means that race is secured.
 
-Drag the overlay to move it, drag its bottom-right corner to resize it, right-click it for more.
+The overlay goes wherever the game is: the same screen and desktop, fullscreen or windowed. Drag it to move it, drag its bottom-right corner to resize it, right-click it for more.
 
 ## Updates
 When a new version is out, a banner appears in the stats window. Press **Update now**, then **Restart now**. Your history and settings stay. If the new version doesn't start, Star Tracker goes back to the one you had. You can also go back yourself in **Settings** (the gear, top right).
@@ -52,7 +52,7 @@ Star Tracker checks for updates once a day by asking GitHub for the latest versi
 ## Questions
 
 **The overlay doesn't show up.**
-It appears during Grand Prix races. Check the *Overlay during races* switch at the top of the stats window. If you moved it off-screen, open Settings and press *Reset size and position*.
+It appears during Grand Prix races. Check the *Overlay during races* switch at the top of the stats window. On Windows, keep Dolphin's *Use Exclusive Fullscreen* setting off (it's off by default): exclusive fullscreen hides every other window. If you moved it off-screen, open Settings and press *Reset size and position*.
 
 **It says "Waiting for Dolphin" while Dolphin is open.**
 Start the game, not just Dolphin. On Windows, if you run Dolphin as administrator, run Star Tracker as administrator too.

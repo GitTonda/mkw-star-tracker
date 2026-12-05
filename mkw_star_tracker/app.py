@@ -191,6 +191,7 @@ class App:
         auto = bool(self.cfg.get("auto_overlay", True))
         want = auto and not self._suppress_until_menu and (v.header or now - self._last_in_race < HIDE_AFTER_S)
         if want:
+            self.overlay.follow_game()  # same screen and desktop as the game
             self.overlay.show()
             self.overlay.update(v)
         else:
