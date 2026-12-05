@@ -21,7 +21,8 @@ jobs:
         name: Tag matches __version__
         run: |
           v=$(python -c "import mkw_star_tracker as m; print(m.__version__)")
-          [ "v$v" = "$GITHUB_REF_NAME" ] || { echo "Tag $GITHUB_REF_NAME doesn't match __version__ $v"; exit 1; }
+          tag="${GITHUB_REF_NAME%%-*}"  # a test build v1.0.0-rc1 builds __version__ 1.0.0
+          [ "v$v" = "$tag" ] || { echo "Tag $GITHUB_REF_NAME doesn't match __version__ $v"; exit 1; }
           echo "version=$v" >> "$GITHUB_OUTPUT"
 
   windows:
