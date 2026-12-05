@@ -2,6 +2,7 @@
 cup ends, never while racing."""
 from __future__ import annotations
 
+import json
 import sqlite3
 import time
 from dataclasses import dataclass
@@ -39,6 +40,19 @@ CREATE TABLE IF NOT EXISTS races (
     UNIQUE (cup_id, race_number)
 );
 CREATE INDEX IF NOT EXISTS races_course ON races(course);
+-- where things went wrong: a thinned driving line and placed events, per race
+CREATE TABLE IF NOT EXISTS race_traces (
+    cup_id INTEGER NOT NULL REFERENCES cups(id),
+    race_number INTEGER NOT NULL,
+    course INTEGER NOT NULL,
+    engine_class INTEGER NOT NULL,
+    mirror INTEGER NOT NULL DEFAULT 0,
+    finished_at REAL NOT NULL,
+    path TEXT NOT NULL,      -- JSON [[x, z], ...]
+    events TEXT NOT NULL,    -- JSON [[kind, x, z, lap, points, count], ...]
+    PRIMARY KEY (cup_id, race_number)
+);
+CREATE INDEX IF NOT EXISTS race_traces_course ON race_traces(course, mirror);
 """
 
 
@@ -121,6 +135,40 @@ class History:
              r.hidden_game, r.race_frames, r.frames_in_first, r.walls, r.hits, r.falls,
              r.offroad_frames, r.mini_turbos, r.item_hits, int(r.rocket), r.ai_bonus))
         self.db.commit()
+
+    def add_trace(self, cup_id: int, race_number: int, course: int, engine_class: int, mirror: bool,
+                  trace) -> None:
+        self.db.execute(
+            "INSERT OR REPLACE INTO race_traces (cup_id, race_number, course, engine_class, mirror, finished_at, "
+            "path, events) VALUES (?,?,?,?,?,?,?,?)",
+            (cup_id, race_number, course, engine_class, int(mirror), time.time(),
+             json.dumps(trace.path, separators=(",", ":")),
+             json.dumps([e.as_list() for e in trace.events], separators=(",", ":"))))
+        self.db.commit()
+
+    def traces(self, course: int, mirror: bool = False, engine_class: int | None = None,
+               limit: int = 30) -> list[tuple[list, list]]:
+        """The latest races on a course that have a map: [(path, [Event, ...]), ...], newest first.
+        50cc, 100cc and 150cc share a layout; Mirror is its own map."""
+        from .trace import Event
+        q, args = "SELECT path, events FROM race_traces WHERE course = ? AND mirror = ?", [course, int(mirror)]
+        if engine_class is not None:
+            q += " AND engine_class = ?"
+            args.append(engine_class)
+        q += " ORDER BY finished_at DESC LIMIT ?"
+        args.append(limit)
+        out = []
+        for r in self.db.execute(q, args).fetchall():
+            try:
+                out.append((json.loads(r["path"]), [Event.from_list(e) for e in json.loads(r["events"])]))
+            except (ValueError, IndexError, TypeError):
+                continue
+        return out
+
+    def mapped_courses(self) -> dict[tuple[int, bool], int]:
+        """(course, mirror) -> races with a map."""
+        return {(r[0], bool(r[1])): r[2] for r in self.db.execute(
+            "SELECT course, mirror, COUNT(*) FROM race_traces GROUP BY course, mirror")}
 
     def finish_cup(self, cup_id: int, status: str, hidden_total: int | None = None,
                    points_total: int | None = None, final_rank: int | None = None) -> None:
@@ -224,6 +272,9 @@ class Recorder:
                     falls=st.falls if st else 0, offroad_frames=st.offroad_frames if st else 0,
                     mini_turbos=st.mini_turbos if st else 0, item_hits=st.item_hits if st else 0,
                     rocket=bool(st and st.rocket_start), ai_bonus=st.ai_bonus if st else 0))
+                if res.trace is not None:
+                    cup, eclass, mirror = key
+                    self.h.add_trace(self.cup_id, res.race_number, res.course_id, eclass, mirror, res.trace)
             elif kind == "cup_done":
                 self._close("complete", hidden_total=ev[1], points_total=ev[2], final_rank=ev[3])
             elif kind == "cup_abandoned":

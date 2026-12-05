@@ -208,6 +208,37 @@ h1 .accent{color:var(--md-primary)} h1 .muted{color:var(--md-on-surface-variant)
 .course .row span:first-child{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .course .cls{color:var(--md-outline);font-weight:400;margin-left:6px;font-size:13px}
 .course .row b{color:var(--md-on-secondary-container);font-weight:600}
+button.course{width:100%;border:0;text-align:left;cursor:pointer;color:inherit;font:inherit;transition:background 200ms var(--ease)}
+button.course:hover{background:var(--md-surface-container-high)}
+.course .maptag{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--md-primary);font-weight:500}
+.course .maptag svg{width:14px;height:14px}
+
+/* ---------- course map ---------- */
+dialog.sheet.mapdlg{width:min(980px,calc(100vw - 32px));max-height:92vh}
+.map-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.map-wrap{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(240px,1fr);gap:16px;align-items:start}
+@media (max-width:760px){.map-wrap{grid-template-columns:1fr}}
+.map{position:relative;border-radius:24px;background:var(--md-surface-container);padding:12px}
+.map svg{display:block;width:100%;height:auto;max-height:62vh}
+.map .line{fill:none;stroke:var(--md-outline-variant);stroke-linecap:round;stroke-linejoin:round}
+.map .line.top{stroke:var(--md-surface-container-highest)}
+.map .start{fill:var(--md-on-surface)}
+.map .spot{fill:var(--md-error);opacity:.16;transition:opacity 200ms var(--ease)}
+.map .spot.on{opacity:.38}
+.map .spotn{font-size:30px;font-weight:700;fill:var(--md-on-surface);text-anchor:middle;dominant-baseline:central;paint-order:stroke;stroke:var(--md-surface-container);stroke-width:8px}
+.map .ev{stroke:var(--md-surface-container);stroke-width:3}
+.k-wall{fill:var(--md-error)} .k-hit{fill:var(--md-tight)} .k-fall{fill:var(--md-tertiary)} .k-offroad{fill:var(--md-secondary)} .k-first{fill:none!important;stroke:var(--md-primary)!important;stroke-width:4!important}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;color:var(--md-on-surface-variant);margin-top:10px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend svg{width:14px;height:14px}
+.spots{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.spots li{display:grid;grid-template-columns:32px 1fr auto;gap:2px 10px;align-items:center;padding:10px 12px;border-radius:16px;background:var(--md-surface-container);cursor:default}
+.spots li:hover,.spots li.on{background:var(--md-surface-container-high)}
+.spots .n{width:28px;height:28px;border-radius:999px;background:var(--md-error-container);color:var(--md-on-error-container);font-weight:700;display:flex;align-items:center;justify-content:center;grid-row:span 2}
+.spots .t{font-size:14px;color:var(--md-on-surface-variant);grid-column:2/4}
+.spots b{font-weight:500}
+.spots .p{color:var(--md-error);font-weight:600;font-variant-numeric:tabular-nums}
+.map-empty{padding:32px;border-radius:24px;background:var(--md-surface-container);color:var(--md-on-surface-variant)}
 .meter{position:relative;height:8px}
 .meter .fill,.meter .rest{position:absolute;top:0;height:8px;border-radius:4px}
 .meter .fill{left:0;transform-origin:left;animation:grow 1s var(--ease-dec) both}
@@ -332,6 +363,7 @@ dialog.sheet.center[open]{animation:rise 400ms var(--ease-dec) both}
   <section id="tt" class="reveal"></section>
 </main>
 <dialog class="sheet" id="settings" aria-labelledby="settingsTitle"><div class="sheet-in" id="settingsBody"></div></dialog>
+<dialog class="sheet center mapdlg" id="mapDlg" aria-labelledby="mapTitle"><div class="sheet-in" id="mapBody"></div></dialog>
 <dialog class="sheet center" id="notesDlg" aria-labelledby="notesTitle"><div class="sheet-in" id="notesBody"></div></dialog>
 <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
 <canvas id="confetti" aria-hidden="true"></canvas>
@@ -630,11 +662,12 @@ function renderCourses() {
     return html + `<div class="courses">` + rows.map((k, i) => {
       const pct = Math.max(2, Math.min(100, Math.round(k.average / 250 * 100)));
       const col = k.average >= 250 ? "var(--md-pace)" : k.average >= 200 ? "var(--md-tight)" : "var(--md-error)";
-      return `<div class="course" style="animation-delay:${i * 60}ms"><div class="mini">${postcard(k.course_id, {animate: false})}</div><div class="c">
+      const mapped = (k.mapped || 0) + (k.mapped_mirror || 0);
+      return `<button class="course" data-map="${k.course_id}" data-mirror="${!k.mapped && k.mapped_mirror ? 1 : 0}" aria-label="Map of ${esc(k.course)}" style="animation-delay:${i * 60}ms"><div class="mini">${postcard(k.course_id, {animate: false})}</div><div class="c">
         <div class="row"><span>${esc(k.course)}<span class="cls">${CLASSES[k.cls]}</span></span><b class="num">${Math.round(k.average)}</b></div>
         <div class="meter" role="img" aria-label="Average ${Math.round(k.average)} of 250"><div class="fill" style="width:calc(${pct}% - ${pct < 100 ? 3 : 0}px);background:${col};animation-delay:${i * 60}ms"></div>
           ${pct < 100 ? `<div class="rest" style="width:calc(${100 - pct}% - 3px)"></div><div class="stop"></div>` : ""}</div>
-        ${k.leak ? `<span class="leak">${esc(k.leak)} −${Math.round(k.leak_pts)}</span>` : ""}</div></div>`;
+        <div class="row">${k.leak ? `<span class="leak">${esc(k.leak)} −${Math.round(k.leak_pts)}</span>` : "<span></span>"}${mapped ? `<span class="maptag"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6-5.6-6-11a6 6 0 0 1 12 0c0 5.4-6 11-6 11z" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="12" cy="10" r="2.2" fill="currentColor"/></svg> Map</span>` : ""}</div></div></button>`;
     }).join("") + `</div>`;
   });
 }
@@ -818,11 +851,83 @@ async function copyDiagnostics(btn) {
   toast("Diagnostics copied. Paste them into your message.", CHECK.replace('width="16" height="16"', 'width="28" height="28"').replace("<path", '<path stroke="var(--md-primary)"'));
 }
 
+// ---------- course map: where the points go, on the track ----------
+const MAP_KINDS = ["wall", "hit", "fall", "offroad", "first"];
+let mapReq = null, mapData = null, mapHistKey = "";
+function mapMark(kind, x, y, r) {
+  if (kind === "wall") return `<rect class="ev k-wall" x="${x - r}" y="${y - r}" width="${2 * r}" height="${2 * r}" rx="${r * .3}"/>`;
+  if (kind === "hit") return `<path class="ev k-hit" d="M${x} ${y - r * 1.2}L${x + r * 1.15} ${y + r * .85}H${x - r * 1.15}z"/>`;
+  if (kind === "fall") return `<path class="ev k-fall" d="M${x} ${y - r * 1.25}L${x + r * 1.25} ${y}L${x} ${y + r * 1.25}L${x - r * 1.25} ${y}z"/>`;
+  if (kind === "first") return `<circle class="ev k-first" cx="${x}" cy="${y}" r="${r * 1.1}"/>`;
+  return `<circle class="ev k-offroad" cx="${x}" cy="${y}" r="${r}"/>`;
+}
+function legendIcon(kind) { return `<svg viewBox="-12 -12 24 24">${mapMark(kind, 0, 0, 8)}</svg>`; }
+function openMap(course, mirror) {
+  mapReq = {course, mirror: !!mirror, range: mapReq && mapReq.course === course ? mapReq.range : 30};
+  mapData = null;
+  renderMap();
+  document.getElementById("mapDlg").showModal();
+  requestMap();
+}
+async function requestMap() {
+  if (!mapReq) return;
+  await fetch("/api/map", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(mapReq)}).catch(() => {});
+  for (let i = 0; i < 20; i++) {           // the app builds it on its own thread; usually ready at once
+    try {
+      const m = await (await fetch("/api/map", {cache: "no-store"})).json();
+      if (m.course_id === mapReq.course && m.mirror === mapReq.mirror && m.range === mapReq.range) { mapData = m; renderMap(); return; }
+    } catch (e) {}
+    await new Promise(r => setTimeout(r, 150));
+  }
+}
+function renderMap() {
+  const body = document.getElementById("mapBody");
+  const m = mapData, req = mapReq || {};
+  const c = (S.courses || []).find(k => k.course_id === req.course) || {};
+  const name = m ? m.course : (c.course || "Course");
+  const seg = [[1, "Last race"], [10, "Last 10"], [30, "All"]].map(([n, l]) => `<button class="${req.range === n ? "on" : ""}" data-map-range="${n}">${l}</button>`).join("");
+  const mirrorBtn = c.mapped_mirror ? `<button class="obtn" data-map-mirror>${req.mirror ? "Normal" : "Mirror"}</button>` : "";
+  let html = `<div class="sheet-head"><h2 id="mapTitle">${esc(name)}${req.mirror ? " (Mirror)" : ""}</h2>${CLOSE}</div>
+    <div class="map-top"><div class="seg" role="group" aria-label="Races">${seg}</div>${mirrorBtn}</div>`;
+  if (!m) { body.innerHTML = html + `<div class="map-empty">Loading the map…</div>`; return; }
+  if (!m.races) {
+    body.innerHTML = html + `<div class="map-empty"><b>No map for this course yet.</b><br>Every race you finish here from now on adds to it: your driving line becomes the track, and each wall, obstacle, fall and trip off-road is marked where it happened.</div>`;
+    return;
+  }
+  const [x0, z0, x1, z1] = m.bounds, span = Math.max(x1 - x0, z1 - z0, 1), pad = span * .06;
+  const sc = 1000 / (span + 2 * pad);
+  const P = (x, z) => [((x - x0 + pad) * sc).toFixed(1), ((z - z0 + pad) * sc).toFixed(1)];
+  const W = ((x1 - x0 + 2 * pad) * sc).toFixed(0), H = ((z1 - z0 + 2 * pad) * sc).toFixed(0);
+  const line = m.path.map(([x, z]) => P(x, z).join(",")).join(" ");
+  const [sx, sy] = m.path.length ? P(m.path[0][0], m.path[0][1]) : [0, 0];
+  const spots = m.hotspots.map((h, i) => { const [x, y] = P(h.x, h.z); return `<circle class="spot" data-spot="${i}" cx="${x}" cy="${y}" r="${Math.max(40, 1500 * sc)}"/>`; }).join("");
+  const nums = m.hotspots.map((h, i) => { const [x, y] = P(h.x, h.z); return `<text class="spotn" x="${x}" y="${y}">${i + 1}</text>`; }).join("");
+  const order = k => MAP_KINDS.indexOf(k);
+  const evs = [...m.events].sort((a, b) => order(b[0]) - order(a[0])).map(e => { const [x, y] = P(e[1], e[2]); return mapMark(e[0], +x, +y, 9); }).join("");
+  const legend = MAP_KINDS.filter(k => m.totals[k]).map(k => { const t = m.totals[k];
+    return `<span>${legendIcon(k)}${esc(t.label)} ${k === "first" ? `×${t.count}` : `−${t.points}`}</span>`; }).join("");
+  const per = m.races > 1 ? ` over ${m.races} races` : "";
+  const list = m.hotspots.length ? `<ol class="spots">${m.hotspots.map((h, i) => `<li data-spot="${i}"><span class="n">${i + 1}</span><b>${esc(h.label)}</b>${h.points ? `<span class="p">−${h.points}</span>` : "<span></span>"}<span class="t">${esc(h.text)}</span></li>`).join("")}</ol>`
+    : `<div class="map-empty">No mistakes on the map${per}. Clean driving.</div>`;
+  body.innerHTML = html + `<div class="map-wrap"><div class="map"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Map of ${esc(name)} with ${m.events.length} marked mistakes">
+      ${spots}<polyline class="line" points="${line}" stroke-width="22"/><polyline class="line top" points="${line}" stroke-width="10"/>
+      <circle class="start" cx="${sx}" cy="${sy}" r="12"/>${evs}${nums}</svg>
+      <div class="legend">${legend}</div></div>
+    <div><h3 style="margin:4px 0 10px;font-size:16px;font-weight:500">Where you lose the most${per}</h3>${list}
+      <p class="note" style="font-size:13px;color:var(--md-on-surface-variant)">The line is your latest race on this course; the dot is where it started.</p></div></div>`;
+}
+function mapHover(i) {
+  document.querySelectorAll("#mapBody [data-spot]").forEach(el => el.classList.toggle("on", el.dataset.spot === String(i)));
+}
+document.addEventListener("mouseover", e => { const el = e.target.closest && e.target.closest("#mapBody [data-spot]"); mapHover(el ? el.dataset.spot : -1); });
+
 function render() {
   applyTheme(); renderTop(); renderUpdate(); renderSetup(); renderSettings(); renderHeroText(); countUp(document.getElementById("heroText"));
   renderStage(); renderBadges();
   const changed = renderProgress() | renderCups() | renderCourses();
   renderTT(); handleEvents(); movePill();
+  const hk = JSON.stringify((S.history || []).slice(0, 1).map(c => [c.id, c.races.length]));
+  if (hk !== mapHistKey) { const first = !mapHistKey; mapHistKey = hk; if (!first && document.getElementById("mapDlg").open) requestMap(); }
   document.querySelectorAll(".reveal.in").forEach(countUp);
   return changed;
 }
@@ -833,6 +938,9 @@ document.addEventListener("click", e => {
   if (!t) return;
   if (t.id === "quitBtn") { post("quit", {}); document.querySelector("main").innerHTML = '<h1>Star Tracker has quit.</h1><p class="lede">You can close this tab.</p>'; return; }
   if (t.id === "settingsBtn") { openSettings(); return; }
+  if (t.dataset.map !== undefined) { openMap(Number(t.dataset.map), t.dataset.mirror === "1"); return; }
+  if (t.dataset.mapRange) { mapReq.range = Number(t.dataset.mapRange); mapData = null; renderMap(); requestMap(); return; }
+  if (t.dataset.mapMirror !== undefined) { mapReq.mirror = !mapReq.mirror; mapData = null; renderMap(); requestMap(); return; }
   if (t.dataset.close !== undefined) { const d = t.closest("dialog"); if (t.dataset.upd) post("update", {action: t.dataset.upd}); d.close(); return; }
   if (t.dataset.upd) { post("update", {action: t.dataset.upd}); return; }
   if (t.dataset.notes !== undefined) { openNotes(); return; }

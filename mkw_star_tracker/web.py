@@ -26,6 +26,15 @@ class Bridge:
         self._state: dict = {}
         self._version = 0
         self.commands: queue.Queue = queue.Queue()
+        self._map: dict = {}   # the course map the page asked for (fetched on its own: it's big)
+
+    def publish_map(self, m: dict) -> None:
+        with self._lock:
+            self._map = m
+
+    def course_map(self) -> dict:
+        with self._lock:
+            return self._map
 
     def publish(self, state: dict) -> None:
         with self._lock:
@@ -73,6 +82,8 @@ def _handler(bridge: Bridge):
             elif path == "/icon.png":
                 from .install import icon_png
                 self._send(200, icon_png().read_bytes(), "image/png")
+            elif path == "/api/map":
+                self._send(200, json.dumps(bridge.course_map()).encode(), "application/json")
             elif path == "/api/state":
                 version, state = bridge.snapshot()
                 self._send(200, json.dumps({"v": version, **state}).encode(), "application/json")
@@ -99,7 +110,7 @@ def _handler(bridge: Bridge):
                 self._send(400, b"bad json", "text/plain")
                 return
             cmd = self.path.split("?")[0].removeprefix("/api/")
-            if cmd not in ("settings", "license", "save_path", "quit", "show_overlay", "update", "open"):
+            if cmd not in ("settings", "license", "save_path", "quit", "show_overlay", "update", "open", "map"):
                 self._send(404, b"not found", "text/plain")
                 return
             bridge.commands.put((cmd, body))

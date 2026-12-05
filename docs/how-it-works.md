@@ -92,6 +92,11 @@ The overlay is built to stay out of the game's way:
 - **Priority**: it runs at lowered CPU priority (`nice 10` / below-normal on Windows).
 - **Measured**: about 1.3% of one CPU core during a race.
 
+## Course maps
+While you race, the app also reads the kart's position (KartObject → KartBody → VehicleDynamics, from TASLabz/mkw-scripts). It keeps a thinned driving line and, whenever one of the game's penalty counters goes up, saves where it happened: a wall bonk (−20), an obstacle hit (−30), a fall (−70, placed where you were just before dropping), each stretch off-road (−1 per 3 frames) and the moment you lost 1st. These go in the `race_traces` table, one row per race.
+
+A course's map is drawn top-down from the game's x and z coordinates. The line is your latest race there, so no game art is used. Mistakes within about 1,500 units of each other (roughly a corner) from up to your last 30 races are grouped into hot spots, ranked by points lost. 50cc, 100cc and 150cc share a map; Mirror has its own.
+
 ## Multiple screens and desktops
 The overlay follows the game. About once a second while you race it looks up Dolphin's game window and sits centred at the top of it: on the game's screen, whether Dolphin is fullscreen or a window. If you drag the overlay, it remembers where it is on the game window, so it keeps that spot when the game moves to another screen.
 

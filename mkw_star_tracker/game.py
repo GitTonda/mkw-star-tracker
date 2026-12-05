@@ -9,7 +9,7 @@ from __future__ import annotations
 import struct
 from dataclasses import dataclass, field
 
-from .dolphin import Dolphin
+from .dolphin import Dolphin, InvalidPointer
 from .rank import RaceStats
 
 # Static pointers to singletons, per game ID.
@@ -46,6 +46,9 @@ KO_SETTINGS = 0x14
 KS_GP_STATS, KS_RACE_STATS = 0x34, 0x38
 GP_START_BOOST, GP_MTS, GP_OFFROAD, GP_WALLS, GP_OBJECTS, GP_OOB, GP_AI_BONUS = 0x0, 0x4, 0x8, 0xC, 0x10, 0x14, 0x18
 RS_ITEM_HITS = 0x08
+# KartObject -> KartPointers (inline) -> KartBody -> VehicleDynamics -> position (vec3 f32)
+# (TASLabz/mkw-scripts: kart_object.py, kart_body.py, vehicle_dynamics.py)
+KO_POINTERS, KP_BODY, KB_DYNAMICS, VD_POSITION = 0x1C, 0x08, 0x90, 0x18
 
 
 @dataclass
@@ -67,6 +70,7 @@ class Snapshot:
     gp_points: int = 0      # cumulative, from the game
     gp_rank_score: int = 0  # cumulative hidden score, from the game
     stats: RaceStats = field(default_factory=RaceStats)
+    pos: tuple[float, float, float] | None = None  # the kart in course space (x, y up, z), when readable
 
 
 class Game:
@@ -104,11 +108,16 @@ class Game:
                 break
         rm = d.ptr(RACE_MANAGER[gid])
         rmp = d.ptr(d.ptr(rm + RM_PLAYERS) + idx * 4)
-        ks = d.ptr(d.ptr(d.ptr(d.ptr(KART_OBJ_MGR[gid]) + KOM_OBJECTS) + idx * 4) + KO_SETTINGS)
+        ko = d.ptr(d.ptr(d.ptr(KART_OBJ_MGR[gid]) + KOM_OBJECTS) + idx * 4)
+        ks = d.ptr(ko + KO_SETTINGS)
         gp = d.ptr(ks + KS_GP_STATS)
         rs = d.ptr(ks + KS_RACE_STATS)
         mp = rc + RC_MENU_SCENARIO + SCN_PLAYERS + idx * SCN_PLAYER_SIZE
-        return idx, rm, rmp, gp, rs, mp
+        try:  # the kart's position is extra: a race is still tracked without it
+            dyn = d.ptr(d.ptr(ko + KO_POINTERS + KP_BODY) + KB_DYNAMICS) + VD_POSITION
+        except InvalidPointer:
+            dyn = None
+        return idx, rm, rmp, gp, rs, mp, dyn
 
     def snapshot(self) -> Snapshot:
         d = self.d
@@ -142,7 +151,7 @@ class Game:
         if key != self._key or self._chain is None or self._ticks >= self.RESOLVE_EVERY:
             self._chain = self._resolve(gid, rc)
             self._key, self._ticks = key, 0
-        idx, rm, rmp, gp, rs, mp = self._chain
+        idx, rm, rmp, gp, rs, mp, dyn = self._chain
         snap.player_idx = idx
 
         menu = d.read(mp + P_GP_SCORE, 6)          # 0xDA..0xDF
@@ -176,4 +185,8 @@ class Game:
             wii_wheel=self.wii_wheel,
             auto_drift=self.auto_drift,
         )
+        if dyn is not None:
+            x, y, z = struct.unpack(">fff", d.read(dyn, 12))
+            if all(abs(v) < 1e6 for v in (x, y, z)) and (x or z):  # NaN fails this too
+                snap.pos = (x, y, z)
         return snap

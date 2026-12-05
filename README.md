@@ -6,6 +6,7 @@ To get 3 stars, Mario Kart Wii wants you to **win every race and score 250 on it
 
 - **Live overlay during races**: your hidden score at your current pace, how much time you have to spare, and what you've lost (walls, off-road, falls).
 - **Stats window**: your 3-star progress across all 32 cups (from your save file), recent cups and what cost you the stars, your weakest courses, and the next cup to aim for.
+- **Course maps**: click a course to see where on the track you hit walls, fall, go off-road or lose 1st, with the worst spots ranked.
 - **Updates itself** with one click, and can go back to the previous version.
 - Colours follow your desktop. Reads the game only; it never changes your save or the game.
 

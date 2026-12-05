@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 
 from .dolphin import Dolphin, DolphinError, InvalidPointer
 from .game import REGION_NAMES, Game, Snapshot
+from .trace import RaceTrace
 from .krt import CLASS_NAMES, course_name, krt_frames
 from .rank import (
     RaceStats,
@@ -42,6 +43,7 @@ class RaceResult:
     game_delta: int | None = None  # what the game actually added
     stats: RaceStats | None = None  # counters at the finish line
     recorded: bool = False         # handed to the recorder already
+    trace: RaceTrace | None = None  # where things went wrong, if the kart's position was readable
 
     @property
     def best_score(self) -> int:
@@ -62,6 +64,8 @@ class Tracker:
         self.race_start_points: dict[int, int] = {}
         self.input_bonus: int | None = None  # detected Wheel/auto-drift bonus (0/10/25/35)
         self.pace = PaceTracker()
+        self.trace = RaceTrace()
+        self._trace_key: tuple | None = None
         # Events for the history recorder: ("race_done", RaceResult, cup_key),
         # ("cup_done", hidden_total, points_total, rank), ("cup_abandoned",)
         self.events: list[tuple] = []
@@ -106,8 +110,11 @@ class Tracker:
             self.cup_key = key
         k = s.race_number
         self._flush(k)  # earlier races of this cup that never got the game's number
+        if (self.cup_key, k, s.course_id) != self._trace_key or s.stage <= 1:
+            self.trace, self._trace_key = RaceTrace(), (self.cup_key, k, s.course_id)
         if s.stage == 2 and not s.finished and s.race_timer:
             self.pace.add((self.cup_key, k, s.course_id), s.race_timer, s.race_completion)
+            self.trace.add(s)
         if s.stage <= 1:  # intro / countdown: (re)record the starting totals
             self.race_start_rank[k] = s.gp_rank_score
             self.race_start_points[k] = s.gp_points
@@ -118,9 +125,10 @@ class Tracker:
             if res is None:
                 st = s.stats
                 base = raw_race_score(st, krt) - (10 if st.wii_wheel else 0) - (25 if st.auto_drift else 0)
+                trace = self.trace.finish()
                 res = self.results[k] = RaceResult(k, s.course_id, s.position,
                                                    clamp(raw_race_score(st, krt)), base,
-                                                   stats=st)
+                                                   stats=st, trace=None if trace.empty else trace)
             res.position = s.position
             start = self.race_start_rank.get(k)
             if start is not None and s.gp_rank_score != start and res.game_delta is None:

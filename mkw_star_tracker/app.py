@@ -114,6 +114,8 @@ class App:
         self._course_best: dict = {}
         self._next_fast = 0.0
         self.updater = updater.Updater(self.cfg)
+        self.map_req: tuple | None = None   # (course, mirror, races) the page's map shows
+        self._map_key = None
         self.handoff: tuple | None = None  # (kind, start this version, fall back to this one)
 
         self.root = open_root()
@@ -235,7 +237,28 @@ class App:
                 self._update_command(body.get("action"))
             elif cmd == "open":
                 self._open(body.get("what"))
+            elif cmd == "map" and isinstance(body.get("course"), int):
+                rng = body.get("range") if body.get("range") in (1, 10, 30) else 30
+                self.map_req = (body["course"], bool(body.get("mirror")), rng)
+                self._publish_map()
             self._next_slow = 0.0  # publish the change right away
+
+    def _publish_map(self) -> None:
+        """Build the requested course map (Tk thread: it reads SQLite) for /api/map."""
+        if self.map_req is None:
+            return
+        key = (self.history_version, self.map_req)
+        if key == self._map_key:
+            return
+        self._map_key = key
+        try:
+            from .coursemap import build
+            m = build(self.history, *self.map_req)
+        except Exception as e:
+            log.exception("course map failed")
+            m = {"error": str(e)}
+        m["v"] = self.history_version
+        self.bridge.publish_map(m)
 
     def _settings(self, body: dict) -> None:
         for key in ("auto_overlay", "update_checks"):
@@ -469,13 +492,16 @@ class App:
             })
         courses = []
         self._course_best = {}
+        mapped = self.history.mapped_courses()
         for s in self.history.course_stats():
             self._course_best[s.course] = max(self._course_best.get(s.course, s.best), s.best)
             leak, pts = max(s.avg_loss.items(), key=lambda kv: kv[1] or 0)
             courses.append({"course": course_name(s.course), "course_id": s.course, "cls": s.engine_class,
                             "races": s.races,
                             "best": s.best, "average": s.average, "share": s.share_250,
-                            "leak": leak if pts else "", "leak_pts": pts or 0})
+                            "leak": leak if pts else "", "leak_pts": pts or 0,
+                            "mapped": mapped.get((s.course, False), 0),
+                            "mapped_mirror": mapped.get((s.course, True), 0)})
         self._hist_cache = (self.history_version, cups, courses)
         return cups, courses
 
