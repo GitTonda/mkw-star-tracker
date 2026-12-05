@@ -360,11 +360,10 @@ class Session:
                 self._next_hook = time.monotonic() + self.RETRY_S
                 d.hook()
                 self.game.invalidate()
-                try:
-                    self.game_id = d.game_id()
-                except DolphinError:
-                    self.game_id = ""
-                _log.info("attached to Dolphin (pid %s, %s), game %s", d.pid, d.method, self.game_id or "?")
+                self.game_id = ""
+                _log.info("attached to Dolphin (pid %s, %s)", d.pid, d.method)
+            if not self.game_id.strip():  # the ID is blank until the game has booted
+                self._read_game_id()
             snap = self.game.snapshot()
             self.tracker.update(snap)
             events = self.tracker.drain_events()
@@ -398,3 +397,12 @@ class Session:
         if msg != self.last_error:
             self.last_error = msg
             (_log.exception if exc else _log.info)("dolphin: %s", msg)
+
+    def _read_game_id(self) -> None:
+        try:
+            gid = self.dolphin.game_id().strip()
+        except DolphinError:
+            return
+        if gid and gid != self.game_id:
+            self.game_id = gid
+            _log.info("game detected: %s", gid)
