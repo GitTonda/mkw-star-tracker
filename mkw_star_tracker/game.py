@@ -112,8 +112,9 @@ class Game:
 
     def snapshot(self) -> Snapshot:
         d = self.d
-        if self._gid is None or self._pid != d.pid:
-            self._gid, self._pid = d.game_id(), d.pid
+        if self._gid not in RACE_CONFIG or self._pid != d.pid:
+            # Read the ID until it's a known Mario Kart Wii: Dolphin shows a blank one while the game boots.
+            self._gid, self._pid = d.game_id().strip(), d.pid
             self.invalidate()
         gid = self._gid
         snap = Snapshot(game_id=gid)
