@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Star Art Preview</title>
+<style>
+  :root {
+    --surface: #0a0f0f; --on-surface: #dce8e6; --surface-container: #131b1a;
+    --outline-variant: #3f4a49; --primary: #9bd0cc;
+  }
+  body { margin: 0; padding: 24px; background: var(--surface); color: var(--on-surface);
+    font: 14px/1.4 system-ui, sans-serif; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 15px; margin: 28px 0 12px; color: var(--primary); font-weight: 600; }
+  .bar { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+  button { font: inherit; border: 1px solid var(--outline-variant); background: var(--surface-container);
+    color: var(--on-surface); border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+  button[aria-pressed="true"] { background: var(--primary); color: var(--surface); border-color: transparent; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(400px, 400px)); gap: 16px; }
+  .card { width: 400px; height: 240px; border-radius: 28px; overflow: hidden; position: relative;
+    background: var(--surface-container); }
+  .card span { position: absolute; left: 14px; bottom: 12px; background: var(--surface-container);
+    border-radius: 999px; padding: 3px 10px; font-size: 12px; opacity: .92; }
+  .thumbs { display: flex; flex-wrap: wrap; gap: 12px; }
+  .thumb { width: 120px; }
+  .thumb div { width: 120px; height: 72px; border-radius: 16px; overflow: hidden; }
+  .thumb small { display: block; margin-top: 4px; font-size: 11px; opacity: .8; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis; }
+  .emblems { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+  .emblems figure { margin: 0; text-align: center; font-size: 11px; opacity: .9; }
+</style>
+</head>
+<body>
+<h1>Star Art preview</h1>
+<div class="bar">
+  <button id="pal-dark" aria-pressed="true">Dark palette</button>
+  <button id="pal-light" aria-pressed="false">Light palette</button>
+  <button id="anim" aria-pressed="true">Animate</button>
+</div>
+
+<h2>Themes (400 × 240)</h2>
+<div class="grid" id="themes"></div>
+
+<h2>Courses (120 × 72)</h2>
+<div class="thumbs" id="courses"></div>
+
+<h2>Cup emblems</h2>
+<div class="emblems" id="emblems"></div>
+
+<script src="../mkw_star_tracker/webui/art.js"></script>
+<script>
+  var PALETTES = {
+    dark: {
+      primary: '#9bd0cc', onPrimary: '#0d4845', primaryContainer: '#255b58', onPrimaryContainer: '#b8ede9',
+      secondary: '#b0ccc9', secondaryContainer: '#324b49', tertiary: '#d5efff', tertiaryContainer: '#b6e3fe',
+      surface: '#0a0f0f', surfaceContainer: '#131b1a', surfaceContainerHigh: '#192120', onSurface: '#dce8e6',
+      outlineVariant: '#3f4a49'
+    },
+    light: {
+      primary: '#7a4e8c', onPrimary: '#ffffff', primaryContainer: '#f4d9ff', onPrimaryContainer: '#310a45',
+      secondary: '#6a5970', secondaryContainer: '#f2dcf6', tertiary: '#805155', tertiaryContainer: '#ffd9dc',
+      surface: '#fff7fb', surfaceContainer: '#f6ebf3', surfaceContainerHigh: '#f0e5ee', onSurface: '#1f1a1f',
+      outlineVariant: '#d0c3cf'
+    }
+  };
+  var COURSES = ['Mario Circuit', 'Moo Moo Meadows', 'Mushroom Gorge', 'Grumble Volcano', "Toad's Factory",
+    'Coconut Mall', 'DK Summit', "Wario's Gold Mine", 'Luigi Circuit', 'Daisy Circuit', 'Moonview Highway',
+    'Maple Treeway', "Bowser's Castle", 'Rainbow Road', 'Dry Dry Ruins', 'Koopa Cape', 'GCN Peach Beach',
+    'GCN Mario Circuit', 'GCN Waluigi Stadium', 'GCN DK Mountain', 'DS Yoshi Falls', 'DS Desert Hills',
+    'DS Peach Gardens', 'DS Delfino Square', 'SNES Mario Circuit 3', 'SNES Ghost Valley 2', 'N64 Mario Raceway',
+    'N64 Sherbet Land', "N64 Bowser's Castle", "N64 DK's Jungle Parkway", 'GBA Bowser Castle 3', 'GBA Shy Guy Beach'];
+  var CUPS = ['Mushroom', 'Flower', 'Star', 'Special', 'Shell', 'Banana', 'Leaf', 'Lightning'];
+  var state = { pal: 'dark', animate: true };
+
+  function render() {
+    var roles = PALETTES[state.pal], root = document.documentElement.style;
+    root.setProperty('--surface', roles.surface); root.setProperty('--on-surface', roles.onSurface);
+    root.setProperty('--surface-container', roles.surfaceContainer);
+    root.setProperty('--outline-variant', roles.outlineVariant); root.setProperty('--primary', roles.primary);
+    var o = { animate: state.animate };
+    document.getElementById('themes').innerHTML = StarArt.THEMES.map(function (t) {
+      return '<div class="card">' + StarArt.postcard(t, roles, o) + '<span>' + t + '</span></div>';
+    }).join('');
+    document.getElementById('courses').innerHTML = COURSES.map(function (n, i) {
+      var t = StarArt.courseTheme(i);
+      return '<div class="thumb"><div>' + StarArt.postcard(t, roles, o) + '</div><small>' + i + ' · ' + n + ' · ' + t + '</small></div>';
+    }).join('');
+    document.getElementById('emblems').innerHTML = CUPS.map(function (n, i) {
+      return '<figure>' + StarArt.emblem(i, roles, 64) + StarArt.emblem(i, roles, 28) + '<figcaption>' + i + ' ' + n + '</figcaption></figure>';
+    }).join('');
+    document.getElementById('pal-dark').setAttribute('aria-pressed', state.pal === 'dark');
+    document.getElementById('pal-light').setAttribute('aria-pressed', state.pal === 'light');
+    document.getElementById('anim').setAttribute('aria-pressed', state.animate);
+  }
+  document.getElementById('pal-dark').onclick = function () { state.pal = 'dark'; render(); };
+  document.getElementById('pal-light').onclick = function () { state.pal = 'light'; render(); };
+  document.getElementById('anim').onclick = function () { state.animate = !state.animate; render(); };
+  render();
+</script>
+</body>
+</html>

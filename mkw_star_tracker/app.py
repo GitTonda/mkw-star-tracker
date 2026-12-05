@@ -1,0 +1,546 @@
+"""The Star Tracker app: the race overlay plus a stats window, in one process.
+
+- The overlay is a Tk window (it has to float over the game).
+- The stats window is a web page (webui/index.html) served on 127.0.0.1 and shown
+  in an app window: WebKitGTK if installed, else a Chromium-family browser in
+  --app mode (Chrome, Chromium, Brave, Edge, Vivaldi), else your default browser.
+  A real web engine gives smooth edges, CSS layout and animation, and native
+  scrolling, which Tk's canvas can't.
+- One instance only: starting it again just opens the window again.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import logging
+import os
+import platform
+import shutil
+import subprocess
+import sys
+import time
+import urllib.request
+import webbrowser
+from pathlib import Path
+
+from . import REPO, __version__, config, savefile, scheme, updater
+from .history import History, Recorder
+from .krt import course_name
+from .overlay import Overlay, _import_tk, open_root
+from .rank import THREE_STAR_RACE_SCORE
+from .view import CUP_NAMES, Session
+from .web import Bridge, WebServer
+
+log = logging.getLogger(__name__)
+CLASS_LABELS = ("50cc", "100cc", "150cc", "Mirror")
+HIDE_AFTER_S = 5.0      # overlay lingers this long after leaving a race
+CHROMIUMS = ("chromium", "chromium-browser", "google-chrome", "google-chrome-stable", "brave",
+             "brave-browser", "microsoft-edge", "microsoft-edge-stable", "vivaldi", "vivaldi-stable")
+
+
+# ---------- the window ----------
+def _chromium() -> str | None:
+    for name in CHROMIUMS:
+        p = shutil.which(name)
+        if p:
+            return p
+    if sys.platform == "win32":
+        for base in (os.environ.get("PROGRAMFILES(X86)", ""), os.environ.get("PROGRAMFILES", ""),
+                     os.environ.get("LOCALAPPDATA", "")):
+            for rel in (r"Microsoft\Edge\Application\msedge.exe", r"Google\Chrome\Application\chrome.exe"):
+                p = Path(base) / rel
+                if base and p.exists():
+                    return str(p)
+    if sys.platform == "darwin":
+        for app in ("Google Chrome", "Microsoft Edge", "Brave Browser", "Chromium"):
+            p = Path(f"/Applications/{app}.app/Contents/MacOS/{app}")
+            if p.exists():
+                return str(p)
+    return None
+
+
+def open_window(url: str) -> tuple[subprocess.Popen | None, str]:
+    """Open the stats page in the best window we can. Returns (process to watch, kind)."""
+    from . import webview_gtk
+    if not getattr(sys, "frozen", False) and webview_gtk.available():
+        return subprocess.Popen([sys.executable, "-m", "mkw_star_tracker.webview_gtk", url],
+                                cwd=str(Path(__file__).resolve().parent.parent)), "app"
+    chrome = _chromium()
+    if chrome:
+        profile = config.data_dir() / "window-profile"  # own profile: a real separate window we can watch
+        return subprocess.Popen([chrome, f"--app={url}", f"--user-data-dir={profile}", "--window-size=1120,900",
+                                 "--no-first-run", "--no-default-browser-check", "--class=StarTracker"],
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL), "app"
+    webbrowser.open_new(url)
+    return None, "browser"
+
+
+# ---------- single instance ----------
+def _instance_file() -> Path:
+    return config.data_dir() / "instance.json"
+
+
+def running_instance() -> str | None:
+    """URL of an already-running Star Tracker, if there is one."""
+    try:
+        info = json.loads(_instance_file().read_text())
+        url = info["url"]
+        with urllib.request.urlopen(url + "api/state", timeout=1) as r:
+            if r.status == 200:
+                return url
+    except (OSError, ValueError, KeyError):
+        pass
+    return None
+
+
+class App:
+    def __init__(self, session: Session, history: History, managed_overlay: bool = False):
+        tk, _ = _import_tk()
+        self.tk = tk
+        self.session, self.history = session, history
+        self.cfg = config.load()
+        self.saves = savefile.SaveWatcher(self.cfg.get("save_path"))
+        self.license_slot = 0
+        self.history_version = 0
+        self._last_in_race = 0.0
+        self._next_slow = 0.0
+        self._suppress_until_menu = False
+        self._hist_cache = (None, [], [])
+        self.window: subprocess.Popen | None = None
+        self.window_kind = ""
+        self.themes = scheme.ThemeWatcher()
+        self.events: list[dict] = []      # recent results for toasts/celebrations (each has an id)
+        self._event_id = 0
+        self._course_best: dict = {}
+        self._next_fast = 0.0
+        self.updater = updater.Updater(self.cfg)
+        self.handoff: tuple | None = None  # (kind, start this version, fall back to this one)
+
+        self.root = open_root()
+        self.root.withdraw()  # the root only hosts the overlay; the stats window is the web page
+        self.overlay = Overlay(session, managed=managed_overlay, master=self.root, cfg=self.cfg,
+                               on_quit=self._overlay_menu_quit)
+        self.overlay.hide()
+        m = self.overlay.menu
+        m.insert_command(0, label="Open stats window", command=self.show_window)
+        m.entryconfigure(m.index("end"), label="Hide until next race")
+        m.add_command(label="Quit Star Tracker", command=self.quit)
+
+        self.bridge = Bridge()
+        self.server = WebServer(self.bridge)
+        self.server.start()
+        _instance_file().parent.mkdir(parents=True, exist_ok=True)
+        _instance_file().write_text(json.dumps({"url": self.server.url, "pid": os.getpid()}))
+        self.saves.refresh()
+        updater.mark_started()
+        log.info("Star Tracker %s started (%s), stats at %s", __version__, self.updater.kind, self.server.url)
+
+    # ---------- lifecycle ----------
+    def show_window(self) -> None:
+        if self.window and self.window.poll() is None:
+            return
+        self.window, self.window_kind = open_window(self.server.url)
+
+    def quit(self) -> None:
+        config.save(self.cfg)
+        try:
+            if self.window and self.window.poll() is None:
+                self.window.terminate()
+        except OSError:
+            pass
+        try:
+            _instance_file().unlink()
+        except OSError:
+            pass
+        self.server.stop()
+        self.history.close()
+        self.root.destroy()
+
+    def _overlay_menu_quit(self) -> None:
+        self.overlay.hide()
+        self._last_in_race = 0.0
+        self._suppress_until_menu = True
+
+    def run(self) -> None:
+        import signal
+        # A terminate/interrupt (logout, kill, Ctrl+C) shuts down cleanly: window closed, instance file removed.
+        for sig in (signal.SIGTERM, signal.SIGINT):
+            try:
+                signal.signal(sig, lambda *_: self.root.after(0, self.quit))
+            except (ValueError, OSError):
+                pass
+        self.root.after(250, self._wake)  # let Tk notice signals while idle
+        self.show_window()
+        self.tick()
+        self.root.mainloop()
+
+    def _wake(self) -> None:
+        self.root.after(250, self._wake)
+
+    def mark_history_changed(self) -> None:
+        self.history_version += 1
+
+    # ---------- main loop (Tk thread) ----------
+    def tick(self) -> None:
+        v = self.session.poll()
+        now = time.monotonic()
+        if v.header:
+            self._last_in_race = now
+        elif self._suppress_until_menu:
+            self._suppress_until_menu = False
+        auto = bool(self.cfg.get("auto_overlay", True))
+        want = auto and not self._suppress_until_menu and (v.header or now - self._last_in_race < HIDE_AFTER_S)
+        if want:
+            self.overlay.show()
+            self.overlay.update(v)
+        else:
+            self.overlay.hide()
+
+        self._commands()
+        if now >= self._next_slow:  # once a second: save file, theme, window
+            self._next_slow = now + 1.0
+            if int(now) % 5 == 0:
+                self.saves.refresh()
+            if self.updater.due():
+                self.updater.check()
+            if int(now) % 2 == 0 and self.themes.refresh():
+                self.overlay.apply_theme(self.themes.theme)
+            self._next_fast = 0.0
+        if now >= self._next_fast:  # the page: 4 Hz while racing, 1 Hz otherwise
+            self._next_fast = now + (0.25 if v.live else 1.0)
+            self.bridge.publish(self._snapshot(v))
+            if self.window is not None and self.window.poll() is not None:
+                self.quit()  # the stats window was closed: quit, as a normal app does
+                return
+        self.root.after(100 if v.live else 500, self.tick)
+
+    def _commands(self) -> None:
+        while not self.bridge.commands.empty():
+            cmd, body = self.bridge.commands.get_nowait()
+            if cmd == "settings":
+                self._settings(body)
+            elif cmd == "license" and isinstance(body.get("slot"), int):
+                self.license_slot = body["slot"]
+            elif cmd == "save_path" and isinstance(body.get("path"), str) and body["path"]:
+                self.cfg["save_path"] = body["path"]
+                config.save(self.cfg)
+                self.saves = savefile.SaveWatcher(body["path"])
+                self.saves.refresh()
+            elif cmd == "quit":
+                self.root.after(10, self.quit)
+            elif cmd == "show_overlay":
+                self._suppress_until_menu = False
+            elif cmd == "update":
+                self._update_command(body.get("action"))
+            elif cmd == "open":
+                self._open(body.get("what"))
+            self._next_slow = 0.0  # publish the change right away
+
+    def _settings(self, body: dict) -> None:
+        for key in ("auto_overlay", "update_checks"):
+            if isinstance(body.get(key), bool):
+                self.cfg[key] = body[key]
+        if body.get("update_checks") is True:
+            self.updater.checked_at = 0.0  # turned back on: check soon
+        if isinstance(body.get("autostart"), bool):
+            from .install import set_autostart
+            set_autostart(body["autostart"])
+        if body.get("reset_overlay") is True:
+            self.overlay.reset_layout()
+        config.save(self.cfg)
+
+    def _update_command(self, action) -> None:
+        u = self.updater
+        if action == "check":
+            u.checked_at = 0.0
+            u.check()
+        elif action == "download":
+            u.download()
+        elif action == "skip" and u.release:
+            self.cfg["skip_version"] = u.release.version
+            config.save(self.cfg)
+        elif action == "restart" and u.state == "ready":
+            self.handoff = (u.kind, u.ready_version, __version__)
+            self.root.after(10, self.quit)
+        elif action == "rollback":
+            prev = u.previous()
+            if prev:
+                try:
+                    updater.switch_to(u.kind, prev)
+                except Exception as e:
+                    log.exception("rollback failed")
+                    u.state, u.error = "error", f"Couldn't go back: {e}"
+                    return
+                self.handoff = (u.kind, prev, __version__)
+                self.root.after(10, self.quit)
+
+    def _open(self, what) -> None:
+        """Open something outside the app. The page only names what; the targets are fixed here."""
+        if what == "data":
+            _open_path(config.data_dir())
+        elif what == "release":
+            webbrowser.open(self.updater.release.page if self.updater.release else updater.RELEASES_PAGE)
+        elif what == "issue":
+            import urllib.parse
+            q = urllib.parse.urlencode({"template": "bug.yml", "diagnostics": self._diagnostics()})
+            webbrowser.open(f"https://github.com/{REPO}/issues/new?{q}")
+        elif what == "help":
+            webbrowser.open(f"https://github.com/{REPO}#readme")
+
+    def _setup(self, lic, hist) -> dict:
+        """The first-run checklist: what's working, and how to fix what isn't."""
+        d = self.session.dolphin
+        gid = self.session.game_id if d.hooked else ""
+        region = {"RMCE01": "USA", "RMCP01": "PAL", "RMCJ01": "Japan", "RMCK01": "Korea"}.get(gid, "")
+        err = self.session.last_error
+        if sys.platform == "win32":
+            hook_help = ("Open Dolphin and start Mario Kart Wii. If Dolphin runs as administrator, "
+                         "run Star Tracker as administrator too.")
+        elif sys.platform == "darwin":
+            hook_help = "Open Dolphin and start Mario Kart Wii. On macOS, Star Tracker has to be started with sudo."
+        else:
+            hook_help = "Open Dolphin and start Mario Kart Wii. Star Tracker finds it on its own within a few seconds."
+        if err and "ermission" in err:
+            hook_help = ("Dolphin was found, but its memory can't be read. Run Star Tracker as the same user as "
+                         "Dolphin" + (" (and as administrator if Dolphin is)." if sys.platform == "win32" else "."))
+        steps = [
+            {"id": "dolphin", "ok": d.hooked, "title": "Dolphin is running", "help": hook_help},
+            {"id": "game", "ok": bool(region),
+             "title": f"Mario Kart Wii ({region}) is running" if region else "Mario Kart Wii is running",
+             "help": "Start Mario Kart Wii in Dolphin. US, PAL, Japanese and Korean copies all work."},
+            {"id": "save", "ok": bool(lic), "title": "Save file found",
+             "help": self.saves.error or "Play once in Dolphin so the game creates its save. "
+                     "If yours is somewhere unusual, set its path below in the Progress section."},
+            {"id": "race", "ok": bool(hist), "title": "First Grand Prix tracked",
+             "help": "Start any Grand Prix. The overlay appears at the top of the screen when the race begins."},
+        ]
+        return {"done": bool(hist), "steps": steps}
+
+    def _diagnostics(self) -> str:
+        """Plain facts for a bug report. No names, friend codes or paths."""
+        d = self.session.dolphin
+        home = str(Path.home())
+        err = (self.session.last_error or "none").replace(home, "~")
+        save_err = (self.saves.error or "").replace(home, "~")
+        lines = [
+            f"Star Tracker {__version__} ({self.updater.kind})",
+            f"OS: {platform.platform()} ({platform.machine()})",
+            f"Python: {platform.python_version()}",
+            f"Dolphin: {'attached via ' + str(getattr(d, 'method', '')) if d.hooked else 'not attached'}",
+            f"Game: {self.session.game_id or 'not detected'}",
+            f"Save file: {'found' if self.saves.save else 'not found'}{' (' + save_err + ')' if save_err else ''}",
+            f"Stats window: {self.window_kind or 'none'}",
+            f"Last problem: {err}",
+        ]
+        if self.session.history_error:
+            lines.append(f"History: {self.session.history_error.replace(home, '~')}")
+        return "\n".join(lines)
+
+    # ---------- snapshot for the page ----------
+    def _snapshot(self, v) -> dict:
+        d = self.session.dolphin
+        save = self.saves.save
+        lic = None
+        if save and save.licenses:
+            self.license_slot = max(0, min(self.license_slot, len(save.licenses) - 1))
+            lic = save.licenses[self.license_slot]
+        state = {
+            "dolphin": "racing" if v.header else ("connected" if d.hooked else "waiting"),
+            "window": self.window_kind,
+            "settings": {"auto_overlay": bool(self.cfg.get("auto_overlay", True)),
+                         "update_checks": bool(self.cfg.get("update_checks", True))},
+            "save": {"ok": bool(lic), "error": self.saves.error},
+            "licenses": [{"slot": i, "name": l.name} for i, l in enumerate(save.licenses)] if save else [],
+            "slot": self.license_slot,
+            "license": self._license(lic) if lic else None,
+            "live": self._live(v) if v.header else None,
+        }
+        hist, courses = self._history()
+        state["history"], state["courses"] = hist, courses
+        t = self.themes.theme
+        state["theme"] = {"mode": t.mode, "source": t.source, "roles": t.roles}
+        state["events"] = self.events[-20:]
+        state["coach"], state["milestones"] = self._coach(lic, hist)
+        state["update"] = self.updater.status()
+        state["app"] = {"version": __version__, "os": _os_name(),
+                        "autostart": _autostart() if sys.platform == "win32" else None}
+        state["setup"] = self._setup(lic, hist)
+        state["diagnostics"] = self._diagnostics()
+        if self.session.history_error:
+            state["history_error"] = self.session.history_error
+        return state
+
+    @staticmethod
+    def _license(lic) -> dict:
+        def fmt(ms):
+            m, rest = divmod(ms, 60000)
+            return f"{m}:{rest / 1000:06.3f}"
+        return {
+            "name": lic.name, "vr": lic.vr, "races": lic.races, "wins": lic.firsts,
+            "km": f"{lic.distance_km:,.0f}", "friend_code": lic.friend_code,
+            "three_star_count": lic.three_star_count,
+            "cups": [[{"completed": c.completed, "rank": c.rank, "trophy": c.trophy}
+                      for c in lic.cups[cls * 8:(cls + 1) * 8]] for cls in range(4)],
+            "tt": [{"course": course_name(t.course), "time": fmt(t.ms)}
+                   for t in sorted(lic.time_trials, key=lambda t: t.course)],
+        }
+
+    @staticmethod
+    def _live(v) -> dict:
+        k = int(v.header.split("race ")[1].split(" ")[0]) - 1 if "race " in v.header else 0
+        done = [c for c in v.cup if c[0] in ("ok", "fail")]
+        finished_now = v.cup[k][0] in ("ok", "fail") if k < len(v.cup) else False
+        return {
+            "cup_name": v.header.split(",")[0], "course": v.course, "course_id": v.course_id,
+            "race": k + 1, "status": v.status,
+            "best_rank": v.best_rank, "rank_line": v.rank_line,
+            "cups": [{"state": s, "score": sc} for s, sc in v.cup],
+            "races_done": len(done),
+            "races_left": 4 - k - (1 if finished_now else 0),
+            "hidden_so_far": sum(int(sc) for _, sc in done if sc.lstrip("-").isdigit()),
+            # the race right now, as the overlay shows it
+            "headline": v.headline, "label": v.headline_label, "sub": v.sub, "margin": v.margin,
+            "slack": v.slack_s, "pace": v.pace, "limit": v.finish_by,
+            "losses": [{"name": n, "pts": p} for n, p in v.losses], "bonus": v.bonus_total,
+            "position": v.position,
+        }
+
+    # ---------- events for toasts and celebrations ----------
+    def add_events(self, events, cup_key) -> None:
+        for ev in events:
+            if ev[0] == "race_done":
+                res = ev[1]
+                ok = res.position == 1 and res.best_score >= THREE_STAR_RACE_SCORE
+                prev_best = self._course_best.get(res.course_id)
+                self._push({"kind": "race", "course": course_name(res.course_id), "course_id": res.course_id,
+                            "hidden": res.best_score, "position": res.position, "ok": ok})
+                if prev_best is not None and res.best_score > prev_best:
+                    self._push({"kind": "best", "course": course_name(res.course_id), "hidden": res.best_score,
+                                "prev": prev_best})
+                self._course_best[res.course_id] = max(prev_best or res.best_score, res.best_score)
+            elif ev[0] == "cup_done":
+                cup, eclass, mirror = cup_key or (0, 0, False)
+                cls = 3 if mirror else eclass
+                self._push({"kind": "cup", "name": f"{CUP_NAMES[cup]} Cup {CLASS_LABELS[cls]}",
+                            "cup": cup, "cls": cls, "rank": ev[3], "hidden": ev[1], "points": ev[2]})
+        self._next_fast = 0.0
+
+    def _push(self, e: dict) -> None:
+        self._event_id += 1
+        e["id"] = self._event_id
+        e["at"] = time.time()
+        self.events = (self.events + [e])[-40:]
+
+    def _coach(self, lic, hist) -> tuple[dict | None, list]:
+        """Next target + milestones, if the coach module is there (cached with history)."""
+        key = (self.history_version, self.saves.mtime, self.license_slot)
+        if getattr(self, "_coach_cache", (None,))[0] == key:
+            return self._coach_cache[1], self._coach_cache[2]
+        target, badges = None, []
+        try:
+            from . import coach
+            cups = self.history.recent_cups(limit=500)
+            stats = self.history.course_stats()
+            if lic:
+                target = coach.next_target(lic, cups, stats)
+            badges = coach.milestones(lic, cups)
+        except Exception:  # the page simply hides these sections
+            pass
+        self._coach_cache = (key, target, badges)
+        return target, badges
+
+    def _history(self) -> tuple[list, list]:
+        if self._hist_cache[0] == self.history_version:
+            return self._hist_cache[1], self._hist_cache[2]
+        today = dt.date.today()
+        cups = []
+        for c in self.history.recent_cups(limit=40):
+            when = dt.datetime.fromtimestamp(c.started_at)
+            day = ("Today" if when.date() == today else "Yesterday" if when.date() == today - dt.timedelta(days=1)
+                   else when.strftime("%d %b"))
+            cls = 3 if c.mirror else c.engine_class
+            cups.append({
+                "id": c.id, "cup": c.cup, "cls": cls, "name": f"{CUP_NAMES[c.cup]} Cup {CLASS_LABELS[cls]}",
+                "when": day, "status": c.status, "final_rank": c.final_rank,
+                "races": [{"n": r.race_number, "course": course_name(r.course), "course_id": r.course,
+                           "hidden": r.hidden, "position": r.position} for r in c.races],
+                "why": _why(c),
+            })
+        courses = []
+        self._course_best = {}
+        for s in self.history.course_stats():
+            self._course_best[s.course] = max(self._course_best.get(s.course, s.best), s.best)
+            leak, pts = max(s.avg_loss.items(), key=lambda kv: kv[1] or 0)
+            courses.append({"course": course_name(s.course), "course_id": s.course, "cls": s.engine_class,
+                            "races": s.races,
+                            "best": s.best, "average": s.average, "share": s.share_250,
+                            "leak": leak if pts else "", "leak_pts": pts or 0})
+        self._hist_cache = (self.history_version, cups, courses)
+        return cups, courses
+
+
+def _os_name() -> str:
+    return "windows" if sys.platform == "win32" else "mac" if sys.platform == "darwin" else "linux"
+
+
+def _autostart() -> bool:
+    from .install import autostart_enabled
+    return autostart_enabled()
+
+
+def _open_path(path: Path) -> None:
+    path.mkdir(parents=True, exist_ok=True)
+    if sys.platform == "win32":
+        os.startfile(str(path))  # noqa: S606 - our own data folder
+    else:
+        opener = "open" if sys.platform == "darwin" else "xdg-open"
+        if shutil.which(opener):
+            subprocess.Popen([opener, str(path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def _why(c) -> str:
+    """The first race that cost 3 stars, and what cost the most in it."""
+    for r in c.races:
+        if r.position != 1:
+            return f"Race {r.race_number + 1}, {course_name(r.course)}: finished {r.position}."
+        if r.hidden < THREE_STAR_RACE_SCORE:
+            losses = {"Walls": 20 * r.walls, "Obstacle hits": 30 * r.hits, "Falls": 70 * r.falls,
+                      "Off-road": r.offroad_frames // 3}
+            name, pts = max(losses.items(), key=lambda kv: kv[1])
+            extra = f" {name} cost {pts}." if pts else ""
+            return f"Race {r.race_number + 1}, {course_name(r.course)}: {r.hidden}.{extra}"
+    return ""
+
+
+def run(wii_wheel: bool = False, auto_drift: bool = False, save_path: str | None = None,
+        managed_overlay: bool = False) -> None:
+    existing = running_instance()
+    if existing:  # already running: just bring the stats window back
+        open_window(existing)
+        return
+    if save_path:
+        cfg = config.load()
+        cfg["save_path"] = save_path
+        config.save(cfg)
+    history = History(config.data_dir() / "history.db")
+    app_ref: dict = {}
+
+    def license_name() -> str:
+        app = app_ref.get("app")
+        save = app.saves.save if app else None
+        return save.licenses[app.license_slot].name if save and save.licenses else ""
+
+    recorder = Recorder(history, license_name)
+    session = Session(wii_wheel, auto_drift, recorder=recorder)
+    app = App(session, history, managed_overlay)
+    app_ref["app"] = app
+    orig = recorder.handle
+
+    def handle(events, game_id=""):
+        orig(events, game_id)
+        app.add_events(events, session.tracker.cup_key)
+        app.mark_history_changed()
+    recorder.handle = handle
+    app.run()
+    if app.handoff:  # an update or a step back: start that version, and come back here if it fails
+        updater.hand_over(*app.handoff)

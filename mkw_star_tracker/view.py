@@ -1,0 +1,400 @@
+"""UI-independent view model: what to show. Both the terminal view and the
+overlay draw a `View`."""
+from __future__ import annotations
+
+import logging
+import time
+from dataclasses import dataclass, field
+
+from .dolphin import Dolphin, DolphinError, InvalidPointer
+from .game import REGION_NAMES, Game, Snapshot
+from .krt import CLASS_NAMES, course_name, krt_frames
+from .rank import (
+    RaceStats,
+    FPS, GP_POINTS, POINTS_FOR_WIN, RANK_NAMES, THREE_STAR_RACE_SCORE, clamp, fmt_time, gp_rank,
+    PaceTracker, latest_finish_frame, projected_finish_frame, projected_score, raw_race_score,
+)
+
+_log = logging.getLogger(__name__)
+
+CUP_NAMES = ("Mushroom", "Flower", "Star", "Special", "Shell", "Banana", "Leaf", "Lightning")
+
+# status values (colour of the current race)
+WAITING, OK, WARN, BEHIND, DONE = "waiting", "ok", "warn", "behind", "done"
+INPUT_BONUSES = {0: (False, False), 10: (True, False), 25: (False, True), 35: (True, True)}
+
+
+def ordinal(n: int) -> str:
+    return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
+
+
+def race_points(position: int) -> int:
+    return GP_POINTS[position - 1] if 1 <= position <= len(GP_POINTS) else POINTS_FOR_WIN
+
+
+@dataclass
+class RaceResult:
+    race_number: int
+    course_id: int
+    position: int
+    score: int                     # our computed, clamped
+    raw_base: int = 0              # our raw score without Wheel/auto-drift bonuses
+    game_delta: int | None = None  # what the game actually added
+    stats: RaceStats | None = None  # counters at the finish line
+    recorded: bool = False         # handed to the recorder already
+
+    @property
+    def best_score(self) -> int:
+        return self.game_delta if self.game_delta is not None else self.score
+
+    @property
+    def ok(self) -> bool:
+        return self.position == 1 and self.best_score >= THREE_STAR_RACE_SCORE
+
+
+class Tracker:
+    """Remembers per-race results within the current cup."""
+
+    def __init__(self) -> None:
+        self.cup_key: tuple | None = None
+        self.results: dict[int, RaceResult] = {}
+        self.race_start_rank: dict[int, int] = {}
+        self.race_start_points: dict[int, int] = {}
+        self.input_bonus: int | None = None  # detected Wheel/auto-drift bonus (0/10/25/35)
+        self.pace = PaceTracker()
+        # Events for the history recorder: ("race_done", RaceResult, cup_key),
+        # ("cup_done", hidden_total, points_total, rank), ("cup_abandoned",)
+        self.events: list[tuple] = []
+        self.cup_closed = False
+        self.game_id = ""
+
+    def drain_events(self) -> list[tuple]:
+        ev, self.events = self.events, []
+        return ev
+
+    def _flush(self, upto: int) -> None:
+        """Hand finished races before `upto` to the recorder, even if the game's
+        own number never showed up (e.g. the tracker started mid-race)."""
+        for i in sorted(self.results):
+            r = self.results[i]
+            if i < upto and not r.recorded:
+                r.recorded = True
+                self.events.append(("race_done", r, self.cup_key))
+                self._maybe_cup_done()
+
+    def _maybe_cup_done(self) -> None:
+        if self.cup_closed or not all(i in self.results and self.results[i].recorded for i in range(4)):
+            return
+        rs = [self.results[i] for i in range(4)]
+        hidden = sum(r.best_score for r in rs)
+        points = sum(race_points(r.position) for r in rs)
+        self.events.append(("cup_done", hidden, points, gp_rank(hidden, points)))
+        self.cup_closed = True
+
+    def update(self, s: Snapshot) -> None:
+        self.game_id = s.game_id
+        key = (s.cup_id, s.engine_class, s.mirror)
+        if key != self.cup_key or (s.race_number == 0 and s.stage <= 1):
+            if key != self.cup_key or self.results:
+                self._flush(4)
+                if self.results and not self.cup_closed:
+                    self.events.append(("cup_abandoned",))
+                self.cup_closed = False
+            self.results.clear()
+            self.race_start_rank.clear()
+            self.race_start_points.clear()
+            self.cup_key = key
+        k = s.race_number
+        self._flush(k)  # earlier races of this cup that never got the game's number
+        if s.stage == 2 and not s.finished and s.race_timer:
+            self.pace.add((self.cup_key, k, s.course_id), s.race_timer, s.race_completion)
+        if s.stage <= 1:  # intro / countdown: (re)record the starting totals
+            self.race_start_rank[k] = s.gp_rank_score
+            self.race_start_points[k] = s.gp_points
+            self.results.pop(k, None)
+        krt = krt_frames(s.course_id, s.engine_class)
+        if s.finished and krt:
+            res = self.results.get(k)
+            if res is None:
+                st = s.stats
+                base = raw_race_score(st, krt) - (10 if st.wii_wheel else 0) - (25 if st.auto_drift else 0)
+                res = self.results[k] = RaceResult(k, s.course_id, s.position,
+                                                   clamp(raw_race_score(st, krt)), base,
+                                                   stats=st)
+            res.position = s.position
+            start = self.race_start_rank.get(k)
+            if start is not None and s.gp_rank_score != start and res.game_delta is None:
+                res.game_delta = s.gp_rank_score - start
+                self._calibrate(res)
+                if not res.recorded:
+                    res.recorded = True
+                    self.events.append(("race_done", res, self.cup_key))
+                    self._maybe_cup_done()
+
+    def _calibrate(self, res: RaceResult) -> None:
+        """The game's own number reveals the Wheel/auto-drift bonus we can't read:
+        when neither score was clamped, the difference is exactly 0, 10, 25 or 35."""
+        if res.game_delta is None or not (-50 < res.game_delta < 250):
+            return
+        diff = res.game_delta - res.raw_base
+        if diff in INPUT_BONUSES:
+            self.input_bonus = diff
+
+    def prior_failure(self, s: Snapshot) -> str | None:
+        k = s.race_number
+        for i in range(k):
+            r = self.results.get(i)
+            if r is None:
+                continue
+            if r.position != 1:
+                return f"Race {i + 1} finished {ordinal(r.position)}"
+            if r.best_score < THREE_STAR_RACE_SCORE:
+                return f"Race {i + 1} scored {r.best_score}"
+        # Races we didn't watch: fall back to the game's cumulative totals.
+        if k > 0 and all(i not in self.results for i in range(k)):
+            pts = self.race_start_points.get(k, s.gp_points)
+            if pts < POINTS_FOR_WIN * k:
+                return f"Lost a race ({pts} of {POINTS_FOR_WIN * k} points)"
+            start = self.race_start_rank.get(k, s.gp_rank_score)
+            if start < THREE_STAR_RACE_SCORE * k:
+                return f"Cup is {THREE_STAR_RACE_SCORE * k - start} short"
+        return None
+
+    def totals_before(self, s: Snapshot) -> tuple[int, int]:
+        """(hidden score, GP points) from the races before the current one."""
+        k = s.race_number
+        perf = self.race_start_rank.get(k)
+        pts = self.race_start_points.get(k)
+        res = self.results.get(k)
+        watched = [self.results[i] for i in range(k) if i in self.results]
+        if len(watched) == k:  # every earlier race seen: trust their own scores
+            perf = sum(r.best_score for r in watched)
+            pts = sum(race_points(r.position) for r in watched)
+        if perf is None:
+            perf = s.gp_rank_score - (res.game_delta if res and res.game_delta is not None else 0)
+        if pts is None:
+            # After the finish the game adds this race's points at some point;
+            # it has if the total is more than the earlier races could give.
+            pts = s.gp_points
+            if s.finished and pts > POINTS_FOR_WIN * k:
+                pts -= race_points(s.position)
+        return perf, pts
+
+
+@dataclass
+class View:
+    status: str = WAITING
+    headline: str = ""                # big value: "+34", "1:40.37", "250"
+    headline_label: str = ""          # caption beside it: "points to spare", "finish by", ...
+    sub: str = ""                     # one plain sentence under it
+    rank_line: str = ""               # shown only when 3 stars is no longer the outcome
+    best_rank: int = 0                # 0 = 3 stars ... 7 = E (game's own scale)
+    losses: list[tuple[str, int]] = field(default_factory=list)  # nonzero penalties
+    bonus_total: int = 0
+    cup: list[tuple[str, str]] = field(default_factory=lambda: [("pending", "")] * 4)
+    cup_line: str = ""                # "Cup total before this race 416 of 500"
+    header: str = ""                  # "Leaf Cup 50cc, race 2 of 4"
+    course: str = ""
+    details: list[str] = field(default_factory=list)  # expanded-mode lines
+    source: str = ""
+    position: int = 0
+    finish_by: str = ""               # latest finish time that keeps 250 (HUD clock)
+    pace: str = ""                    # projected finish time (HUD clock)
+    slack_s: float | None = None      # seconds between projected finish and limit (+ = ahead)
+    margin: int | None = None         # projected race score minus 250
+    live: bool = False                # a race is running: poll fast
+    course_id: int = -1
+
+    @property
+    def banner(self) -> str:
+        return f"{self.headline} {self.headline_label} {self.sub}".strip()
+
+
+def build_view(s: Snapshot, t: Tracker, source: str = "") -> View:
+    v = View(source=source)
+    if not s.in_gp:
+        v.sub = "Waiting for a Grand Prix"
+        return v
+    krt = krt_frames(s.course_id, s.engine_class)
+    cls = ("Mirror" if s.mirror else CLASS_NAMES[s.engine_class]) if 0 <= s.engine_class < 3 else "?"
+    cup = CUP_NAMES[s.cup_id] if 0 <= s.cup_id < len(CUP_NAMES) else "?"
+    v.header = f"{cup} Cup {cls}, race {s.race_number + 1} of 4"
+    v.course = course_name(s.course_id)
+    v.course_id = s.course_id
+    v.position = s.position
+    v.live = s.stage in (1, 2) and not s.finished
+
+    # Cup strip: per-race hidden scores.
+    for i in range(4):
+        r = t.results.get(i)
+        if r is not None:
+            v.cup[i] = ("ok" if r.ok else "fail", str(r.best_score))
+            src = "confirmed by the game" if r.game_delta is not None else "calculated"
+            v.details.append(f"Race {i + 1}, {course_name(r.course_id)}: {r.best_score} ({src})")
+        elif i < s.race_number:
+            v.cup[i] = ("unknown", "?")
+        elif i == s.race_number:
+            v.cup[i] = ("current", "")
+    # One unwatched earlier race: its score is the game's running total minus the rest.
+    unknown = [i for i, (st_, _) in enumerate(v.cup) if st_ == "unknown"]
+    start = t.race_start_rank.get(s.race_number)
+    if len(unknown) == 1 and start is not None:
+        known = sum(t.results[i].best_score for i in range(s.race_number) if i in t.results)
+        sc = start - known
+        v.cup[unknown[0]] = ("ok" if sc >= THREE_STAR_RACE_SCORE else "fail", str(sc))
+
+    if krt is None:
+        v.status, v.headline, v.sub = WARN, "?", "No target time for this course"
+        return v
+    st = s.stats
+    # The score uses frameCounter, which includes the countdown; the HUD clock
+    # starts at GO. Show every time on the HUD clock.
+    off = st.frames - s.race_timer if s.stage == 2 and 0 < s.race_timer <= st.frames else 0
+    hud = lambda f, dec=2: fmt_time(f - off, dec)  # noqa: E731
+    v.losses = [(label, pts) for label, pts in (
+        ("Walls", -20 * st.wall_hits),
+        ("Hits", -30 * st.object_hits),
+        ("Falls", -70 * st.falls),
+        ("Off-road", -(st.offroad_frames // 3)),
+    ) if pts]
+    v.bonus_total = ((25 if st.rocket_start else 0) + 2 * st.mini_turbos + 5 * st.item_hits
+                     + st.ai_bonus + (10 if st.wii_wheel else 0) + (25 if st.auto_drift else 0))
+    v.details += [
+        f"Race time {hud(st.frames)}, {fmt_time(st.frames_in_first, 2)} in 1st, target {hud(krt)}",
+        f"Rocket start {'yes' if st.rocket_start else 'no'}, {st.mini_turbos} mini-turbos, "
+        f"{st.item_hits} item hits, AI bonus {st.ai_bonus}",
+    ]
+    perf_before, pts_before = t.totals_before(s)
+    remaining = 3 - s.race_number
+    if s.race_number:
+        v.cup_line = (f"Before this race: {perf_before} of {THREE_STAR_RACE_SCORE * s.race_number} "
+                      f"hidden, {pts_before} of {POINTS_FOR_WIN * s.race_number} points")
+    first = s.position in (0, 1)
+
+    settled = True
+    if s.finished:
+        raw = raw_race_score(st, krt)
+        res = t.results.get(s.race_number)
+        score = res.best_score if res else clamp(raw)
+        v.headline, v.headline_label = str(score), "of 250"
+        confirmed = res is not None and res.game_delta is not None
+        if s.position != 1:
+            v.status, v.sub = BEHIND, f"Finished {ordinal(s.position)}, a 3-star cup needs every win"
+        elif score < THREE_STAR_RACE_SCORE:
+            v.status, v.sub = BEHIND, f"{THREE_STAR_RACE_SCORE - score} points short this race"
+        else:
+            v.status, v.sub = OK, "Race secured" + (", confirmed by the game" if confirmed else "")
+        this_perf = score
+    else:
+        lf = latest_finish_frame(st, krt)
+        proj = None
+        if s.stage == 2:
+            race_proj = (t.pace.project(s.race_timer, s.race_completion, s.lap_count)
+                         if t.pace.key == (t.cup_key, s.race_number, s.course_id) and s.race_timer else None)
+            if race_proj is None:  # not enough recent history yet: whole-race average
+                race_proj = projected_finish_frame(s.race_timer or st.frames, s.race_completion, s.lap_count)
+            if race_proj is not None:
+                proj = race_proj + (off if s.race_timer else 0)
+        v.finish_by = hud(lf) if lf is not None else ""
+        if proj is None:
+            # Not enough of the race done to project a pace yet.
+            v.headline, v.headline_label = (v.finish_by, "finish by") if lf else ("", "")
+            v.sub = "Pace shows partway into lap 1"
+            v.status = OK if first or s.stage < 2 else WARN
+            this_perf = THREE_STAR_RACE_SCORE if lf else clamp(raw_race_score(st, krt))
+            settled = False  # start-of-race shuffle: don't judge position yet
+        else:
+            proj_score = projected_score(st, krt, proj, stay_first=first)
+            margin = proj_score - THREE_STAR_RACE_SCORE
+            v.margin, v.pace = margin, hud(proj, 1)
+            v.slack_s = round((lf - proj) / FPS, 1) if lf is not None else round(-(proj - st.frames) / FPS, 1)
+            v.headline = f"{margin:+d}"
+            v.headline_label = "points to spare" if margin >= 0 else "points short"
+            v.sub = (f"On pace for {v.pace}, limit {v.finish_by}" if lf is not None
+                     else f"On pace for {v.pace}, 250 is out of reach")
+            v.status = BEHIND if margin < 0 else (OK if margin >= 15 and first else WARN)
+            this_perf = clamp(proj_score)
+            settled = True
+        if not first and s.stage == 2:
+            v.sub = f"You're {ordinal(s.position)}, get back to 1st"
+
+    # Final rank: the game's own formula, with the remaining races assumed perfect.
+    best = gp_rank(perf_before + this_perf + THREE_STAR_RACE_SCORE * remaining,
+                   pts_before + race_points((s.position or 1) if settled else 1)
+                   + POINTS_FOR_WIN * remaining)
+    v.best_rank = best
+    fail = t.prior_failure(s)
+    if fail:
+        v.rank_line = f"{fail}, best now {RANK_NAMES[best]}"
+    elif best:
+        v.rank_line = (f"Best now {RANK_NAMES[best]}" if s.finished
+                       else f"At this pace the cup ends at {RANK_NAMES[best]}")
+    elif s.finished and s.race_number == 3:
+        v.status, v.headline, v.headline_label, v.sub = DONE, "3 stars", "", "Cup complete"
+    return v
+
+
+class Session:
+    """Owns the Dolphin connection; poll() never raises and is cheap to call."""
+
+    RETRY_S = 2.0  # how often to look for Dolphin / a booted game
+
+    def __init__(self, wii_wheel: bool = False, auto_drift: bool = False, recorder=None) -> None:
+        self.recorder = recorder  # history.Recorder, or None to keep nothing
+        self.dolphin = Dolphin()
+        self.game = Game(self.dolphin, wii_wheel, auto_drift)
+        self.tracker = Tracker()
+        self._manual_input = wii_wheel or auto_drift
+        self._next_hook = 0.0
+        self._idle = View(sub="Waiting for Dolphin")
+        self.history_error = ""
+        self.last_error = ""   # the latest problem reading Dolphin, for the setup guide and bug reports
+        self.game_id = ""
+
+    def poll(self) -> View:
+        d = self.dolphin
+        try:
+            if not d.hooked:
+                if time.monotonic() < self._next_hook:
+                    return self._idle
+                self._next_hook = time.monotonic() + self.RETRY_S
+                d.hook()
+                self.game.invalidate()
+                try:
+                    self.game_id = d.game_id()
+                except DolphinError:
+                    self.game_id = ""
+                _log.info("attached to Dolphin (pid %s, %s), game %s", d.pid, d.method, self.game_id or "?")
+            snap = self.game.snapshot()
+            self.tracker.update(snap)
+            events = self.tracker.drain_events()
+            if events and self.recorder is not None:
+                try:
+                    self.recorder.handle(events, snap.game_id)
+                except Exception as e:  # history must never break the overlay
+                    self.history_error = f"{type(e).__name__}: {e}"
+                    _log.exception("could not save race history")
+            if self.tracker.input_bonus is not None and not self._manual_input:
+                self.game.wii_wheel, self.game.auto_drift = INPUT_BONUSES[self.tracker.input_bonus]
+            region = REGION_NAMES.get(snap.game_id, snap.game_id)
+            return build_view(snap, self.tracker, f"{region}, pid {d.pid}, {d.method}")
+        except InvalidPointer:
+            self.game.invalidate()
+            return View(sub="Not in a race")
+        except DolphinError as e:
+            d.unhook()
+            self._problem(str(e))
+            self._idle = View(sub="Waiting for Dolphin", details=[str(e)])
+            return self._idle
+        except Exception as e:  # never kill the UI
+            d.unhook()
+            self._problem(f"{type(e).__name__}: {e}", exc=True)
+            self._idle = View(sub="Something went wrong reading the game",
+                              details=[f"{type(e).__name__}: {e}"])
+            return self._idle
+
+    def _problem(self, msg: str, exc: bool = False) -> None:
+        """Remember the latest error and log it once (not every retry)."""
+        if msg != self.last_error:
+            self.last_error = msg
+            (_log.exception if exc else _log.info)("dolphin: %s", msg)

@@ -1,0 +1,107 @@
+import argparse
+import logging
+import os
+import sys
+
+from . import __version__
+
+
+def probe() -> int:
+    from .dolphin import Dolphin, DolphinError
+    from .game import Game
+
+    d = Dolphin()
+    try:
+        d.hook()
+    except DolphinError as e:
+        print(f"Cannot attach: {e}")
+        return 1
+    print(f"Attached to pid {d.pid} via {d.method}; game ID {d.game_id()}")
+    try:
+        s = Game(d).snapshot()
+    except DolphinError as e:
+        print(f"Not in a race yet ({e})")
+        return 0
+    for k, v in vars(s).items():
+        print(f"  {k}: {v}")
+    return 0
+
+
+def setup_logging(verbose: bool = False) -> None:
+    """A small rotating log in the data folder (star-tracker.log), for bug reports."""
+    from logging.handlers import RotatingFileHandler
+    from .config import data_dir
+    root = logging.getLogger()
+    root.setLevel(logging.DEBUG if verbose else logging.INFO)
+    try:
+        data_dir().mkdir(parents=True, exist_ok=True)
+        h = RotatingFileHandler(data_dir() / "star-tracker.log", maxBytes=512 * 1024, backupCount=1, encoding="utf-8")
+        h.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
+        root.addHandler(h)
+    except OSError:
+        pass
+    if verbose:
+        root.addHandler(logging.StreamHandler())
+
+
+def lower_priority() -> None:
+    """Let the game win any contention for the CPU."""
+    try:
+        if sys.platform == "win32":
+            import ctypes
+            BELOW_NORMAL_PRIORITY_CLASS = 0x4000
+            k32 = ctypes.windll.kernel32
+            k32.SetPriorityClass(k32.GetCurrentProcess(), BELOW_NORMAL_PRIORITY_CLASS)
+        else:
+            os.nice(10)
+    except (OSError, AttributeError):
+        pass
+
+
+def main() -> int:
+    if sys.stdout is None or sys.stderr is None:  # the windowed exe has no console
+        sys.stdout = sys.stderr = open(os.devnull, "w")
+    p = argparse.ArgumentParser(prog="mkw_star_tracker",
+                                description="Mario Kart Wii Star Tracker for Dolphin: stats app + race overlay")
+    p.add_argument("--version", action="version", version=f"Star Tracker {__version__}")
+    p.add_argument("command", nargs="?", choices=("install", "uninstall"),
+                   help="add or remove the app-menu launcher")
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--overlay", action="store_true", help="only the race overlay, no stats window")
+    mode.add_argument("--terminal", action="store_true", help="text view in this terminal")
+    mode.add_argument("--probe", action="store_true", help="print one snapshot of game state and exit")
+    p.add_argument("--managed", action="store_true",
+                   help="overlay as a normal window (title 'mkw-star-tracker') for WM float/pin rules")
+    p.add_argument("--save", metavar="PATH", help="use this rksys.dat instead of looking for it")
+    p.add_argument("--wheel", action="store_true", help="force the Wii Wheel bonus (+10)")
+    p.add_argument("--auto-drift", action="store_true", help="force the automatic drift bonus (+25)")
+    p.add_argument("--verbose", action="store_true", help="also print the log here")
+    a = p.parse_args()
+    setup_logging(a.verbose)
+    if a.command:
+        from . import install
+        return install.install() if a.command == "install" else install.uninstall()
+    if a.probe:
+        return probe()
+    if getattr(sys, "frozen", False) and sys.platform == "win32" and not a.overlay and not a.terminal:
+        from . import updater
+        if updater.install_kind() == "portable":  # first run of the downloaded exe: install it, start that
+            from .install import first_run_windows
+            if first_run_windows():
+                return 0
+    from .view import Session
+    lower_priority()
+    if a.terminal:
+        from .terminal import run
+        run(Session(a.wheel, a.auto_drift))
+    elif a.overlay:
+        from .overlay import run
+        run(Session(a.wheel, a.auto_drift), managed=a.managed)
+    else:
+        from .app import run
+        run(a.wheel, a.auto_drift, a.save, managed_overlay=a.managed)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

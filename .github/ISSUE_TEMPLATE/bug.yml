@@ -1,0 +1,22 @@
+name: Something isn't working
+description: The overlay doesn't show, a score looks wrong, the app won't start...
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: In Star Tracker, open Settings (the gear) and press "Copy diagnostics", then paste here.
+      render: text
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: Screenshots help. If a score looked wrong, which course and what the overlay showed.

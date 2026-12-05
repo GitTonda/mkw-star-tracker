@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mkw-star-tracker"
+dynamic = ["version"]
+description = "Live hidden star-rank score for Mario Kart Wii Grand Prix in Dolphin: race overlay and stats app"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+classifiers = ["Programming Language :: Python :: 3", "Topic :: Games/Entertainment"]
+
+[project.optional-dependencies]
+smooth = ["pillow"]
+
+[project.scripts]
+star-tracker = "mkw_star_tracker.__main__:main"
+
+[project.urls]
+Homepage = "https://github.com/GitTonda/mkw-star-tracker"
+Issues = "https://github.com/GitTonda/mkw-star-tracker/issues"
+
+[tool.setuptools.dynamic]
+version = { attr = "mkw_star_tracker.__version__" }
+
+[tool.setuptools.packages.find]
+include = ["mkw_star_tracker*"]
+
+[tool.setuptools.package-data]
+mkw_star_tracker = ["webui/*"]

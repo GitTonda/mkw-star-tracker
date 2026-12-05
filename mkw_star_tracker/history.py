@@ -1,0 +1,230 @@
+"""Race and cup history in SQLite (stdlib). Writes happen only when a race or a
+cup ends, never while racing."""
+from __future__ import annotations
+
+import sqlite3
+import time
+from dataclasses import dataclass
+from pathlib import Path
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS cups (
+    id INTEGER PRIMARY KEY,
+    started_at REAL NOT NULL,
+    ended_at REAL,
+    game_id TEXT,
+    license_name TEXT,
+    cup INTEGER NOT NULL,
+    engine_class INTEGER NOT NULL,
+    mirror INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'playing',      -- playing | complete | abandoned
+    hidden_total INTEGER,
+    points_total INTEGER,
+    final_rank INTEGER                           -- 0 = 3 stars .. 7 = E
+);
+CREATE TABLE IF NOT EXISTS races (
+    id INTEGER PRIMARY KEY,
+    cup_id INTEGER NOT NULL REFERENCES cups(id),
+    race_number INTEGER NOT NULL,
+    course INTEGER NOT NULL,
+    finished_at REAL NOT NULL,
+    position INTEGER,
+    points INTEGER,
+    hidden_calc INTEGER,
+    hidden_game INTEGER,
+    race_frames INTEGER,
+    frames_in_first INTEGER,
+    walls INTEGER, hits INTEGER, falls INTEGER, offroad_frames INTEGER,
+    mini_turbos INTEGER, item_hits INTEGER, rocket INTEGER, ai_bonus INTEGER,
+    UNIQUE (cup_id, race_number)
+);
+CREATE INDEX IF NOT EXISTS races_course ON races(course);
+"""
+
+
+@dataclass
+class RaceRow:
+    race_number: int
+    course: int
+    position: int
+    points: int
+    hidden_calc: int
+    hidden_game: int | None
+    race_frames: int
+    frames_in_first: int
+    walls: int
+    hits: int
+    falls: int
+    offroad_frames: int
+    mini_turbos: int
+    item_hits: int
+    rocket: bool
+    ai_bonus: int
+
+    @property
+    def hidden(self) -> int:
+        return self.hidden_game if self.hidden_game is not None else self.hidden_calc
+
+
+@dataclass
+class CupSummary:
+    id: int
+    started_at: float
+    cup: int
+    engine_class: int
+    mirror: bool
+    status: str
+    final_rank: int | None
+    hidden_total: int | None
+    points_total: int | None
+    races: list[RaceRow]
+
+
+@dataclass
+class CourseStats:
+    course: int
+    engine_class: int
+    races: int
+    best: int
+    average: float
+    share_250: float            # 0..1
+    avg_loss: dict[str, float]  # per category, points lost per race
+
+
+class History:
+    def __init__(self, path: str | Path) -> None:
+        self.path = Path(path)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.db = sqlite3.connect(self.path)
+        self.db.row_factory = sqlite3.Row
+        self.db.executescript(SCHEMA)
+        self.db.commit()
+
+    def close(self) -> None:
+        self.db.close()
+
+    # ---------- writes ----------
+    def start_cup(self, cup: int, engine_class: int, mirror: bool, game_id: str = "",
+                  license_name: str = "") -> int:
+        cur = self.db.execute(
+            "INSERT INTO cups (started_at, game_id, license_name, cup, engine_class, mirror) "
+            "VALUES (?, ?, ?, ?, ?, ?)", (time.time(), game_id, license_name, cup, engine_class, int(mirror)))
+        self.db.commit()
+        return cur.lastrowid
+
+    def add_race(self, cup_id: int, r: RaceRow) -> None:
+        self.db.execute(
+            "INSERT OR REPLACE INTO races (cup_id, race_number, course, finished_at, position, points, "
+            "hidden_calc, hidden_game, race_frames, frames_in_first, walls, hits, falls, offroad_frames, "
+            "mini_turbos, item_hits, rocket, ai_bonus) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (cup_id, r.race_number, r.course, time.time(), r.position, r.points, r.hidden_calc,
+             r.hidden_game, r.race_frames, r.frames_in_first, r.walls, r.hits, r.falls,
+             r.offroad_frames, r.mini_turbos, r.item_hits, int(r.rocket), r.ai_bonus))
+        self.db.commit()
+
+    def finish_cup(self, cup_id: int, status: str, hidden_total: int | None = None,
+                   points_total: int | None = None, final_rank: int | None = None) -> None:
+        self.db.execute(
+            "UPDATE cups SET ended_at = ?, status = ?, hidden_total = ?, points_total = ?, final_rank = ? "
+            "WHERE id = ?", (time.time(), status, hidden_total, points_total, final_rank, cup_id))
+        self.db.commit()
+
+    # ---------- reads ----------
+    def _races(self, cup_id: int) -> list[RaceRow]:
+        rows = self.db.execute(
+            "SELECT race_number, course, position, points, hidden_calc, hidden_game, race_frames, "
+            "frames_in_first, walls, hits, falls, offroad_frames, mini_turbos, item_hits, rocket, ai_bonus "
+            "FROM races WHERE cup_id = ? ORDER BY race_number", (cup_id,)).fetchall()
+        return [RaceRow(**dict(r)) for r in rows]
+
+    def recent_cups(self, limit: int = 20, cup: int | None = None,
+                    engine_class: int | None = None) -> list[CupSummary]:
+        q, args = "SELECT * FROM cups WHERE 1=1", []
+        if cup is not None:
+            q += " AND cup = ?"
+            args.append(cup)
+        if engine_class is not None:
+            q += " AND engine_class = ?"
+            args.append(engine_class)
+        q += " AND EXISTS (SELECT 1 FROM races WHERE races.cup_id = cups.id)"
+        q += " ORDER BY started_at DESC LIMIT ?"
+        args.append(limit)
+        return [CupSummary(r["id"], r["started_at"], r["cup"], r["engine_class"], bool(r["mirror"]),
+                           r["status"], r["final_rank"], r["hidden_total"], r["points_total"],
+                           self._races(r["id"]))
+                for r in self.db.execute(q, args).fetchall()]
+
+    def course_stats(self, engine_class: int | None = None, min_races: int = 1) -> list[CourseStats]:
+        q = ("SELECT r.course, c.engine_class, COUNT(*) n, "
+             "MAX(COALESCE(r.hidden_game, r.hidden_calc)) best, "
+             "AVG(COALESCE(r.hidden_game, r.hidden_calc)) avg, "
+             "AVG(COALESCE(r.hidden_game, r.hidden_calc) >= 250) share, "
+             "AVG(r.walls) * 20 walls, AVG(r.hits) * 30 hits, AVG(r.falls) * 70 falls, "
+             "AVG(r.offroad_frames / 3) offroad "
+             "FROM races r JOIN cups c ON c.id = r.cup_id")
+        args = []
+        if engine_class is not None:
+            q += " WHERE c.engine_class = ?"
+            args.append(engine_class)
+        q += " GROUP BY r.course, c.engine_class HAVING n >= ? ORDER BY avg ASC"
+        args.append(min_races)
+        return [CourseStats(r["course"], r["engine_class"], r["n"], r["best"], r["avg"], r["share"],
+                            {"Walls": r["walls"], "Hits": r["hits"], "Falls": r["falls"],
+                             "Off-road": r["offroad"]})
+                for r in self.db.execute(q, args).fetchall()]
+
+    def totals(self) -> dict:
+        r = self.db.execute(
+            "SELECT (SELECT COUNT(*) FROM races) races, "
+            "(SELECT COUNT(*) FROM cups WHERE status = 'complete') cups, "
+            "(SELECT COUNT(*) FROM cups WHERE status = 'complete' AND final_rank = 0) three_star, "
+            "(SELECT COUNT(*) FROM races WHERE COALESCE(hidden_game, hidden_calc) >= 250 "
+            "AND position = 1) perfect").fetchone()
+        return dict(r)
+
+
+class Recorder:
+    """Turns Tracker events into history rows. One DB cup per cup played."""
+
+    def __init__(self, history: History, license_name=lambda: "") -> None:
+        self.h = history
+        self.license_name = license_name
+        self.cup_id: int | None = None
+        self.cup_key: tuple | None = None
+        self.hidden = 0
+        self.points = 0
+
+    def _close(self, status: str, **kw) -> None:
+        if self.cup_id is not None:
+            self.h.finish_cup(self.cup_id, status, **kw)
+        self.cup_id = self.cup_key = None
+        self.hidden = self.points = 0
+
+    def handle(self, events: list[tuple], game_id: str = "") -> None:
+        from .view import race_points  # avoid an import cycle
+        for ev in events:
+            kind = ev[0]
+            if kind == "race_done":
+                res, key = ev[1], ev[2]
+                if key != self.cup_key:
+                    if self.cup_id is not None:
+                        self._close("abandoned", hidden_total=self.hidden, points_total=self.points)
+                    cup, eclass, mirror = key
+                    self.cup_id = self.h.start_cup(cup, eclass, mirror, game_id, self.license_name())
+                    self.cup_key = key
+                st = res.stats
+                pts = race_points(res.position)
+                self.hidden += res.best_score
+                self.points += pts
+                self.h.add_race(self.cup_id, RaceRow(
+                    race_number=res.race_number, course=res.course_id, position=res.position,
+                    points=pts, hidden_calc=res.score, hidden_game=res.game_delta,
+                    race_frames=st.frames if st else 0, frames_in_first=st.frames_in_first if st else 0,
+                    walls=st.wall_hits if st else 0, hits=st.object_hits if st else 0,
+                    falls=st.falls if st else 0, offroad_frames=st.offroad_frames if st else 0,
+                    mini_turbos=st.mini_turbos if st else 0, item_hits=st.item_hits if st else 0,
+                    rocket=bool(st and st.rocket_start), ai_bonus=st.ai_bonus if st else 0))
+            elif kind == "cup_done":
+                self._close("complete", hidden_total=ev[1], points_total=ev[2], final_rank=ev[3])
+            elif kind == "cup_abandoned":
+                self._close("abandoned", hidden_total=self.hidden, points_total=self.points)

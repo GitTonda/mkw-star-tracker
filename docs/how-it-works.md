@@ -1,0 +1,151 @@
+# How Star Tracker works
+
+The technical side: how the game scores a cup, what the overlay shows, how it reads Dolphin, and how the code is laid out. For installing and using it, see the [README](../README.md).
+
+## The stats window
+The stats window is a local web page, served only on 127.0.0.1 and accepting only requests from itself, shown in an app window. The window comes from, in order:
+1. **WebKitGTK** (Linux): a native app window.
+2. **Chrome, Chromium, Brave, Edge or Vivaldi**: a borderless `--app` window. Edge is always there on Windows.
+3. **Your default browser**: a normal tab with a Quit button.
+
+**Colour follows your desktop (Material You).** With the Caelestia shell it uses your wallpaper scheme (`~/.local/state/caelestia/scheme.json`) and re-tints live when you change wallpaper. Otherwise it builds a Material 3 scheme from your system accent colour (Windows, macOS, GNOME).
+
+**Save file**: the license data comes from `rksys.dat` in Dolphin's Wii NAND. The app finds it on Linux (including Flatpak), Windows and macOS, and only ever reads it.
+
+**History** is a SQLite file, written only when a race or cup ends:
+- Linux: `~/.local/share/mkw-star-tracker/history.db`
+- Windows: `%APPDATA%\mkw-star-tracker\`
+- macOS: `~/Library/Application Support/mkw-star-tracker/`
+
+Settings live in `~/.config/mkw-star-tracker/`, `%APPDATA%\mkw-star-tracker\` or `~/Library/Application Support/mkw-star-tracker/`. A log (`star-tracker.log`) sits next to the history.
+
+## Updates
+Installed copies live side by side in a `versions` folder (`%LOCALAPPDATA%\StarTracker\versions` on Windows, `~/.local/share/mkw-star-tracker/versions` on Linux), and the Start Menu shortcut or `~/.local/bin/star-tracker` points at one of them.
+
+Once a day the app asks GitHub's API for the latest release. The request is anonymous and carries only `StarTracker/<version>` as its user agent. When you press *Update now* it downloads the zip for your system and the release's `SHA256SUMS`, only from this repository's release URLs, checks the hash, unpacks the new version next to the old one and points the launcher at it. On restart, the old copy waits up to 30 seconds for the new one to report that it started. If it doesn't, the launcher goes back to the old version, which starts again. Settings has *Go back to <previous version>* for the last version you had. A copy run from a git checkout is never changed; it only shows that an update exists.
+
+## Command line
+```bash
+python3 -m mkw_star_tracker              # the app: stats window + overlay during races
+python3 -m mkw_star_tracker --overlay    # only the race overlay
+python3 -m mkw_star_tracker --terminal   # text view in the terminal
+python3 -m mkw_star_tracker --probe      # one snapshot of game state, for debugging
+python3 -m mkw_star_tracker --save PATH  # use a specific rksys.dat (portable Dolphin)
+python3 -m mkw_star_tracker --verbose    # also print the log to the terminal
+python3 -m mkw_star_tracker install      # app-menu launcher for this copy
+```
+The Wii Wheel and auto-drift bonuses are detected after your first race; `--wheel` / `--auto-drift` force them.
+
+## How the game scores a cup (from the decompiled game)
+Every Grand Prix gives two scores:
+1. **GP points**, the visible ones: 15 for 1st, then 12, 10, 8, 7, 6, 5, 4, 3, 2, 1, 0.
+2. **Hidden score**: worked out at the end of each race, **clamped to −50…250**, and added up over the 4 races (max 1000).
+
+Hidden score for one race:
+```
+1000 × (target − your time) / target       time: the big one
++ 150 × (time in 1st) / target             leading early pays
++ 25 rocket start, + 2 per mini-turbo, + 5 per item hit on a rival
+− 20 per wall bonk (only hard hits that make the bonk sound)
+− 30 per obstacle hit (Chain Chomp, Goomba, cars…)
+− 70 per fall (Lakitu rescue)
+− 20 per second off-road (not while boosting or invincible)
++ 10 Wii Wheel, + 25 automatic drift, + a small AI bonus (100cc/150cc only)
+```
+"Target" is a fixed per-course, per-class time from the game file `ranktimeGP.krt` (150cc and Mirror share it). Times are counted from the start of the countdown, which the tracker accounts for.
+
+**Final rank** (the game's `computeGpRank`):
+- hidden ≥1000 → a = 0, ≥700 → 1, ≥400 → 2, ≥200 → 3, otherwise 4
+- points ≥60 → b = 0, ≥52 → 1, ≥40 → 2, ≥20 → 3, otherwise 4
+- **rank = a + b** (capped at 7): 0 = 3 stars, 1 = 2 stars, 2 = 1 star, 3…7 = A…E
+
+So **3 stars needs a = 0 and b = 0: win all 4 races and score 250 in every one of them**. Because each race is capped at 250, a great race can't make up for a weak one. Nearly 3 stars (a 2-star cup) means either one race below 250, or one race not won.
+
+## Reading the overlay
+```
++34 points to spare                 ★ ★ ☆ ☆
+━━━━━━━━━━━━━━●━━━━━━━|━━━━━━━━━━━━━━━━━━━━
+On pace for 1:38.2, limit 1:40.37
+Walls −20   Off-road −30           Bonus +41
+☆ Race 1 scored 197, best now 2 stars
+```
+- **Big number**: this race's hidden score at your current pace, compared with 250. It projects your finish time from how far through the race you are, assuming you stay in 1st and pick up no more bonuses or penalties. Early in lap 1 it shows the time to **finish by** instead. After the finish it shows the race's final score, and the game's own number when it's recorded.
+- **Slack track**: the tick is the time limit for 250, the dot is your projected finish. Left of the tick is good. Gold = comfortable, orange = tight or not in 1st, rose = short.
+- **Pace / limit** use the in-game race clock.
+- **Losses** are what you've given away so far. **Bonus** is everything you've earned.
+- **Stars**: one per race. Gold = 250 and a win, rose = fell short, outlined = current race.
+- **Rank line** only appears once 3 stars is off the table: why, and the best rank still possible with the game's own formula (assuming perfect races from here). It always keeps showing your score.
+
+### Using the overlay
+- It sits **centred at the top of the screen** until you drag it somewhere. Right-click → *Reset size and position* puts it back.
+- **Drag the bottom-right corner** (the grip appears on hover) or use the **scroll wheel** to resize.
+- **Double-click** shows details: cup, course, totals so far, race time and raw counters.
+- **Right-click**: details, size, opacity, reset, quit. **Esc** quits.
+
+Settings are saved in `%APPDATA%\mkw-star-tracker\`, `~/Library/Application Support/mkw-star-tracker/` or `~/.config/mkw-star-tracker/`.
+
+## Performance
+The overlay is built to stay out of the game's way:
+- **Memory reads**: it reads Dolphin's memory without pausing it. It resolves the pointer chain once per race and fetches each struct in one read, so about 9 small reads per update.
+- **Polling**: 10 updates a second while racing, 2 in menus. While Dolphin or the game isn't running, it checks again only every 2 seconds.
+- **Redraws**: it redraws only when something visible changes. Fonts stay loaded between redraws, so each one takes about 2 ms.
+- **Priority**: it runs at lowered CPU priority (`nice 10` / below-normal on Windows).
+- **Measured**: about 1.3% of one CPU core during a race.
+
+## Window managers
+The default overlay is a borderless "override-redirect" window. Every window manager, tiling ones included (i3, bspwm, dwm, Hyprland and sway through XWayland), leaves it unmanaged: it isn't tiled, it stays where it's put, and it stays on top. If that doesn't work for you, use `--managed` and add a rule matching the window **title** `mkw-star-tracker` (Tk changes the class to `Mkw-star-tracker`):
+
+```ini
+# Hyprland
+windowrulev2 = float, title:^(mkw-star-tracker)$
+windowrulev2 = pin, title:^(mkw-star-tracker)$
+windowrulev2 = nofocus, title:^(mkw-star-tracker)$
+```
+```
+# sway / i3
+for_window [title="^mkw-star-tracker$"] floating enable, sticky enable, border none
+```
+
+## Permissions
+- **Linux**: it reads through Dolphin's own shared-memory file descriptor, so it runs as your normal user. Only if that fails does it fall back to `/proc/<pid>/mem`, which needs `sudo sysctl kernel.yama.ptrace_scope=0` or `sudo`.
+- **Windows**: none, as long as Dolphin and the tracker run as the same user.
+- **macOS**: run with `sudo`.
+
+## Accuracy
+- **Same code as the game**: the per-race formula and the rank thresholds are taken from the decompiled game (`RaceManagerPlayer::updateGpRankScore`, `RaceConfig::Player::computeGpRank`).
+- **Checked live**: a 50cc race the tracker scored 197 was recorded by the game as exactly 197.
+- **Wheel and auto-drift**: those two bonuses aren't readable from memory. After each race the tracker compares its number with the game's; an exact gap of 10, 25 or 35 tells it which one you use.
+- **Projection limits**: the pace number is a projection. It assumes you stay in 1st and earn nothing more, so mini-turbos still to come only make it better.
+
+## Layout
+```
+mkw_star_tracker/
+  rank.py, krt.py      scoring math, rank formula, pace projection, course target times (pure)
+  game.py              MKWii memory layout -> Snapshot (cached, bulk reads)
+  view.py              Tracker (+ race/cup events), best-rank -> View (UI-independent)
+  savefile.py          rksys.dat reader: licenses, cup ranks, time trials
+  history.py           SQLite history + Recorder
+  app.py               app shell: overlay host, snapshot for the page, window launcher
+  web.py, webui/       local server + the stats page (HTML/CSS/JS), art.js illustrations
+  scheme.py            Material You theme: Caelestia / system accent / generated
+  coach.py             next target + milestones
+  webview_gtk.py       native window for the page (WebKitGTK)
+  aa.py                anti-aliased sprites for the overlay (Pillow, optional)
+  overlay.py           Tk floating overlay
+  terminal.py          ANSI text view
+  install.py           launchers (app menu, Start Menu, autostart) + generated icon
+  updater.py           update check, verified download, version switch and rollback
+  dolphin/             memory backends: linux.py, windows.py, macos.py
+```
+
+## Sources
+- Scoring and rank code: doldecomp/mkw (`RaceManager.cpp`, `RaceConfig.cpp`), MiniBandit/MKW-3DS
+- Pointers and struct offsets: TASLabz/mkw-scripts, SeekyCt/mkw-structures
+- Memory scanning approach: aldelaro5/dolphin-memory-engine
+- Save file format: mkwiiki.org/wiki/Rksys.dat, TeamWheelWizard/WheelWitch
+
+## Tests
+```bash
+python3 -m unittest
+```
+See [maintaining.md](maintaining.md) for releases.

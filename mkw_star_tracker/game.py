@@ -1,0 +1,178 @@
+"""Mario Kart Wii memory layout and a snapshot reader.
+
+Sources: doldecomp/mkw (RaceManager.cpp/.hpp, KartSettings.hpp),
+TASLabz/mkw-scripts (mkw_classes, region pointers), SeekyCt/mkw-structures.
+Struct offsets are identical across regions; only the static pointers differ.
+"""
+from __future__ import annotations
+
+import struct
+from dataclasses import dataclass, field
+
+from .dolphin import Dolphin
+from .rank import RaceStats
+
+# Static pointers to singletons, per game ID.
+RACE_CONFIG = {"RMCE01": 0x809B8F68, "RMCP01": 0x809BD728, "RMCJ01": 0x809BC788, "RMCK01": 0x809ABD68}
+RACE_MANAGER = {"RMCE01": 0x809B8F70, "RMCP01": 0x809BD730, "RMCJ01": 0x809BC790, "RMCK01": 0x809ABD70}
+KART_OBJ_MGR = {"RMCE01": 0x809BD110, "RMCP01": 0x809C18F8, "RMCJ01": 0x809C0958, "RMCK01": 0x809AFF38}
+REGION_NAMES = {"RMCE01": "USA", "RMCP01": "PAL", "RMCJ01": "JPN", "RMCK01": "KOR"}
+
+# RaceConfig
+RC_RACE_SCENARIO = 0x20
+RC_MENU_SCENARIO = 0xC10
+SCN_PLAYER_COUNT = 0x04
+SCN_PLAYERS, SCN_PLAYER_SIZE = 0x08, 0xF0
+SCN_SETTINGS = 0xB48
+# RaceConfig::Player
+P_TYPE = 0x10            # 0 = real local (human)
+P_GP_SCORE = 0xDA        # GP points so far
+P_STAR_RANK_SCORE = 0xDE # hidden score so far (s16)
+# RaceConfig::Settings
+S_COURSE, S_CLASS, S_MODE, S_CUP, S_RACE_NUM, S_LAPS, S_FLAGS = 0x00, 0x04, 0x08, 0x20, 0x24, 0x25, 0x28
+MODE_GP = 0
+FLAG_MIRROR = 1
+
+# RaceManager
+RM_PLAYERS, RM_TIMER, RM_STAGE = 0x0C, 0x20, 0x28
+STAGE_NAMES = ("intro", "countdown", "race", "finished")
+# RaceManagerPlayer
+RMP_COMPLETION, RMP_POSITION, RMP_FRAMES, RMP_FIRST, RMP_FLAGS = 0x0C, 0x20, 0x2C, 0x30, 0x38
+RMP_FLAG_FINISHED = 0x2
+
+# KartObjectManager -> KartObject -> KartSettings -> GpStats / RaceStats
+KOM_OBJECTS = 0x20
+KO_SETTINGS = 0x14
+KS_GP_STATS, KS_RACE_STATS = 0x34, 0x38
+GP_START_BOOST, GP_MTS, GP_OFFROAD, GP_WALLS, GP_OBJECTS, GP_OOB, GP_AI_BONUS = 0x0, 0x4, 0x8, 0xC, 0x10, 0x14, 0x18
+RS_ITEM_HITS = 0x08
+
+
+@dataclass
+class Snapshot:
+    game_id: str
+    in_gp: bool = False
+    player_idx: int = 0
+    course_id: int = -1
+    engine_class: int = -1
+    mirror: bool = False
+    cup_id: int = -1
+    race_number: int = -1   # 0-based
+    lap_count: int = 3
+    race_completion: float = 0.0  # 1.0 at start line, lap_count+1 at finish
+    race_timer: int = 0     # frames since GO (matches the HUD clock)
+    stage: int = -1
+    position: int = 0
+    finished: bool = False
+    gp_points: int = 0      # cumulative, from the game
+    gp_rank_score: int = 0  # cumulative hidden score, from the game
+    stats: RaceStats = field(default_factory=RaceStats)
+
+
+class Game:
+    """Reads a Snapshot per tick with as few memory reads as possible.
+
+    The pointer chain (human player's RaceManagerPlayer, GpStats, RaceStats) is
+    resolved once and cached; it is re-resolved whenever one of the three
+    singleton pointers changes (a new race allocates new objects), the race
+    changes, or every couple of seconds as a safety net. Each struct is then
+    fetched with a single bulk read: 9 reads per tick instead of ~45.
+    """
+
+    RESOLVE_EVERY = 20  # ticks
+
+    def __init__(self, dolphin: Dolphin, wii_wheel: bool = False, auto_drift: bool = False):
+        self.d = dolphin
+        self.wii_wheel, self.auto_drift = wii_wheel, auto_drift
+        self._gid: str | None = None
+        self._pid = None
+        self._key = None
+        self._chain = None
+        self._ticks = 0
+
+    def invalidate(self) -> None:
+        self._key = self._chain = None
+
+    def _resolve(self, gid: str, rc: int):
+        d = self.d
+        race = rc + RC_RACE_SCENARIO
+        count = min(d.u8(race + SCN_PLAYER_COUNT), 12)
+        idx = 0
+        for i in range(count):  # human = first "real local" player
+            if d.u32(race + SCN_PLAYERS + i * SCN_PLAYER_SIZE + P_TYPE) == 0:
+                idx = i
+                break
+        rm = d.ptr(RACE_MANAGER[gid])
+        rmp = d.ptr(d.ptr(rm + RM_PLAYERS) + idx * 4)
+        ks = d.ptr(d.ptr(d.ptr(d.ptr(KART_OBJ_MGR[gid]) + KOM_OBJECTS) + idx * 4) + KO_SETTINGS)
+        gp = d.ptr(ks + KS_GP_STATS)
+        rs = d.ptr(ks + KS_RACE_STATS)
+        mp = rc + RC_MENU_SCENARIO + SCN_PLAYERS + idx * SCN_PLAYER_SIZE
+        return idx, rm, rmp, gp, rs, mp
+
+    def snapshot(self) -> Snapshot:
+        d = self.d
+        if self._gid is None or self._pid != d.pid:
+            self._gid, self._pid = d.game_id(), d.pid
+            self.invalidate()
+        gid = self._gid
+        snap = Snapshot(game_id=gid)
+        if gid not in RACE_CONFIG:
+            return snap
+
+        rc = d.ptr(RACE_CONFIG[gid])
+        st = d.read(rc + RC_RACE_SCENARIO + SCN_SETTINGS, 0x2C)
+        course, eclass, mode = struct.unpack_from(">III", st, S_COURSE)
+        if mode != MODE_GP:
+            self.invalidate()
+            return snap
+        snap.in_gp = True
+        snap.course_id, snap.engine_class = course, eclass
+        snap.cup_id = struct.unpack_from(">I", st, S_CUP)[0]
+        snap.race_number, laps = st[S_RACE_NUM], st[S_LAPS]
+        snap.lap_count = laps or 3
+        snap.mirror = bool(struct.unpack_from(">I", st, S_FLAGS)[0] & FLAG_MIRROR)
+
+        # Singletons: a change means a new race with newly allocated objects.
+        rm_raw = d.u32(RACE_MANAGER[gid])
+        kom_raw = d.u32(KART_OBJ_MGR[gid])
+        key = (rc, rm_raw, kom_raw, snap.race_number, course)
+        self._ticks += 1
+        if key != self._key or self._chain is None or self._ticks >= self.RESOLVE_EVERY:
+            self._chain = self._resolve(gid, rc)
+            self._key, self._ticks = key, 0
+        idx, rm, rmp, gp, rs, mp = self._chain
+        snap.player_idx = idx
+
+        menu = d.read(mp + P_GP_SCORE, 6)          # 0xDA..0xDF
+        snap.gp_points = struct.unpack_from(">H", menu, 0)[0]
+        snap.gp_rank_score = struct.unpack_from(">h", menu, P_STAR_RANK_SCORE - P_GP_SCORE)[0]
+
+        rmb = d.read(rm + RM_TIMER, 0xC)            # timer .. stage
+        snap.race_timer = struct.unpack_from(">I", rmb, 0)[0]
+        snap.stage = struct.unpack_from(">I", rmb, RM_STAGE - RM_TIMER)[0]
+
+        p = d.read(rmp, 0x3C)
+        snap.race_completion = struct.unpack_from(">f", p, RMP_COMPLETION)[0]
+        snap.position = p[RMP_POSITION]
+        frames, first = struct.unpack_from(">II", p, RMP_FRAMES)
+        snap.finished = bool(struct.unpack_from(">I", p, RMP_FLAGS)[0] & RMP_FLAG_FINISHED)
+
+        g = d.read(gp, 0x1A)
+        mts, offroad, walls, objs, oob = struct.unpack_from(">IIIII", g, GP_MTS)
+        item_hits = struct.unpack_from(">I", d.read(rs + RS_ITEM_HITS, 4), 0)[0]
+        snap.stats = RaceStats(
+            frames=frames,
+            frames_in_first=first,
+            rocket_start=g[GP_START_BOOST] != 0,
+            mini_turbos=mts,
+            item_hits=item_hits,
+            offroad_frames=offroad,
+            wall_hits=walls,
+            object_hits=objs,
+            falls=oob,
+            ai_bonus=struct.unpack_from(">H", g, GP_AI_BONUS)[0],
+            wii_wheel=self.wii_wheel,
+            auto_drift=self.auto_drift,
+        )
+        return snap
