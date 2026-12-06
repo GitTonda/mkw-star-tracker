@@ -59,18 +59,27 @@ def _chromium() -> str | None:
     return None
 
 
-def open_window(url: str) -> tuple[subprocess.Popen | None, str]:
-    """Open the stats page in the best window we can. Returns (process to watch, kind)."""
-    from . import webview_gtk
-    if not getattr(sys, "frozen", False) and webview_gtk.available():
-        return subprocess.Popen([sys.executable, "-m", "mkw_star_tracker.webview_gtk", url],
-                                cwd=str(Path(__file__).resolve().parent.parent)), "app"
+def window_command(url: str) -> list[str] | None:
+    """The command for the best stats window here, or None to use the default browser."""
+    if not getattr(sys, "frozen", False):  # the Windows build has no GTK (or webview_gtk) in it
+        from . import webview_gtk
+        if webview_gtk.available():
+            return [sys.executable, "-m", "mkw_star_tracker.webview_gtk", url]
     chrome = _chromium()
     if chrome:
         profile = config.data_dir() / "window-profile"  # own profile: a real separate window we can watch
-        return subprocess.Popen([chrome, f"--app={url}", f"--user-data-dir={profile}", "--window-size=1120,900",
-                                 "--no-first-run", "--no-default-browser-check", "--class=StarTracker"],
-                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL), "app"
+        return [chrome, f"--app={url}", f"--user-data-dir={profile}", "--window-size=1120,900",
+                "--no-first-run", "--no-default-browser-check", "--class=StarTracker"]
+    return None
+
+
+def open_window(url: str) -> tuple[subprocess.Popen | None, str]:
+    """Open the stats page in the best window we can. Returns (process to watch, kind)."""
+    cmd = window_command(url)
+    if cmd and cmd[0] == sys.executable:
+        return subprocess.Popen(cmd, cwd=str(Path(__file__).resolve().parent.parent)), "app"
+    if cmd:
+        return subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL), "app"
     webbrowser.open_new(url)
     return None, "browser"
 

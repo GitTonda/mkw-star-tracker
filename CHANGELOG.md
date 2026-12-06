@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.2
+
+- Fixed (Windows): Star Tracker crashed as soon as it started ("cannot import name 'webview_gtk'"). If you have 1.2.1 on Windows, download and run `StarTracker-1.2.2-setup.exe` once: the broken version can't update itself.
+
 ## 1.2.1
 
 - Course maps: click a course in the stats window to see where you lose points. Your own driving line draws the track, and every wall, obstacle hit, fall, trip off-road and lost 1st place is marked where it happened. The spots where mistakes pile up are numbered and listed worst first. Maps fill in from races played with this version.

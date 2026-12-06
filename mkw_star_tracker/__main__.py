@@ -50,6 +50,23 @@ def selftest() -> int:
             print("the overlay can still take focus (WS_EX_NOACTIVATE not set)")
             return 1
     o.root.destroy()
+    # The whole app as it starts, minus opening the stats window: settings, history, web
+    # server, overlay, a few ticks of its loop. In a throwaway folder, so a running copy's
+    # files are left alone.
+    import tempfile
+    tmp = tempfile.mkdtemp(prefix="star-tracker-selftest-")
+    for var in ("APPDATA", "LOCALAPPDATA", "XDG_CONFIG_HOME", "XDG_DATA_HOME"):
+        os.environ[var] = tmp
+    from . import app as appmod
+    from .history import History, Recorder
+    from .view import Session
+    appmod.window_command("http://127.0.0.1:9/")  # picks the stats window: what crashed 1.2.1 on Windows
+    history = History(config.data_dir() / "history.db")
+    a = appmod.App(Session(recorder=Recorder(history, lambda: "")), history)
+    for _ in range(5):
+        a.tick()
+        a.root.update()
+    a.quit()
     from . import aa
     if getattr(sys, "frozen", False) and not aa.available():
         print("Pillow is missing from the build")
