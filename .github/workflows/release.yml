@@ -37,15 +37,27 @@ jobs:
       - run: pyinstaller packaging/star-tracker.spec --noconfirm
       - name: Smoke test
         run: |
-          $p = Start-Process dist\StarTracker\StarTracker.exe -ArgumentList "--version" -Wait -PassThru
-          if ($p.ExitCode -ne 0) { throw "StarTracker.exe --version exited with $($p.ExitCode)" }
+          foreach ($a in "--version", "--selftest") {
+            $p = Start-Process dist\StarTracker\StarTracker.exe -ArgumentList $a -Wait -PassThru
+            if ($p.ExitCode -ne 0) { throw "StarTracker.exe $a exited with $($p.ExitCode)" }
+          }
           if (-not (Test-Path dist\StarTracker\_internal\mkw_star_tracker\webui\index.html)) { throw "web UI missing from the build" }
       - name: Zip
         run: Compress-Archive -Path dist\StarTracker -DestinationPath StarTracker-${{ needs.check.outputs.version }}-windows.zip
+      - name: Setup.exe
+        run: |
+          python -c "from mkw_star_tracker.install import _ico, _png; open('build/star.ico','wb').write(_ico(_png()))"
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; if ($LASTEXITCODE -ne 0) { throw "couldn't install Inno Setup" } }
+          & $iscc /Q "/DAppVersion=${{ needs.check.outputs.version }}" packaging\star-tracker.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed" }
+          Move-Item dist\StarTracker-*-setup.exe .
       - uses: actions/upload-artifact@v4
         with:
           name: windows
-          path: StarTracker-*-windows.zip
+          path: |
+            StarTracker-*-windows.zip
+            StarTracker-*-setup.exe
 
   source:
     needs: check
@@ -71,14 +83,15 @@ jobs:
       - name: Checksums and notes
         run: |
           cp packaging/install.sh out/
-          cd out && sha256sum *.zip install.sh > SHA256SUMS && cat SHA256SUMS && cd ..
+          cd out && sha256sum *.zip *.exe install.sh > SHA256SUMS && cat SHA256SUMS && cd ..
           v="${{ needs.check.outputs.version }}"
           awk -v v="$v" '/^## /{p = ($2 == v)} p && !/^## /' CHANGELOG.md > notes.md
           [ -s notes.md ] || echo "Star Tracker $v" > notes.md
           cat >> notes.md <<'MD'
 
           ### Install
-          - **Windows:** download `StarTracker-*-windows.zip` below, unzip it, run `StarTracker.exe`.
+          - **Windows:** download `StarTracker-*-setup.exe` below and run it. Nothing else to install.
+            (Or the `-windows.zip`: unzip it and run `StarTracker.exe`, which installs itself.)
           - **Linux:** `curl -fsSL https://github.com/GitTonda/mkw-star-tracker/releases/latest/download/install.sh | sh`
 
           Already have it? It updates itself from the banner in the app.

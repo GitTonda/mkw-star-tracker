@@ -24,3 +24,45 @@ jobs:
       - name: Installer script parses
         if: runner.os == 'Linux'
         run: sh -n packaging/install.sh && shellcheck -S warning packaging/install.sh
+
+  windows-build:
+    # The Windows app and installer from this commit, to try on a real PC (download from the run's artifacts).
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --upgrade pip pyinstaller pillow
+      - run: pyinstaller packaging/star-tracker.spec --noconfirm
+      - name: Smoke test
+        run: |
+          foreach ($a in "--version", "--selftest") {
+            $p = Start-Process dist\StarTracker\StarTracker.exe -ArgumentList $a -Wait -PassThru
+            if ($p.ExitCode -ne 0) { throw "StarTracker.exe $a exited with $($p.ExitCode)" }
+          }
+      - name: Setup.exe
+        run: |
+          $v = python -c "import mkw_star_tracker as m; print(m.__version__)"
+          python -c "from mkw_star_tracker.install import _ico, _png; open('build/star.ico','wb').write(_ico(_png()))"
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; if ($LASTEXITCODE -ne 0) { throw "couldn't install Inno Setup" } }
+          & $iscc /Q "/DAppVersion=$v" packaging\star-tracker.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed" }
+      - name: Install silently and check
+        run: |
+          $setup = Get-ChildItem dist\StarTracker-*-setup.exe | Select-Object -First 1
+          $p = Start-Process $setup.FullName -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "setup exited with $($p.ExitCode)" }
+          $state = Get-Content "$env:LOCALAPPDATA\StarTracker\versions\state.json" | ConvertFrom-Json
+          if (-not $state.current) { throw "state.json has no current version" }
+          if (-not (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Star Tracker.lnk")) { throw "no Start Menu entry" }
+          $u = Get-ChildItem "$env:LOCALAPPDATA\StarTracker\unins*.exe" | Select-Object -First 1
+          $p = Start-Process $u.FullName -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "uninstall exited with $($p.ExitCode)" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-build
+          path: |
+            dist/StarTracker-*-setup.exe

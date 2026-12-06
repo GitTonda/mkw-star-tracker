@@ -15,11 +15,12 @@ Not affiliated with Nintendo. No game files are included: you need your own copy
 ## Install
 
 ### Windows
-1. Go to the [latest release](https://github.com/GitTonda/mkw-star-tracker/releases/latest) and download **`StarTracker-…-windows.zip`**.
-2. Unzip it and double-click **`StarTracker.exe`**.
-3. Windows may say *"Windows protected your PC"*, because the app isn't signed by a paid publisher certificate. Click **More info → Run anyway**.
+1. Go to the [latest release](https://github.com/GitTonda/mkw-star-tracker/releases/latest) and download **`StarTracker-…-setup.exe`**.
+2. Run it. Windows may say *"Windows protected your PC"*, because the app isn't signed by a paid publisher certificate. Click **More info → Run anyway**.
 
-It installs itself, adds **Star Tracker** to your Start Menu, and asks whether to start with Windows. You can delete the zip and the unzipped folder afterwards.
+You don't need Python or anything else: everything is included. It installs for your user only (no administrator rights), adds **Star Tracker** to your Start Menu, and can start it with Windows. Remove it from **Settings → Apps** like any other app; your race history is kept.
+
+Prefer no installer? Download **`StarTracker-…-windows.zip`** instead, unzip it and double-click **`StarTracker.exe`**: it installs itself the same way.
 
 ### Linux
 Paste this into a terminal:

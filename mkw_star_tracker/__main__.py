@@ -27,6 +27,28 @@ def probe() -> int:
     return 0
 
 
+def selftest() -> int:
+    """For the release build: everything the app needs at runtime is in it. Exit 0 if so."""
+    from pathlib import Path
+    from .overlay import open_root
+    root = open_root()
+    root.withdraw()
+    root.update_idletasks()
+    root.destroy()
+    from . import aa
+    if getattr(sys, "frozen", False) and not aa.available():
+        print("Pillow is missing from the build")
+        return 1
+    if not (Path(__file__).resolve().parent / "webui" / "index.html").exists():
+        print("the web UI is missing")
+        return 1
+    import mkw_star_tracker.app  # noqa: F401
+    if sys.platform == "win32":
+        import mkw_star_tracker.dolphin.windows  # noqa: F401
+    print("ok")
+    return 0
+
+
 def setup_logging(verbose: bool = False) -> None:
     """A small rotating log in the data folder (star-tracker.log), for bug reports."""
     from logging.handlers import RotatingFileHandler
@@ -70,6 +92,7 @@ def main() -> int:
     mode.add_argument("--overlay", action="store_true", help="only the race overlay, no stats window")
     mode.add_argument("--terminal", action="store_true", help="text view in this terminal")
     mode.add_argument("--probe", action="store_true", help="print one snapshot of game state and exit")
+    mode.add_argument("--selftest", action="store_true", help=argparse.SUPPRESS)
     p.add_argument("--managed", action="store_true",
                    help="overlay as a normal window (title 'mkw-star-tracker') for WM float/pin rules")
     p.add_argument("--save", metavar="PATH", help="use this rksys.dat instead of looking for it")
@@ -83,6 +106,8 @@ def main() -> int:
         return install.install() if a.command == "install" else install.uninstall()
     if a.probe:
         return probe()
+    if a.selftest:
+        return selftest()
     if getattr(sys, "frozen", False) and sys.platform == "win32" and not a.overlay and not a.terminal:
         from . import updater
         if updater.install_kind() == "portable":  # first run of the downloaded exe: install it, start that

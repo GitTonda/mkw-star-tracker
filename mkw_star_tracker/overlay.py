@@ -98,9 +98,26 @@ def signed(n: int) -> str:
     return f"{n:+d}".replace("-", "−")  # real minus sign
 
 
+def dpi_aware() -> None:
+    """Windows: draw at the screen's real resolution instead of being bitmap-stretched
+    (blurry at 125-150 % scaling), and make Tk's coordinates match the game window's
+    (user32 reports physical pixels to a DPI-aware process). Must run before Tk starts."""
+    if sys.platform != "win32":
+        return
+    import ctypes
+    try:
+        ctypes.windll.shcore.SetProcessDpiAwareness(2)  # per-monitor aware
+    except (AttributeError, OSError):
+        try:
+            ctypes.windll.user32.SetProcessDPIAware()  # Windows 7/8: system aware
+        except (AttributeError, OSError):
+            pass
+
+
 def open_root(class_name: str = APP_ID):
     """Create the Tk root, with a clear message when there's no display."""
     tk, _ = _import_tk()
+    dpi_aware()
     try:
         return tk.Tk(className=class_name)
     except tk.TclError as e:
@@ -166,6 +183,15 @@ class Overlay:
             pass
         root.configure(bg=self.bg)
         self._set_alpha()
+        # Fonts are in points, so Tk already grows them with the screen's DPI; grow the
+        # pixel measurements (padding, bars, stars) with them. Windows only: X11 servers
+        # often report a made-up DPI, and there fonts and pixels already agree.
+        self.dpi = 1.0
+        if sys.platform == "win32":
+            try:
+                self.dpi = max(1.0, min(3.0, root.winfo_fpixels("1i") / 96))
+            except tk.TclError:
+                pass
         self._screen = self._screen_box()
         self._game = None          # gamewin.GameWindow: the overlay sits on the game's screen and desktop
         self._mapped_on = None     # the desktop the overlay was last shown on
@@ -244,7 +270,7 @@ class Overlay:
         return self.cfg["scale"]
 
     def u(self, n: float) -> int:
-        return round(n * self.s)
+        return round(n * self.s * self.dpi)
 
     def _set_alpha(self) -> None:
         try:

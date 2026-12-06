@@ -172,6 +172,7 @@ def point_launcher(kind: str, vdir: Path) -> None:
         _write_lnk(_windows_shortcut(), exe, "", exe.parent)
         if _startup_shortcut().exists():
             _write_lnk(_startup_shortcut(), exe, "", exe.parent)
+        _set_uninstall_version(vdir.name)
         return
     launcher = linux_launcher()
     launcher.parent.mkdir(parents=True, exist_ok=True)
@@ -200,6 +201,20 @@ def refresh_launcher(vdir: Path) -> None:
         if launcher.read_text() != launcher_script(vdir):
             point_launcher("managed", vdir)
     except OSError:
+        pass
+
+
+# The Setup.exe's entry in Settings > Apps (Inno Setup names it after the AppId in star-tracker.iss).
+UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{6E0D6B1C-5B8A-4F57-9C51-3A3C2F1D7A11}_is1"
+
+
+def _set_uninstall_version(version: str) -> None:
+    """After an in-app update, show the new version in Settings > Apps (if Setup.exe installed it)."""
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, UNINSTALL_KEY, 0, winreg.KEY_SET_VALUE) as k:
+            winreg.SetValueEx(k, "DisplayVersion", 0, winreg.REG_SZ, version)
+    except (ImportError, OSError):
         pass
 
 
@@ -257,9 +272,12 @@ def first_run_windows() -> bool:
 def install() -> int:
     """Add the app-menu entry for this copy (a source checkout, or the exe)."""
     from . import __version__, updater
-    if updater.install_kind() == "managed":  # unpacked by install.sh: launcher points at this version
-        vdir = PROJECT_DIR
-        point_launcher("managed", vdir)
+    kind = updater.install_kind()
+    if kind in ("managed", "windows"):
+        # managed: unpacked by install.sh; windows: copied in by Setup.exe. Point the launcher
+        # (and Start Menu entry) at this version and record it, as an update would.
+        vdir = PROJECT_DIR if kind == "managed" else Path(sys.executable).resolve().parent.parent
+        point_launcher(kind, vdir)
         state = updater.load_state()
         if state.get("current") != vdir.name:
             state["previous"], state["current"] = state.get("current"), vdir.name
@@ -268,7 +286,8 @@ def install() -> int:
             state.pop("previous", None)
         updater.save_state(state)
         updater.prune()
-        print(f"Installed Star Tracker {__version__}. Run it from your app menu or with: {linux_launcher()}")
+        where = linux_launcher() if kind == "managed" else _windows_shortcut()
+        print(f"Installed Star Tracker {__version__}. Run it from your app menu or with: {where}")
         return 0
     if sys.platform.startswith("linux") or (os.name == "posix" and sys.platform != "darwin"):
         desktop = _write_desktop(f"{sys.executable} -m mkw_star_tracker", PROJECT_DIR)
