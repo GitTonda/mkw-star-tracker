@@ -1,8 +1,13 @@
 # Changelog
 
-## 1.2.0
+## 1.2.1
 
 - Course maps: click a course in the stats window to see where you lose points. Your own driving line draws the track, and every wall, obstacle hit, fall, trip off-road and lost 1st place is marked where it happened. The spots where mistakes pile up are numbered and listed worst first. Maps fill in from races played with this version.
+- Fixed: the overlay no longer takes the focus away from Dolphin when it appears at the start of a race, so your controller keeps working (Dolphin ignores it while its window isn't focused).
+- Fixed (Linux): after you stopped and restarted the game, or restarted Dolphin, the overlay never came back until you restarted Star Tracker.
+- The overlay follows the game properly: if you'd ever moved it while the game window wasn't found, it got stuck in that spot of the screen. Where you put it on the game is now kept when the game goes fullscreen or changes size. On Hyprland and sway it hides while the game's workspace is off screen and comes back there.
+- Windows: a proper installer (`StarTracker-1.2.1-setup.exe`). No Python or anything else needed, no administrator rights, and you can remove it from Settings → Apps. The overlay is sharp on screens scaled to 125-150 %.
+- Linux: the installer and the `star-tracker` command always run the installed version.
 
 ## 1.1.0
 
