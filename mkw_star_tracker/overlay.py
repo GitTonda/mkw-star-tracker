@@ -127,6 +127,103 @@ def open_root(class_name: str = APP_ID):
         sys.exit(f"Cannot open a window: {msg}")
 
 
+# ---------- never take focus from the game ----------
+# Dolphin ignores the controller while its window isn't focused (unless "background input"
+# is on), so an overlay that grabs focus when it appears at the start of a race costs you
+# the start. On X11/XWayland a notification-type window isn't given focus (an untyped
+# override-redirect one is, on Hyprland); on Windows, Tk's deiconify activates the window,
+# so it is marked no-activate and the game is handed focus straight back.
+def _win_hwnd(root) -> int:
+    return int(root.wm_frame(), 16)
+
+
+def _win_user32():
+    import ctypes
+    from ctypes import wintypes
+    u = ctypes.windll.user32
+    long_ptr = ctypes.c_ssize_t
+    get = getattr(u, "GetWindowLongPtrW", u.GetWindowLongW)
+    set_ = getattr(u, "SetWindowLongPtrW", u.SetWindowLongW)
+    get.restype, get.argtypes = long_ptr, [wintypes.HWND, ctypes.c_int]
+    set_.restype, set_.argtypes = long_ptr, [wintypes.HWND, ctypes.c_int, long_ptr]
+    u.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+                               ctypes.c_int, wintypes.UINT]
+    u.GetForegroundWindow.restype = wintypes.HWND
+    u.SetForegroundWindow.argtypes = [wintypes.HWND]
+    return u, get, set_
+
+
+def win_no_activate(root) -> None:
+    """Clicking or showing the overlay never makes it the active window; no taskbar button."""
+    GWL_EXSTYLE, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW = -20, 0x08000000, 0x00000080
+    u, get, set_ = _win_user32()
+    hwnd = _win_hwnd(root)
+    style = get(hwnd, GWL_EXSTYLE)
+    if style & (WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW) != WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW:
+        set_(hwnd, GWL_EXSTYLE, style | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW)
+
+
+def win_raise(root) -> None:
+    """Back on top of everything without activating (Tk's raise can activate)."""
+    HWND_TOPMOST, SWP_NOSIZE, SWP_NOMOVE, SWP_NOACTIVATE, SWP_NOOWNERZORDER = -1, 0x1, 0x2, 0x10, 0x200
+    u, _, _ = _win_user32()
+    u.SetWindowPos(_win_hwnd(root), HWND_TOPMOST, 0, 0, 0, 0,
+                   SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_NOOWNERZORDER)
+
+
+def win_map_quietly(root) -> None:
+    """deiconify, then give the foreground back to whoever had it (the game)."""
+    u, _, _ = _win_user32()
+    before = u.GetForegroundWindow()
+    root.deiconify()
+    root.update_idletasks()
+    win_no_activate(root)
+    if before and u.GetForegroundWindow() == _win_hwnd(root):
+        u.SetForegroundWindow(before)
+
+
+def anchor_on(game, x: int, y: int, w: int) -> list[float]:
+    """Where the overlay sits on the game window, as fractions of it: its top-centre point.
+    Fractions survive the game changing size (windowed <-> fullscreen, another monitor)."""
+    return [round((x + w / 2 - game.x) / max(game.w, 1), 4), round((y - game.y) / max(game.h, 1), 4)]
+
+
+def position(cfg: dict, game, w: int, h: int, pad: int, screen: tuple[int, int, int, int]) -> tuple[int, int]:
+    """Top-left corner for a w x h overlay: where you dragged it on the game, else centred
+    at the top of the game, else at the top of the screen."""
+    anchor = cfg.get("anchor")
+    if cfg.get("manual_pos") and game and anchor:
+        x = game.x + anchor[0] * game.w - w / 2
+        y = game.y + anchor[1] * game.h
+        x = min(max(x, game.x), max(game.x + game.w - w, game.x))  # keep it on the game
+        y = min(max(y, game.y), max(game.y + game.h - h, game.y))
+        return round(x), round(y)
+    if cfg.get("manual_pos") and not game:
+        return int(cfg["x"]), int(cfg["y"])
+    if game:
+        return game.x + (game.w - w) // 2, game.y + pad
+    mx, my, mw, _ = screen
+    return mx + (mw - w) // 2, my + pad
+
+
+def adopt_old_position(cfg: dict, game, w: int) -> bool:
+    """Settings from before anchors: turn a dragged position into an anchor on the game.
+    A position saved while no game window was known (rel_x unset) pinned the overlay to
+    one spot of the screen for good; if that spot isn't on the game, follow the game again."""
+    if not cfg.get("manual_pos") or cfg.get("anchor") or not game:
+        return False
+    if cfg.get("rel_x") is not None:
+        x, y = game.x + int(cfg["rel_x"]), game.y + int(cfg["rel_y"])
+    else:
+        x, y = int(cfg["x"]), int(cfg["y"])
+    if game.x <= x + w / 2 <= game.x + game.w and game.y <= y < game.y + game.h:
+        cfg["anchor"] = anchor_on(game, x, y, w)
+    else:
+        cfg["manual_pos"] = False
+    cfg["rel_x"] = cfg["rel_y"] = None
+    return True
+
+
 def _pick(families: set[str], wanted: tuple[str, ...]) -> str:
     return next((f for f in wanted if f in families), wanted[-1])
 
@@ -160,6 +257,11 @@ class Overlay:
         root.title(APP_ID)
         if not managed:
             root.overrideredirect(True)
+            if sys.platform.startswith("linux"):
+                try:
+                    root.attributes("-type", "notification")  # see "never take focus from the game"
+                except tk.TclError:
+                    pass
         try:
             root.attributes("-topmost", True)
         except tk.TclError:
@@ -195,7 +297,9 @@ class Overlay:
         self._screen = self._screen_box()
         self._game = None          # gamewin.GameWindow: the overlay sits on the game's screen and desktop
         self._mapped_on = None     # the desktop the overlay was last shown on
-        if self.cfg.get("manual_pos") and self.cfg.get("rel_x") is None:
+        self._mapped = True        # on screen (a new window is, once Tk is idle)
+        self._parked = False       # hidden because the game's desktop isn't on screen
+        if self.cfg.get("manual_pos") and not self.cfg.get("anchor"):
             root.geometry(f"+{int(self.cfg['x'])}+{int(self.cfg['y'])}")
 
         sans = _pick(set(tkfont.families(root)), SANS)
@@ -309,7 +413,7 @@ class Overlay:
         config.save(self.cfg)
 
     def reset_layout(self) -> None:
-        for k in ("x", "y", "scale", "manual_pos", "rel_x", "rel_y"):
+        for k in ("x", "y", "scale", "manual_pos", "rel_x", "rel_y", "anchor"):
             self.cfg[k] = config.DEFAULTS[k]
         self._apply_scale()
         self._last = self._size = None
@@ -340,10 +444,11 @@ class Overlay:
             self.cfg["x"], self.cfg["y"] = self.root.winfo_x(), self.root.winfo_y()
             self.cfg["manual_pos"] = True
             g = self._game
-            if g:  # remember where it is on the game, so it follows the game to other screens
-                self.cfg["rel_x"], self.cfg["rel_y"] = self.cfg["x"] - g.x, self.cfg["y"] - g.y
-            else:
-                self.cfg["rel_x"] = self.cfg["rel_y"] = None
+            # Remember where it is on the game, so it follows the game when it moves, changes
+            # size or goes fullscreen. With no game window known, it stays where you put it.
+            w = self._size[0] if self._size else self.root.winfo_width()
+            self.cfg["anchor"] = anchor_on(g, self.cfg["x"], self.cfg["y"], w) if g else None
+            self.cfg["rel_x"] = self.cfg["rel_y"] = None
         self._drag = self._resize = None
         config.save(self.cfg)
 
@@ -378,18 +483,33 @@ class Overlay:
     def follow(self, game) -> None:
         """Sit on the game: same screen, same desktop. `game` is a gamewin.GameWindow, or None
         if the game window can't be found (then: the top of the screen, as before)."""
-        moved = (game.rect if game else None) != (self._game.rect if self._game else None)
+        prev = self._game
         self._game = game
-        if moved and self._size and self.visible:
+        if game and adopt_old_position(self.cfg, game, self._size[0] if self._size else 0):
+            config.save(self.cfg)
+            prev = None  # re-place
+        if game and (prev is None or game.fullscreen != prev.fullscreen):
+            self._next_lift = 0.0  # just went fullscreen: get back on top now
+        moved = (game.rect if game else None) != (prev.rect if prev else None)
+        if not self.managed:
+            # Hyprland and sway keep an overlay on the desktop that was showing when it appeared.
+            # While the game's desktop is off screen, hide it (rather than leave it over whatever
+            # you switched to); once that desktop is on screen, show it there. Only ever move it
+            # while it's on screen: Hyprland ignores moves made to a hidden window.
+            self._parked = bool(game and game.desktop is not None and not game.showing)
+            if self.visible and self._parked:
+                if self._mapped:
+                    self.root.withdraw()
+                    self._mapped = False
+                return
+            if (self.visible and game and game.desktop is not None
+                    and (not self._mapped or game.desktop != self._mapped_on)):
+                if self._mapped:
+                    self.root.withdraw()
+                self._map()  # placed on the game at the next draw, once it's on screen
+                return
+        if moved and self._size and self._mapped:
             self._place(*self._size)
-        # Some compositors (Hyprland, sway) keep an overlay on the desktop that was showing when it
-        # appeared. If the game is on another desktop, show it again once that desktop is on screen.
-        if (self.visible and not self.managed and game and game.desktop is not None and game.showing
-                and game.desktop != self._mapped_on):
-            self._mapped_on = game.desktop
-            self.root.withdraw()
-            self.root.deiconify()
-            self._next_lift = 0.0
 
     def follow_game(self, every: float = 1.0) -> None:
         """Look for the game's window about once a second (cheap) and follow it."""
@@ -399,36 +519,59 @@ class Overlay:
         self._next_follow = now + every
         from . import gamewin
         d = self.session.dolphin
-        self.follow(gamewin.find(d.pid) if d.hooked else None)
+        if not d.hooked:
+            self.follow(None)
+            return
+        g = gamewin.find(d.pid)
+        if g is not None or self._game is None:  # not found for a moment (minimised, mid-switch): stay put
+            self.follow(g)
+
+    def _map(self) -> None:
+        """Put the overlay on screen without taking focus from the game."""
+        g = self._game
+        self._mapped_on = g.desktop if g else None
+        if sys.platform == "win32" and not self.managed:
+            try:
+                win_map_quietly(self.root)
+            except (OSError, AttributeError, ValueError, self.tk.TclError):
+                self.root.deiconify()
+        else:
+            self.root.deiconify()
+        self._mapped = True
+        self._next_lift = 0.0
+        self._size = None  # re-apply geometry once mapped again
+        self._last = None
+        if sys.platform != "win32":
+            self.root.after(150, self._nudge)
+
+    def _nudge(self, step: int = 0) -> None:
+        """Hyprland shows a re-mapped override-redirect window where it last saw it and drops
+        the moves Tk sends just after mapping; Tk then skips repeating an unchanged position.
+        So: once it's settled, move it a little off and, a moment later, to the real spot
+        (by more than a couple of pixels: Hyprland also ignores moves that small)."""
+        if not (self._mapped and self._size) or self.managed:
+            return
+        w, h = self._size
+        x, y = position(self.cfg, self._game, w, h, self.u(10), self._screen)
+        d = 8 if step == 0 else 0
+        self.root.geometry(f"{w}x{h}+{x + d}+{y + d}")
+        if step == 0:
+            self.root.after(120, self._nudge, 1)
 
     def _place(self, w: int, h: int) -> None:
         """Size, and position unless the window manager does that (--managed)."""
         if self.managed:
             self.root.geometry(f"{int(w)}x{int(h)}")
             return
-        g = self._game
-        if self.cfg.get("manual_pos"):
-            if g and self.cfg.get("rel_x") is not None:  # where you put it, on the game's window
-                x = g.x + min(max(int(self.cfg["rel_x"]), 0), max(g.w - w, 0))
-                y = g.y + min(max(int(self.cfg["rel_y"]), 0), max(g.h - h, 0))
-            else:
-                x, y = int(self.cfg["x"]), int(self.cfg["y"])
-        elif g:  # centred at the top of the game (its screen, when it's fullscreen)
-            x, y = g.x + (g.w - w) // 2, g.y + self.u(10)
-        else:
-            mx, my, mw, _ = self._screen
-            x, y = mx + (mw - w) // 2, my + self.u(10)
+        x, y = position(self.cfg, self._game, w, h, self.u(10), self._screen)
         self.root.geometry(f"{int(w)}x{int(h)}+{int(x)}+{int(y)}")
 
     def show(self) -> None:
         if not self.visible:
             self.visible = True
-            g = self._game
-            self._mapped_on = g.desktop if g and g.showing else None
-            self._fade(0)
-            self.root.deiconify()
-            self._size = None  # re-apply geometry once mapped again
-            self._last = None
+            if not self._parked:
+                self._fade(0)
+                self._map()
 
     def _fade(self, step: int, steps: int = 7) -> None:
         """Fade in over ~200 ms (a few alpha changes, no redraws)."""
@@ -443,7 +586,9 @@ class Overlay:
     def hide(self) -> None:
         if self.visible:
             self.visible = False
-            self.root.withdraw()
+            if self._mapped:
+                self.root.withdraw()
+                self._mapped = False
 
     def _screen_box(self) -> tuple[int, int, int, int]:
         """(x, y, w, h) of the screen to centre on: the focused monitor on
@@ -807,14 +952,20 @@ class Overlay:
 
     def update(self, v: View) -> None:
         """Draw a view; also re-assert topmost now and then."""
-        if not self.visible:
+        if not self.visible or not self._mapped:
             return
         self.draw(v)
         now = time.monotonic()
         if not self.managed and now >= self._next_lift:
             # Some WMs drop topmost when another window goes fullscreen. Restacking
             # costs the compositor a little, so only every few seconds.
-            self.root.lift()
+            if sys.platform == "win32":
+                try:
+                    win_raise(self.root)
+                except (OSError, AttributeError, ValueError, self.tk.TclError):
+                    self.root.lift()
+            else:
+                self.root.lift()
             self._next_lift = now + 3.0
 
     def tick(self) -> None:

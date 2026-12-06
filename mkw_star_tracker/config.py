@@ -9,7 +9,8 @@ from pathlib import Path
 DEFAULTS = {"x": 0, "y": 0, "manual_pos": False, "scale": 1.0, "alpha": 0.9, "expanded": False,
             "save_path": None, "auto_overlay": True,
             "update_checks": True, "skip_version": None,
-            "rel_x": None, "rel_y": None}
+            "rel_x": None, "rel_y": None,  # before 1.2: offset on the game window (now `anchor`)
+            "anchor": None}                # [fx, fy]: the overlay's top-centre on the game, as fractions
 
 
 def config_path() -> Path:
