@@ -59,6 +59,9 @@ def _chromium() -> str | None:
     return None
 
 
+PAGE_GONE_S = 90
+
+
 def window_command(url: str) -> list[str] | None:
     """The command for the best stats window here, or None to use the default browser."""
     if not getattr(sys, "frozen", False):  # the Windows build has no GTK (or webview_gtk) in it
@@ -77,7 +80,7 @@ def open_window(url: str) -> tuple[subprocess.Popen | None, str]:
     """Open the stats page in the best window we can. Returns (process to watch, kind)."""
     cmd = window_command(url)
     if cmd and cmd[0] == sys.executable:
-        return subprocess.Popen(cmd, cwd=str(Path(__file__).resolve().parent.parent)), "app"
+        return subprocess.Popen(cmd, cwd=str(Path(__file__).resolve().parent.parent)), "native"
     if cmd:
         return subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL), "app"
     webbrowser.open_new(url)
@@ -221,10 +224,21 @@ class App:
         if now >= self._next_fast:  # the page: 4 Hz while racing, 1 Hz otherwise
             self._next_fast = now + (0.25 if v.live else 1.0)
             self.bridge.publish(self._snapshot(v))
-            if self.window is not None and self.window.poll() is not None:
+            if self.window is not None and self.window.poll() is not None and self._window_closed(now):
                 self.quit()  # the stats window was closed: quit, as a normal app does
                 return
         self.root.after(100 if v.live else 500, self.tick)
+
+    def _window_closed(self, now: float) -> bool:
+        """Our own GTK window is its process: it exited, so it was closed. A Chrome/Edge window
+        isn't: the process we start often hands the window to an Edge already running (or
+        restarts itself for a new profile) and exits at once, and quitting then left Edge
+        showing "refused to connect". So: closed once the page, having loaded, stops asking
+        for updates. 90 s, because a minimised page may only ask once a minute."""
+        if self.window_kind == "native":
+            return True
+        seen = self.bridge.page_seen
+        return bool(seen) and now - seen > PAGE_GONE_S
 
     def _commands(self) -> None:
         while not self.bridge.commands.empty():

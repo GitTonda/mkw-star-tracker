@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.3
+
+- Fixed (Windows): Star Tracker closed itself right after starting, leaving Edge showing "refused to connect". It took Edge handing its window over to an Edge that was already running as you closing the stats window. Now it closes when the stats page itself has been closed.
+
 ## 1.2.2
 
 - Fixed (Windows): Star Tracker crashed as soon as it started ("cannot import name 'webview_gtk'"). If you have 1.2.1 on Windows, download and run `StarTracker-1.2.2-setup.exe` once: the broken version can't update itself.

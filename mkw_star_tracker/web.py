@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import queue
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -27,6 +28,7 @@ class Bridge:
         self._version = 0
         self.commands: queue.Queue = queue.Queue()
         self._map: dict = {}   # the course map the page asked for (fetched on its own: it's big)
+        self.page_seen = 0.0   # time.monotonic() of the page's last poll: is a stats window open?
 
     def publish_map(self, m: dict) -> None:
         with self._lock:
@@ -85,6 +87,7 @@ def _handler(bridge: Bridge):
             elif path == "/api/map":
                 self._send(200, json.dumps(bridge.course_map()).encode(), "application/json")
             elif path == "/api/state":
+                bridge.page_seen = time.monotonic()
                 version, state = bridge.snapshot()
                 self._send(200, json.dumps({"v": version, **state}).encode(), "application/json")
             else:
