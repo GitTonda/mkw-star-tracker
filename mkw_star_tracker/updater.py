@@ -275,9 +275,13 @@ def prune() -> None:
 
 def mark_started() -> None:
     """Called once the app is up: tells a waiting updater the new version works."""
-    if install_kind() not in ("windows", "managed"):
+    kind = install_kind()
+    if kind not in ("windows", "managed"):
         return
     state = load_state()
+    if kind == "managed" and state.get("current") == __version__:
+        from .install import refresh_launcher
+        refresh_launcher(Path(__file__).resolve().parent.parent)
     if state.get("current") == __version__ and state.get("healthy") != __version__:
         state["healthy"] = __version__
         try:

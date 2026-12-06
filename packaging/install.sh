@@ -138,7 +138,9 @@ rm -rf "$DEST"
 mv "$VERSIONS/.$VERSION.partial" "$DEST"
 
 # ---- launcher, app-menu entry, version record ----
-PYTHONPATH="$DEST" "$PY" -m mkw_star_tracker install >/dev/null || die "Couldn't create the launcher."
+# Run from inside $DEST: `python -m` looks in the current directory first, so running this
+# from a source checkout would otherwise install a launcher for that checkout.
+(cd "$DEST" && "$PY" -m mkw_star_tracker install >/dev/null) || die "Couldn't create the launcher."
 
 say ""
 bold "Star Tracker $VERSION is installed."

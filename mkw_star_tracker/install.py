@@ -176,12 +176,31 @@ def point_launcher(kind: str, vdir: Path) -> None:
     launcher = linux_launcher()
     launcher.parent.mkdir(parents=True, exist_ok=True)
     tmp = launcher.with_suffix(".tmp")
-    tmp.write_text("#!/bin/sh\n"
-                   "# Star Tracker launcher (rewritten by the app when it updates)\n"
-                   f"PYTHONPATH={shlex.quote(str(vdir))} exec {shlex.quote(sys.executable)} -m mkw_star_tracker \"$@\"\n")
+    tmp.write_text(launcher_script(vdir))
     tmp.chmod(0o755)
     os.replace(tmp, launcher)
     _write_desktop(str(launcher), None)
+
+
+# Puts the version folder first on sys.path. Not `PYTHONPATH=... python -m`: -m puts the current
+# directory ahead of PYTHONPATH, so running it from a source checkout ran that checkout instead.
+_BOOT = "import sys; sys.path.insert(0, sys.argv.pop(1)); from mkw_star_tracker.__main__ import main; sys.exit(main())"
+
+
+def launcher_script(vdir: Path) -> str:
+    return ("#!/bin/sh\n"
+            "# Star Tracker launcher (rewritten by the app when it updates)\n"
+            f"exec {shlex.quote(sys.executable)} -c {shlex.quote(_BOOT)} {shlex.quote(str(vdir))} \"$@\"\n")
+
+
+def refresh_launcher(vdir: Path) -> None:
+    """A managed install whose launcher an older version wrote: rewrite it in today's form."""
+    launcher = linux_launcher()
+    try:
+        if launcher.read_text() != launcher_script(vdir):
+            point_launcher("managed", vdir)
+    except OSError:
+        pass
 
 
 def autostart_enabled() -> bool:
