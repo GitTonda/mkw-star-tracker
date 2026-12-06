@@ -37,14 +37,21 @@ class FindWindow(unittest.TestCase):
 class Follow(unittest.TestCase):
     """The overlay's own logic, without a display."""
 
+    def setUp(self):
+        for name, fake in (("win_map_quietly", lambda root: root.deiconify()), ("HYPRLAND", False)):
+            patcher = mock.patch(f"mkw_star_tracker.overlay.{name}", fake)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
     def make(self, **cfg):
         o = types.SimpleNamespace(_game=None, _size=(300, 80), visible=True, managed=False, _mapped_on="1",
                                   _mapped=True, _parked=False, _next_lift=9.0, root=mock.Mock(), placed=[],
                                   cfg={"manual_pos": False, "x": 0, "y": 0, "rel_x": None, "rel_y": None,
-                                       "anchor": None, **cfg}, tk=mock.Mock())
+                                       "anchor": None, **cfg}, tk=types.SimpleNamespace(TclError=RuntimeError))
         o._place = lambda w, h: o.placed.append(o._game.rect if o._game else None)
         o._map = lambda: Overlay._map(o)
         o._nudge = lambda *a: None
+        o._fade = lambda *a: None
         return o
 
     def test_moves_with_the_game(self):
@@ -90,6 +97,13 @@ class Follow(unittest.TestCase):
         o = self.make(manual_pos=True, x=794, y=20)   # dragged while no game window was known
         Overlay.follow(o, GameWindow(71, 546, 908, 513, desktop="1"))
         self.assertFalse(o.cfg["manual_pos"])
+
+    def test_old_screen_position_on_the_game_stays_put(self):
+        o = self.make(manual_pos=True, x=794, y=20)
+        o._size = (158, 48)
+        g = GameWindow(0, 0, 1920, 1080, fullscreen=True, desktop="1")
+        Overlay.follow(o, g)
+        self.assertEqual(position(o.cfg, g, 158, 48, 10, (0, 0, 1920, 1080)), (794, 20))
 
 
 class Position(unittest.TestCase):

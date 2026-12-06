@@ -25,6 +25,7 @@ from . import aa, config, scheme
 from .view import BEHIND, DONE, OK, WAITING, WARN, Session, View
 
 APP_ID = "mkw-star-tracker"
+HYPRLAND = bool(os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"))
 
 # Tokens: Material 3 Expressive, in Mornye's tonal greens (mornye.com).
 # Star gold is the one added role, for stars and trophies.
@@ -198,7 +199,7 @@ def position(cfg: dict, game, w: int, h: int, pad: int, screen: tuple[int, int, 
         x = min(max(x, game.x), max(game.x + game.w - w, game.x))  # keep it on the game
         y = min(max(y, game.y), max(game.y + game.h - h, game.y))
         return round(x), round(y)
-    if cfg.get("manual_pos") and not game:
+    if cfg.get("manual_pos") and (not game or not anchor):  # no game window, or not converted yet
         return int(cfg["x"]), int(cfg["y"])
     if game:
         return game.x + (game.w - w) // 2, game.y + pad
@@ -485,7 +486,7 @@ class Overlay:
         if the game window can't be found (then: the top of the screen, as before)."""
         prev = self._game
         self._game = game
-        if game and adopt_old_position(self.cfg, game, self._size[0] if self._size else 0):
+        if game and self._size and adopt_old_position(self.cfg, game, self._size[0]):
             config.save(self.cfg)
             prev = None  # re-place
         if game and (prev is None or game.fullscreen != prev.fullscreen):
@@ -527,13 +528,16 @@ class Overlay:
             self.follow(g)
 
     def _map(self) -> None:
-        """Put the overlay on screen without taking focus from the game."""
+        """Put the overlay on screen, fading in, without taking focus from the game."""
         g = self._game
         self._mapped_on = g.desktop if g else None
+        nudge = HYPRLAND and not self.managed
+        if nudge:  # invisible until it's been nudged into place (see _nudge)
+            self._set_alpha_now(0.0)
         if sys.platform == "win32" and not self.managed:
             try:
                 win_map_quietly(self.root)
-            except (OSError, AttributeError, ValueError, self.tk.TclError):
+            except Exception:  # never let a window-system call stop the overlay's loop
                 self.root.deiconify()
         else:
             self.root.deiconify()
@@ -541,15 +545,29 @@ class Overlay:
         self._next_lift = 0.0
         self._size = None  # re-apply geometry once mapped again
         self._last = None
-        if sys.platform != "win32":
+        if nudge:
             self.root.after(150, self._nudge)
+        else:
+            self._fade(0)
 
-    def _nudge(self, step: int = 0) -> None:
+    def _set_alpha_now(self, a: float) -> None:
+        try:
+            self.root.attributes("-alpha", a)
+        except self.tk.TclError:
+            pass
+
+    def _nudge(self, step: int = 0, tries: int = 0) -> None:
         """Hyprland shows a re-mapped override-redirect window where it last saw it and drops
         the moves Tk sends just after mapping; Tk then skips repeating an unchanged position.
-        So: once it's settled, move it a little off and, a moment later, to the real spot
-        (by more than a couple of pixels: Hyprland also ignores moves that small)."""
-        if not (self._mapped and self._size) or self.managed:
+        So, while it's still invisible: move it a little off and, a moment later, to the real
+        spot (by more than a couple of pixels: Hyprland ignores moves that small). Then fade in."""
+        if not self._mapped:
+            return  # hidden again meanwhile; the next _map starts over
+        if not self._size:  # not drawn yet
+            if tries < 20:
+                self.root.after(50, self._nudge, step, tries + 1)
+            else:
+                self._fade(0)
             return
         w, h = self._size
         x, y = position(self.cfg, self._game, w, h, self.u(10), self._screen)
@@ -557,6 +575,8 @@ class Overlay:
         self.root.geometry(f"{w}x{h}+{x + d}+{y + d}")
         if step == 0:
             self.root.after(120, self._nudge, 1)
+        else:
+            self._fade(0)
 
     def _place(self, w: int, h: int) -> None:
         """Size, and position unless the window manager does that (--managed)."""
@@ -570,7 +590,6 @@ class Overlay:
         if not self.visible:
             self.visible = True
             if not self._parked:
-                self._fade(0)
                 self._map()
 
     def _fade(self, step: int, steps: int = 7) -> None:
@@ -962,7 +981,7 @@ class Overlay:
             if sys.platform == "win32":
                 try:
                     win_raise(self.root)
-                except (OSError, AttributeError, ValueError, self.tk.TclError):
+                except Exception:
                     self.root.lift()
             else:
                 self.root.lift()

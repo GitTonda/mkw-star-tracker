@@ -30,11 +30,26 @@ def probe() -> int:
 def selftest() -> int:
     """For the release build: everything the app needs at runtime is in it. Exit 0 if so."""
     from pathlib import Path
-    from .overlay import open_root
-    root = open_root()
-    root.withdraw()
-    root.update_idletasks()
-    root.destroy()
+    from . import config
+    from .overlay import Overlay
+    from .view import View
+    # The overlay as a race shows it: hidden, shown, drawn, raised, hidden again. On Windows
+    # this runs the DPI, no-activate and raise calls against a real desktop.
+    o = Overlay(None, cfg=dict(config.DEFAULTS))
+    for step in (o.hide, o.show, lambda: o.update(View()), lambda: setattr(o, "_next_lift", 0.0),
+                 lambda: o.update(View()), o.hide):
+        step()
+        for _ in range(3):
+            o.root.update()
+    if sys.platform == "win32":
+        from .overlay import _win_hwnd, _win_user32, win_map_quietly, win_raise
+        win_map_quietly(o.root)  # unguarded here, so a failure shows
+        win_raise(o.root)
+        _, get, _ = _win_user32()
+        if not get(_win_hwnd(o.root), -20) & 0x08000000:
+            print("the overlay can still take focus (WS_EX_NOACTIVATE not set)")
+            return 1
+    o.root.destroy()
     from . import aa
     if getattr(sys, "frozen", False) and not aa.available():
         print("Pillow is missing from the build")
