@@ -7,6 +7,7 @@ file named "dolphin-emu.<pid>" (memfd or /dev/shm). Read it:
 from __future__ import annotations
 
 import os
+import time
 
 from .base import (
     MEM1_BASE, MEM1_MAP_SIZE, MEM1_SIZE, MEM2_BASE, MEM2_MAP_SIZE, MEM2_SIZE,
@@ -30,10 +31,15 @@ def find_dolphin_pids() -> list[int]:
 
 
 class LinuxDolphin(DolphinBase):
+    CHECK_EVERY_S = 0.5
+
     def __init__(self) -> None:
         super().__init__()
         self._fd: int | None = None
         self._via_fd = False
+        self._dolphin_fd = ""      # /proc/<pid>/fd/N we opened the game's memory through
+        self._ino = None           # that memory file's identity, to notice it being replaced
+        self._next_check = 0.0
 
     def hook(self) -> None:
         self.unhook()
@@ -81,6 +87,7 @@ class LinuxDolphin(DolphinBase):
                     continue
                 if target.replace(" (deleted)", "") == shm_name:
                     fd = os.open(f"/proc/{pid}/fd/{n}", os.O_RDONLY)
+                    self._dolphin_fd = f"/proc/{pid}/fd/{n}"
                     break
         except OSError:
             fd = None
@@ -105,6 +112,8 @@ class LinuxDolphin(DolphinBase):
             if mem2:
                 regions.append(Region(MEM2_BASE, MEM2_SIZE, mem2[0]))
         self._fd, self.pid, self._regions = fd, pid, regions
+        self._ino = _identity(fd)
+        self._next_check = time.monotonic() + self.CHECK_EVERY_S
 
     def unhook(self) -> None:
         if self._fd is not None:
@@ -115,8 +124,31 @@ class LinuxDolphin(DolphinBase):
         self._fd = None
         super().unhook()
 
+    def _still_there(self) -> None:
+        """Our fd keeps the game's memory alive after Dolphin stops the game or quits, so
+        reads would go on returning that frozen memory and we'd never re-attach. Check
+        that Dolphin still has this same memory file open."""
+        if self._via_fd:
+            try:
+                same = _identity(self._dolphin_fd) == self._ino
+            except OSError:
+                same = False
+        else:
+            same = os.path.exists(f"/proc/{self.pid}")
+        if not same:
+            raise DolphinError("Dolphin stopped the game")
+
     def _read_raw(self, region: Region, offset: int, size: int) -> bytes:
+        now = time.monotonic()
+        if now >= self._next_check:
+            self._next_check = now + self.CHECK_EVERY_S
+            self._still_there()
         try:
             return os.pread(self._fd, size, region.loc + offset)
         except (OSError, TypeError) as e:
             raise DolphinError(f"read failed: {e}") from e
+
+
+def _identity(f) -> tuple[int, int]:
+    st = os.stat(f) if isinstance(f, str) else os.fstat(f)
+    return st.st_dev, st.st_ino
