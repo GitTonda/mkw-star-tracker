@@ -8,7 +8,7 @@ To get 3 stars, Mario Kart Wii wants you to **win every race and score 250 on it
 - **Stats window**: your 3-star progress across all 32 cups (from your save file), recent cups and what cost you the stars, your weakest courses, and the next cup to aim for.
 - **Course maps**: click a course to see where on the track you hit walls, fall, go off-road or lose 1st, with the worst spots ranked.
 - **Updates itself** with one click, and can go back to the previous version.
-- Light on your PC: about 1% of one CPU core while you race, and the overlay only repaints when something changes. Reads the game only; it never changes your save or the game.
+- Light on your PC: about 1–2% of one CPU core while you race, and the overlay only repaints when something changes. Reads the game only; it never changes your save or the game.
 
 Not affiliated with Nintendo. No game files are included: you need your own copy of Mario Kart Wii running in [Dolphin](https://dolphin-emu.org).
 

@@ -43,6 +43,10 @@ def selftest() -> int:
             o.root.update()
     if sys.platform == "win32":
         from .overlay_win import _win_hwnd, _win_user32, win_map_quietly, win_raise
+        import tkinter.font as tkfont
+        if tkfont.Font(o.root, family="Barlow Condensed", weight="bold", slant="italic").actual()["family"] != "Barlow Condensed":
+            print("Tk can't see the bundled fonts")
+            return 1
         win_map_quietly(o.root)  # unguarded here, so a failure shows
         win_raise(o.root)
         _, get, _ = _win_user32()

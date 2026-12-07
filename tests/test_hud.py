@@ -17,8 +17,8 @@ class HudStates(unittest.TestCase):
         m = HudModel()
         h = m.update(racing(34), 0)
         self.assertEqual((h.mode, h.number, h.word, h.state, h.cup), (RACE, "+34", "spare", GOOD, ("ok", "now", "", "")))
-        self.assertEqual((m.update(racing(6, WARN), 0).state), TIGHT)
-        h = m.update(racing(-22, BEHIND), 0)
+        self.assertEqual(HudModel().update(racing(6, WARN), 0).state, TIGHT)
+        h = HudModel().update(racing(-22, BEHIND), 0)
         self.assertEqual((h.number, h.word, h.state), ("−22", "short", BAD))
 
     def test_before_there_is_a_pace(self):
@@ -76,3 +76,22 @@ class Flashes(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Steadiness(unittest.TestCase):
+    def test_loading_screens_keep_the_last_hud(self):
+        m = HudModel()
+        m.update(racing(34), 0)
+        done = racing(None, OK, finished=True, headline="262")
+        m.update(done, 1)
+        h = m.update(View(sub="Not in a race"), 2)
+        self.assertEqual((h.mode, h.number), (RESULT, "262"))
+        self.assertEqual(h.flash, "")   # no stale flash after the race
+
+    def test_colour_holds_half_a_second(self):
+        m = HudModel()
+        self.assertEqual(m.update(racing(16), 0).state, GOOD)
+        self.assertEqual(m.update(racing(14, WARN), 0.1).state, GOOD)    # dips under +15 briefly
+        self.assertEqual(m.update(racing(16), 0.2).state, GOOD)
+        self.assertEqual(m.update(racing(14, WARN), 0.3).state, GOOD)
+        self.assertEqual(m.update(racing(13, WARN), 0.9).state, TIGHT)   # stayed tight: switch

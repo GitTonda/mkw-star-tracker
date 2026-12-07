@@ -6,7 +6,7 @@
 - The overlay is one row now: the number, *spare* or *short*, and your cup's four races. A mistake that costs points flashes beside it for two seconds (*Wall −20*), and when 3 stars can't happen any more it shows the best rank you can still get, so you know to restart.
 - The stats window comes alive: numbers roll, your track maps draw themselves and a kart laps them, rows slide in like a TV graphic, and a 3-star cup gets a chequered flag.
 - Your courses are drawn from your own driving line, on the course list, the race panel and the next target.
-- Much lighter: the overlay redraws only when something changes and animates only for a moment when something happens, Star Tracker uses about 1% of one CPU core while you race, and the app is smaller (no image library any more, fonts trimmed to what's used).
+- Much lighter: the overlay redraws only when something changes and animates only for a moment when something happens, Star Tracker uses about 1–2% of one CPU core while you race, and the app is smaller (no image library any more, fonts trimmed to what's used).
 
 ## 1.2.4
 

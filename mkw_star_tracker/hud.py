@@ -32,6 +32,7 @@ def signed(n: int) -> str:
 class HudModel:
     FLASH_S = 2.0   # how long a flash stays
     GROW_S = 0.8    # more of the same mistake within this keeps adding to the same flash
+    HOLD_S = 0.5    # a new colour must last this long (a margin hovering at +15 doesn't flicker)
 
     def __init__(self) -> None:
         self._race = None
@@ -43,11 +44,34 @@ class HudModel:
         self._flash_state = BAD
         self._flash_until = 0.0
         self._flash_seen = 0.0       # last time that kind of loss grew
+        self._shown = Hud()          # the last race hud: kept through loading screens
+        self._state = None           # the colour on screen, and one waiting to be confirmed
+        self._next_state, self._next_since = None, 0.0
 
     def update(self, v: View, now: float) -> Hud:
-        if not v.header:
+        if not v.header:  # loading screens, menus: keep what was there (the app hides it in menus)
             self._race, self._losses, self._flash_until = None, {}, 0.0
-            return Hud()
+            if self._shown.flash:
+                self._shown = Hud(**{**self._shown.__dict__, "flash": ""})
+            return self._shown
+        hud = self._hud(v, now)
+        if hud.mode == RACE:
+            hud = Hud(**{**hud.__dict__, "state": self._steady(hud.state, now)})
+        else:
+            self._state = hud.state
+        self._shown = hud
+        return hud
+
+    def _steady(self, state: str, now: float) -> str:
+        if self._state is None or state == self._state:
+            self._state, self._next_state = state, None
+        elif state != self._next_state:
+            self._next_state, self._next_since = state, now
+        elif now - self._next_since >= self.HOLD_S:
+            self._state, self._next_state = state, None
+        return self._state
+
+    def _hud(self, v: View, now: float) -> Hud:
         race = (v.header, v.course_id)
         if race != self._race:  # a new race: nothing to compare with yet
             self._race, self._losses, self._finished, self._flash_until = race, dict(v.losses), v.finished, 0.0

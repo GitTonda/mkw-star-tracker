@@ -135,6 +135,8 @@ class Overlay:
         self._flash_shown = ""
         self._flash_x1 = 0
         self._wipe_job = None
+        self._draw_job = None
+        self._drawn_at = 0.0
         self._drop = 0
         self._next_lift = 0.0
         self._drag_from = (0, 0)
@@ -432,7 +434,7 @@ class Overlay:
         c, u = self.canvas, self.u
         c.delete("all")
         h, sl = u(H), u(SL)
-        num_w = self.f_num.measure("−888")
+        num_w = max(self.f_num.measure("−8888"), self.f_num.measure("8:88.88"))
         word_w = max(self.f_word.measure(w.upper()) for w in WORDS)
         x_num = u(BLOCK) + u(PAD) + num_w            # the number's right edge: the plate never changes width
         x_word = x_num + u(10)
@@ -519,6 +521,7 @@ class Overlay:
     def _show_flash(self, text: str, state: str) -> None:
         """Slide a flash in beside the plate (6 frames), or take it away."""
         c, u = self.canvas, self.u
+        was = bool(self._flash_shown)
         self._flash_shown = text
         if not text:
             c.itemconfigure("flashbg", state="hidden")
@@ -535,6 +538,8 @@ class Overlay:
         dark = state in (GOOD, GOLD)
         c.itemconfigure("flashbg", fill=style.INK if state == GOOD else style.GOLD if state == GOLD else style.BAD, state="normal")
         c.itemconfigure("flash", text=text.upper(), fill=style.BG if dark else "#FFFFFF", state="normal")
+        if was:  # already showing (off-road adding up): just the new text, no new slide
+            return
         steps = 5
         off = u(26)
         c.move("flashbg", -off, 0)
@@ -581,7 +586,13 @@ class Overlay:
             self.hud = Hud(word="waiting for a race", state=GOOD)
         if not self.visible or not self._mapped:
             return
-        self.draw(self.hud, v)
+        drawn = self._last[0] if self._last else None
+        event = (drawn is None or drawn.mode != self.hud.mode or drawn.state != self.hud.state
+                 or bool(drawn.flash) != bool(self.hud.flash) or drawn.cup != self.hud.cup)
+        if event or now - self._drawn_at >= 0.25:
+            self._draw_now()
+        elif not self._draw_job:  # the number moved: catch up within a quarter second
+            self._draw_job = self.root.after(int((0.25 - (now - self._drawn_at)) * 1000) + 1, self._draw_now)
         if not self.managed and now >= self._next_lift:
             # Some WMs drop topmost when another window goes fullscreen. Restacking
             # costs the compositor a little, so only every few seconds.
@@ -594,6 +605,14 @@ class Overlay:
             else:
                 self.root.lift()
             self._next_lift = now + 3.0
+
+    def _draw_now(self) -> None:
+        if self._draw_job:
+            self.root.after_cancel(self._draw_job)
+            self._draw_job = None
+        self._drawn_at = time.monotonic()
+        if self.visible and self._mapped:
+            self.draw(self.hud, self._view)
 
     def tick(self) -> None:
         v = self.session.poll()
