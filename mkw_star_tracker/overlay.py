@@ -15,17 +15,23 @@ Star gold means 3 stars are alive; the panel dims when the cup is lost.
 from __future__ import annotations
 
 import json
+import logging
 import math
 import os
 import subprocess
 import sys
 import time
 
-from . import aa, config, scheme
+from . import aa, config, gamewin, scheme
 from .view import BEHIND, DONE, OK, WAITING, WARN, Session, View
 
 APP_ID = "mkw-star-tracker"
 HYPRLAND = bool(os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"))
+# Windows composites a see-through always-on-top window over the game on every repaint, and
+# frequent repaints there make the game stutter. So on Windows: no slides, no breathing star,
+# and the slider moves in 0.1 s steps: a few repaints a second instead of ~40.
+LIGHT = sys.platform == "win32"
+log = logging.getLogger(__name__)
 
 # Tokens: Material 3 Expressive, in Mornye's tonal greens (mornye.com).
 # Star gold is the one added role, for stars and trophies.
@@ -164,12 +170,17 @@ def win_no_activate(root) -> None:
         set_(hwnd, GWL_EXSTYLE, style | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW)
 
 
-def win_raise(root) -> None:
-    """Back on top of everything without activating (Tk's raise can activate)."""
+def win_raise(root, force: bool = False) -> None:
+    """Back on top of everything without activating (Tk's raise can activate). Restacking a
+    window over a fullscreen game can make it hitch, so only when the overlay lost its
+    always-on-top flag, unless forced (the game just went fullscreen or came back)."""
+    GWL_EXSTYLE, WS_EX_TOPMOST = -20, 0x8
     HWND_TOPMOST, SWP_NOSIZE, SWP_NOMOVE, SWP_NOACTIVATE, SWP_NOOWNERZORDER = -1, 0x1, 0x2, 0x10, 0x200
-    u, _, _ = _win_user32()
-    u.SetWindowPos(_win_hwnd(root), HWND_TOPMOST, 0, 0, 0, 0,
-                   SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_NOOWNERZORDER)
+    u, get, _ = _win_user32()
+    hwnd = _win_hwnd(root)
+    if not force and get(hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST:
+        return
+    u.SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_NOOWNERZORDER)
 
 
 def win_map_quietly(root) -> None:
@@ -359,6 +370,10 @@ class Overlay:
         self._breathe_star = None
         self._margin_disp: float | None = None
         self._prev_status = None
+        self._redraws = 0          # repaints, for the log: a cheap check that the overlay stays light
+        self._stats_at = time.monotonic()
+        self._fg = None            # Windows: who had the keyboard at the last check
+        self._force_raise = True   # Windows: restack at the next raise even if still topmost
         self.root.after(80, self._breathe)
 
     def _keep_fonts_loaded(self) -> None:
@@ -491,6 +506,7 @@ class Overlay:
             prev = None  # re-place
         if game and (prev is None or game.fullscreen != prev.fullscreen):
             self._next_lift = 0.0  # just went fullscreen: get back on top now
+            self._force_raise = True
         moved = (game.rect if game else None) != (prev.rect if prev else None)
         if not self.managed:
             # Hyprland and sway keep an overlay on the desktop that was showing when it appeared.
@@ -526,6 +542,28 @@ class Overlay:
         g = gamewin.find(d.pid)
         if g is not None or self._game is None:  # not found for a moment (minimised, mid-switch): stay put
             self.follow(g)
+        if sys.platform == "win32":
+            self._guard_focus(d.pid)
+        if now - self._stats_at >= 60 and self.visible:
+            log.info("overlay: %.1f repaints/s over the last minute", self._redraws / (now - self._stats_at))
+            self._redraws, self._stats_at = 0, now
+
+    def _guard_focus(self, dolphin_pid: int) -> None:
+        """Windows: if the overlay ends up with the keyboard, give it back to the game (Dolphin
+        ignores the controller, and Windows may slow it down, while it isn't in front).
+        Logs who has the keyboard whenever that changes, for bug reports."""
+        try:
+            hwnd, pid = gamewin.foreground()
+            who = "Dolphin" if pid == dolphin_pid else "Star Tracker" if pid == os.getpid() else f"pid {pid}"
+            if who != self._fg:
+                log.info("keyboard focus: %s", who)
+                self._fg = who
+            g = self._game
+            if pid == os.getpid() and g and g.handle and hwnd == _win_hwnd(self.root):
+                _win_user32()[0].SetForegroundWindow(g.handle)
+                log.info("overlay had the keyboard: gave it back to Dolphin")
+        except Exception:
+            pass
 
     def _map(self) -> None:
         """Put the overlay on screen, fading in, without taking focus from the game."""
@@ -712,6 +750,8 @@ class Overlay:
     def _breathe(self) -> None:
         """The current race's star breathes (scale 0.86-1.0, ~1.8 s). Moves one
         polygon's points, no redraw, ~12 fps: costs next to nothing."""
+        if LIGHT:
+            return  # a still star: no repaints between updates
         if self.visible and self._breathe_star:
             item, cx, cy, r, style = self._breathe_star
             k = 0.93 + 0.07 * math.cos(time.monotonic() * 2 * math.pi / 1.8)
@@ -773,7 +813,7 @@ class Overlay:
         if target is None:
             self._slack_disp = None
             return
-        if self._slack_disp is None or abs(target - self._slack_disp) > 6:
+        if LIGHT or self._slack_disp is None or abs(target - self._slack_disp) > 6:
             self._slack_disp = target          # first frame or a big jump: no slide
         else:
             self._slack_disp += (target - self._slack_disp) * 0.35
@@ -787,7 +827,7 @@ class Overlay:
         if target is None:
             self._margin_disp = None
             return
-        if self._margin_disp is None or abs(target - self._margin_disp) > 400:
+        if LIGHT or self._margin_disp is None or abs(target - self._margin_disp) > 400:
             self._margin_disp = float(target)
         else:
             self._margin_disp += (target - self._margin_disp) * 0.4
@@ -851,13 +891,15 @@ class Overlay:
         self._prev_status = v.status
         shown = v if self.cfg["expanded"] else (v.headline, v.headline_label, v.sub, v.rank_line,
                                                   v.losses, v.bonus_total, v.cup, v.status,
-                                                  None if self._slack_disp is None else round(self._slack_disp, 2),
+                                                  None if self._slack_disp is None
+                                                  else round(self._slack_disp, 1 if LIGHT else 2),
                                                   None if self._margin_disp is None else round(self._margin_disp),
                                                   bool(v.header))
         key = (repr(shown), self.cfg["expanded"], self.s, self._hover)
         if key == self._last:
             return
         self._last = key
+        self._redraws += 1
         c, u = self.canvas, self.u
         # Delete everything except the font keep-alives (see _keep_fonts_loaded).
         c.addtag_all("old")
@@ -980,7 +1022,8 @@ class Overlay:
             # costs the compositor a little, so only every few seconds.
             if sys.platform == "win32":
                 try:
-                    win_raise(self.root)
+                    win_raise(self.root, force=self._force_raise)
+                    self._force_raise = False
                 except Exception:
                     self.root.lift()
             else:

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.4
+
+- Windows: the overlay is much lighter on the game. It repaints a few times a second instead of over 20 (no sliding numbers or breathing star on Windows), and it no longer re-stacks itself on top every few seconds unless something actually covered it. Both could make the game stutter, especially in fullscreen.
+- Windows: if the overlay ever ends up with the keyboard, it hands it straight back to Dolphin. The log (Settings, Copy diagnostics) now notes who has the keyboard and how often the overlay repaints, to track down any lag that's left.
+
 ## 1.2.3
 
 - Fixed (Windows): Star Tracker closed itself right after starting, leaving Edge showing "refused to connect". It took Edge handing its window over to an Edge that was already running as you closing the stats window. Now it closes when the stats page itself has been closed.

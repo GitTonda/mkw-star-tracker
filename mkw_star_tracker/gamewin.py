@@ -14,7 +14,7 @@ import os
 import socket
 import subprocess
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 GAME_HINTS = ("Mario Kart", "RMC")  # Dolphin puts the game's name and ID in the render window's title
 
@@ -28,6 +28,7 @@ class GameWindow:
     fullscreen: bool = False
     desktop: str | None = None   # virtual desktop / workspace, where the system has per-desktop windows
     showing: bool = True         # that desktop is on screen right now
+    handle: int = field(default=0, compare=False)  # Windows: the window's HWND
 
     @property
     def rect(self) -> tuple[int, int, int, int]:
@@ -230,7 +231,7 @@ def _windows(pid: int) -> GameWindow | None:
             if u.GetMonitorInfoW(mon, ctypes.byref(mi)):
                 m = mi.rcMonitor
                 fs = (pt.x, pt.y, w, h) == (m.left, m.top, m.right - m.left, m.bottom - m.top)
-            cands.append((buf.value, GameWindow(pt.x, pt.y, w, h, fs)))
+            cands.append((buf.value, GameWindow(pt.x, pt.y, w, h, fs, handle=hwnd or 0)))
         return True
     u.EnumWindows(each, 0)
     return _pick(cands)
@@ -252,3 +253,19 @@ def find(pid: int | None) -> GameWindow | None:
     except Exception:  # a window system hiccup must never break the overlay
         return None
     return None
+
+
+def foreground() -> tuple[int, int]:
+    """Windows: (window handle, process id) of the window that has the keyboard, or (0, 0)."""
+    if sys.platform != "win32":
+        return 0, 0
+    import ctypes
+    from ctypes import wintypes
+    u = ctypes.windll.user32
+    u.GetForegroundWindow.restype = wintypes.HWND
+    hwnd = u.GetForegroundWindow()
+    if not hwnd:
+        return 0, 0
+    pid = wintypes.DWORD()
+    u.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+    return hwnd, pid.value
