@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.1
+
+- The stats window is tidier: every tab is its own page now (Now, Progress, Cups, Courses, Garage, Run better) instead of one long scroll. It remembers the page you were on, and the Now tab blinks while you race.
+- Cups and Courses get their own class filters, and twice the room.
+
 ## 1.5.0
 
 - **Garage**, a new tab: every character, kart, bike and mode Mario Kart Wii keeps locked, which ones you have, and exactly how to get the rest, with how far along you are ("1★ or better in all four 50cc Retro cups: 2 of 4", "or play 750 races: 70 of 750").

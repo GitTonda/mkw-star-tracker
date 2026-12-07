@@ -24,7 +24,7 @@
   color-scheme: dark;
 }
 * { box-sizing: border-box }
-html { scroll-behavior: smooth; scroll-padding-top: 110px }
+html { scroll-padding-top: 110px }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 var(--text); overflow-x: hidden }
 h1, h2, h3, .cond { font-family: var(--cond); font-style: italic; text-transform: uppercase; letter-spacing: .04em; margin: 0; line-height: 1.05; text-wrap: balance }
 h1 { font-size: clamp(30px, 5vw, 48px); font-weight: 800 }
@@ -119,6 +119,14 @@ button { font: inherit; color: inherit }
 .tabs a:hover:not(.on) { color: var(--ink) }
 .tabs .hl { position: absolute; top: 0; bottom: 0; left: 0; width: 0; background: var(--ink); clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); transition: transform 420ms var(--snap), width 420ms var(--snap) }
 
+/* pages: one at a time */
+.pg { display: none; flex-direction: column; gap: 40px; min-width: 0 }
+.pg.on { display: flex; animation: pageIn 380ms var(--out) }
+@keyframes pageIn { from { opacity: 0; transform: translateX(-18px) } }
+.pg[data-page="cups"] .list, .pg[data-page="courses"] .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 10px }
+@media (max-width: 420px) { .pg[data-page="cups"] .list, .pg[data-page="courses"] .list { grid-template-columns: 1fr } }
+.tabs a.live::after { content: ""; position: absolute; top: 8px; right: 6px; width: 6px; height: 6px; background: var(--bad); animation: blink 1.2s steps(2, jump-none) infinite }
+.filterbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap }
 main { max-width: 1160px; margin: 0 auto; padding: 24px max(16px, 3vw) 80px; display: flex; flex-direction: column; gap: 40px }
 section { display: flex; flex-direction: column; gap: 16px; min-width: 0 }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px }
@@ -349,14 +357,16 @@ dialog.side[open] { animation: sideIn 420ms var(--out) }
 
 <main id="main">
   <div id="update" hidden></div>
-  <div id="setup" hidden></div>
-  <section id="now"><div class="hero"><div class="hero-text" id="heroText"></div><div class="stage" id="stage"></div></div></section>
-  <section id="badges"></section>
-  <section id="progress"></section>
-  <div class="two"><section id="cups"></section><section id="courses"></section></div>
-  <section id="tt"></section>
-  <section id="garage"></section>
-  <section id="run"></section>
+  <div class="pg" data-page="now">
+    <div id="setup" hidden></div>
+    <section id="now"><div class="hero"><div class="hero-text" id="heroText"></div><div class="stage" id="stage"></div></div></section>
+    <section id="badges"></section>
+  </div>
+  <div class="pg" data-page="progress"><section id="progress"></section><section id="tt"></section></div>
+  <div class="pg" data-page="cups"><section id="cups"></section></div>
+  <div class="pg" data-page="courses"><section id="courses"></section></div>
+  <div class="pg" data-page="garage"><section id="garage"></section></div>
+  <div class="pg" data-page="run"><section id="run"></section></div>
 </main>
 <dialog class="side" id="settings" aria-labelledby="settingsTitle"><div class="dlg" id="settingsBody"></div></dialog>
 <dialog id="mapDlg" aria-labelledby="mapTitle"><div class="dlg" id="mapBody"></div></dialog>
@@ -445,6 +455,7 @@ function renderTop() {
     st.innerHTML = `<i></i>${text}`;
   }
   $("overlaySwitch").setAttribute("aria-checked", String(!!S.settings.auto_overlay));
+  tabs[0].classList.toggle("live", racing);
   $("quitBtn").hidden = S.window !== "browser";
 }
 
@@ -592,11 +603,16 @@ function renderProgress() {
 }
 
 // ---------- history ----------
+function classFilters() {
+  return `<div class="filters" role="group" aria-label="Engine class">${["All", ...CLASSES].map((label, i) => { const on = (classFilter === null && i === 0) || classFilter === i - 1;
+    return `<button data-class="${i - 1}" aria-pressed="${on}">${label}</button>`; }).join("")}</div>`;
+}
 function renderCups() {
   const cls = picked ? picked[0] : classFilter, cup = picked ? picked[1] : null;
   const cups = (S.history || []).filter(c => (cls === null || c.cls === cls) && (cup === null || c.cup === cup));
-  return section("cups", {cups, title: picked ? `${CUPS[picked[1]]} Cup ${CLASSES[picked[0]]}` : "Recent cups"}, d => {
-    let html = `<div class="eyebrow">History</div><h2>${esc(d.title)}</h2>`;
+  return section("cups", {cups, title: picked ? `${CUPS[picked[1]]} Cup ${CLASSES[picked[0]]}` : "Recent cups", classFilter, picked}, d => {
+    let html = `<div class="head"><div style="flex:1"><div class="eyebrow">History</div><h2 style="margin-top:8px">${esc(d.title)}</h2></div>
+      <div class="filterbar">${picked ? `<button class="btn ghost" data-unpick>Show all cups</button>` : classFilters()}</div></div>`;
     if (!d.cups.length) return html + `<div class="empty" data-in><b>No cups recorded yet</b><span>Play a Grand Prix with the app open and every race lands here.</span></div>`;
     return html + `<div class="list">` + d.cups.slice(0, 12).map((c, i) => {
       let result, color = "var(--ink-3)", rk = "";
@@ -617,9 +633,9 @@ function renderCups() {
 // ---------- courses, time trials ----------
 function renderCourses() {
   const cls = picked ? picked[0] : classFilter;
-  const rows = (S.courses || []).filter(c => cls === null || c.cls === cls).slice(0, 8);
-  return section("courses", {rows, o: outlinesV}, ({rows}) => {
-    let html = `<div class="eyebrow" style="--c:var(--bad)">Courses</div><h2>Where points go</h2>`;
+  const rows = (S.courses || []).filter(c => cls === null || c.cls === cls).slice(0, 12);
+  return section("courses", {rows, o: outlinesV, classFilter, picked}, ({rows}) => {
+    let html = `<div class="head"><div style="flex:1"><div class="eyebrow" style="--c:var(--bad)">Courses</div><h2 style="margin-top:8px">Where points go</h2></div>${classFilters()}</div>`;
     if (!rows.length) return html + `<div class="empty" data-in><b>Nothing yet</b><span>Your weakest courses show up here after a few races.</span></div>`;
     return html + `<div class="list">` + rows.map((k, i) => {
       const avg = Math.round(k.average), col = k.average >= 250 ? "var(--good)" : k.average >= 200 ? "var(--tight)" : "var(--bad)";
@@ -767,16 +783,33 @@ function moveHl() {
   const on = tabs.find(a => a.classList.contains("on")) || tabs[0], hl = $("tabHl");
   hl.style.width = on.offsetWidth + "px"; hl.style.transform = `translateX(${on.offsetLeft}px)`;
 }
-const spy = new IntersectionObserver(es => es.forEach(e => {
-  if (!e.isIntersecting) return;
-  tabs.forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + e.target.id));
+// Pages: one shown at a time; the address remembers which (#progress), so a reload stays put.
+const PAGES = tabs.map(a => a.getAttribute("href").slice(1));
+let page = null;
+function showPage(name, first = false) {
+  if (!PAGES.includes(name)) name = "now";
+  if (name === page) return;
+  page = name;
+  document.querySelectorAll(".pg").forEach(el => {
+    const on = el.dataset.page === name;
+    el.classList.toggle("on", on);
+    if (on && !first && !RM) {  // replay the entrances of what's on the new page
+      el.querySelectorAll("[data-in].in").forEach(x => x.classList.remove("in"));
+      requestAnimationFrame(() => animateIn(el));
+    }
+  });
+  tabs.forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + name));
   moveHl();
-}), {rootMargin: "-35% 0px -60% 0px"});
-["now", "progress", "cups", "courses", "garage", "run"].forEach(id => spy.observe($(id)));
+  if (location.hash !== "#" + name) history.replaceState(null, "", "#" + name);
+  scrollTo(0, 0);
+}
+tabs.forEach(a => a.addEventListener("click", e => { e.preventDefault(); showPage(a.getAttribute("href").slice(1)); }));
+addEventListener("hashchange", () => showPage(location.hash.slice(1)));
+showPage(location.hash.slice(1), true);
 addEventListener("resize", moveHl);
-// Animations in sections you can't see, or while the window is hidden, are paused.
+// Animations on hidden pages, or while the window is hidden, are paused.
 const offIO = new IntersectionObserver(es => es.forEach(e => e.target.classList.toggle("offscreen", !e.isIntersecting)));
-["now", "badges", "progress", "cups", "courses"].forEach(id => offIO.observe($(id)));
+document.querySelectorAll(".pg").forEach(el => offIO.observe(el));
 document.addEventListener("visibilitychange", () => document.body.classList.toggle("paused", document.hidden));
 
 // ---------- updates, setup, settings ----------
@@ -949,8 +982,9 @@ document.addEventListener("click", e => {
   if (t.dataset.setting) { const on = t.getAttribute("aria-checked") !== "true"; t.setAttribute("aria-checked", String(on)); post("settings", {[t.dataset.setting]: on}); return; }
   if (t.dataset.settingAction) { post("settings", {[t.dataset.settingAction]: true}); toast("Overlay reset · it's back at the top of the game", "var(--ink)"); return; }
   if (t.dataset.class !== undefined) { const c = Number(t.dataset.class); classFilter = c < 0 ? null : c; if (picked && classFilter !== null && picked[0] !== classFilter) picked = null; render(); return; }
-  if (t.dataset.cell) { const [c, k] = t.dataset.cell.split(",").map(Number); picked = picked && picked[0] === c && picked[1] === k ? null : [c, k]; render(); if (picked) $("cups").scrollIntoView({block: "start"}); return; }
+  if (t.dataset.cell) { const [c, k] = t.dataset.cell.split(",").map(Number); picked = picked && picked[0] === c && picked[1] === k ? null : [c, k]; render(); if (picked) showPage("cups"); return; }
   if (t.dataset.slot !== undefined) { post("license", {slot: Number(t.dataset.slot)}); return; }
+  if (t.dataset.unpick !== undefined) { picked = null; render(); return; }
   if (t.dataset.gfilter) { garageFilter = t.dataset.gfilter; render(); return; }
   if (t.dataset.tweaks) {
     const ids = [...document.querySelectorAll("[data-tweak]:checked")].map(x => x.dataset.tweak);
