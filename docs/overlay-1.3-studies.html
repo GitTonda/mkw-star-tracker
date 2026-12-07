@@ -1,0 +1,731 @@
+<title>Overlay 1.3 Studies</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;1,500;1,600;1,700;1,800&family=Barlow:wght@400;500;600&display=swap">
+<style>
+/* Layout: a design sheet. Narrow reading column for notes; mock windows break out wide.
+   Single dark look on purpose (the app is dark only), so no light-theme block. */
+:root {
+  --bg: #0B0D10; --plate: #14171C; --plate-2: #1C2027; --line: #2A2F38;
+  --ink: #F4F5F7; --ink-2: #A7ADB8; --ink-3: #6C7380;
+  --good: #2FBF5B; --tight: #F2B33D; --bad: #FF5A4F;
+  --gold: #F2C94C; --silver: #C9CED6; --bronze: #D08B5B;
+  --cond: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", sans-serif;
+  --text: "Barlow", "Segoe UI", system-ui, sans-serif;
+  --slant: 10px;
+  /* motion tokens: fast in, faster out, one overshoot curve for "landing" */
+  --out: cubic-bezier(.16, 1, .3, 1); --snap: cubic-bezier(.34, 1.56, .64, 1); --in: cubic-bezier(.5, 0, .75, 0);
+  --t1: 180ms; --t2: 380ms; --t3: 650ms;
+  color-scheme: dark;
+}
+* { box-sizing: border-box }
+body { background: var(--bg); color: var(--ink); font: 15px/1.55 var(--text); margin: 0; overflow-x: hidden;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 36px 80px }
+.col { max-width: 760px; margin: 0 auto }
+.wide { max-width: 1160px; margin: 0 auto }
+h1, h2, h3, .cond { font-family: var(--cond); font-style: italic; text-transform: uppercase; letter-spacing: .04em; margin: 0; line-height: 1.05; text-wrap: balance }
+h1 { font-size: clamp(34px, 6vw, 56px); font-weight: 800 }
+h2 { font-size: 28px; font-weight: 700 }
+h3 { font-size: 18px; font-weight: 700 }
+p { margin: 0 }
+a { color: var(--ink) }
+.lede { color: var(--ink-2); font-size: 17px; max-width: 62ch; margin-top: 12px }
+.note { color: var(--ink-3); font-size: 13.5px }
+.kicker { font: italic 600 13px/1 var(--cond); text-transform: uppercase; letter-spacing: .12em; color: var(--ink-3); display: flex; align-items: center; gap: 10px }
+.kicker::before { content: ""; width: 18px; height: 6px; background: var(--good); transform: skewX(-20deg) }
+.block { display: flex; flex-direction: column; gap: 14px; margin-top: 56px }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px }
+.num { font-variant-numeric: tabular-nums lining-nums }
+
+/* ---------- motion utilities ---------- */
+/* Entrance: slides in from the left with a slight skew, like a broadcast graphic. Visible at rest without JS. */
+.js [data-in] { opacity: 0; transform: translateX(-28px) skewX(-6deg) }
+.js [data-in].in { opacity: 1; transform: none; transition: opacity var(--t2) var(--out), transform var(--t3) var(--out); transition-delay: calc(var(--i, 0) * 55ms) }
+/* Sweep: a colour bar crosses the element, then reveals it. */
+.sweep { position: relative; isolation: isolate }
+.sweep::after { content: ""; position: absolute; inset: 0; background: var(--c, var(--ink)); transform: scaleX(0); transform-origin: left; z-index: 2; pointer-events: none }
+.sweep.go::after { animation: sweep 520ms var(--out) }
+@keyframes sweep { 0% { transform: scaleX(0); transform-origin: left } 45% { transform: scaleX(1); transform-origin: left } 55% { transform: scaleX(1); transform-origin: right } 100% { transform: scaleX(0); transform-origin: right } }
+/* Rolling digits */
+.roll { display: inline-flex; align-items: flex-start; overflow: hidden; height: 1em; line-height: 1em; vertical-align: bottom }
+.roll .col-d { display: flex; flex-direction: column; flex: none; transition: transform 620ms var(--out); transition-delay: calc(var(--k, 0) * 45ms) }
+.roll .col-d span, .roll .ch { height: 1em; line-height: 1em; display: block; flex: none; text-align: center }
+.pulse { animation: pulse 900ms var(--out) }
+@keyframes pulse { 0% { transform: scale(1) } 25% { transform: scale(1.12) } 100% { transform: scale(1) } }
+
+/* ---------- shared Delta pieces ---------- */
+.tag { display: inline-flex; align-items: center; gap: 8px; font: italic 600 13px/1 var(--cond); text-transform: uppercase; letter-spacing: .08em;
+  background: var(--plate-2); color: var(--ink); padding: 6px 14px 6px 10px; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%) }
+.tag i { width: 6px; height: 12px; background: var(--c, var(--good)); transform: skewX(-14deg) }
+.tag.live i { animation: blink 1.4s steps(2, jump-none) infinite }
+@keyframes blink { 50% { opacity: .25 } }
+.btn { font: italic 700 14px/1 var(--cond); text-transform: uppercase; letter-spacing: .08em; border: 0; cursor: pointer; position: relative; overflow: hidden;
+  padding: 10px 20px; background: var(--ink); color: var(--bg); clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+  transition: transform var(--t1) var(--out) }
+.btn::before { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.55) 50%, transparent 70%); transform: translateX(-110%) }
+.btn:hover { transform: translateX(3px) }
+.btn:hover::before { transform: translateX(110%); transition: transform 600ms var(--out) }
+.btn:active { transform: translateX(3px) scale(.97) }
+.btn.ghost { background: var(--plate-2); color: var(--ink) }
+.toggle { display: inline-flex; background: var(--plate-2); clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); padding: 3px; position: relative; cursor: pointer; border: 0 }
+.toggle .knob { position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc(50% - 3px); background: var(--ink); clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+  transition: transform var(--t2) var(--snap) }
+.toggle.off .knob { transform: translateX(100%) }
+.toggle span { position: relative; font: italic 700 12px/1 var(--cond); text-transform: uppercase; letter-spacing: .1em; padding: 6px 12px; color: var(--ink-3); min-width: 40px; text-align: center; transition: color var(--t1) }
+.toggle:not(.off) span:first-of-type, .toggle.off span:last-of-type { color: var(--bg) }
+.edge { position: relative; padding-left: 18px }
+.edge::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: var(--c, var(--good)); transition: background var(--t2), width var(--t1) var(--out) }
+.meter { height: 8px; background: var(--plate-2); position: relative; overflow: visible }
+.meter b { position: absolute; left: 0; top: 0; bottom: 0; background: var(--c, var(--good)); transform-origin: left; transition: width 700ms var(--out), background var(--t2) }
+.meter u { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--ink); left: var(--mark, 80%) }
+.js .meter b.grow { width: 0 !important }
+
+/* ---------- tokens strip ---------- */
+.swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px }
+.sw { background: var(--plate); padding: 8px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--ink-2) }
+.sw div { height: 34px; border: 1px solid var(--line) }
+.sw b { font: italic 600 13px/1 var(--cond); text-transform: uppercase; letter-spacing: .06em; color: var(--ink) }
+.type { display: grid; grid-template-columns: 1fr 1fr; gap: 16px }
+@media (max-width: 640px) { .type { grid-template-columns: 1fr } }
+.type > div { background: var(--plate); padding: 16px 18px; display: flex; flex-direction: column; gap: 6px; min-width: 0 }
+.big { font: italic 800 64px/0.9 var(--cond); letter-spacing: .01em }
+
+/* ---------- overlay ---------- */
+.ostates { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px }
+.ostate { background: var(--plate); display: flex; flex-direction: column; min-width: 0 }
+.stage { height: 150px; position: relative; display: flex; justify-content: center; padding-top: 16px; overflow: hidden }
+.stage.tall { height: 230px }
+.bright { background: linear-gradient(180deg, #6fb6ff 0%, #a7d8ff 44%, #78c25b 45%, #4f9a3a 70%, #8a8f96 71%, #6c7178 100%) }
+.dark { background: linear-gradient(180deg, #1a0f12 0%, #3a1712 44%, #612014 45%, #2a1410 70%, #3c3a38 71%, #24221f 100%) }
+/* the road scrolls under the demo overlay so it feels like driving */
+.stage.tall::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 29%; background: repeating-linear-gradient(90deg, transparent 0 60px, rgba(255,255,255,.55) 60px 100px) 0 55% / 160px 6px no-repeat repeat-x;
+  animation: road 600ms linear infinite }
+@keyframes road { to { background-position-x: -160px } }
+.ostate .cap { padding: 10px 14px 14px; display: flex; flex-direction: column; gap: 3px }
+.ostate .cap p { font-size: 13px; color: var(--ink-2) }
+.hud { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; filter: drop-shadow(0 2px 0 rgba(0,0,0,.45)); position: relative; z-index: 1 }
+.hud .row { display: flex; align-items: stretch; height: 44px }
+.hud .blk { width: 9px; background: var(--c); clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); margin-right: -3px; transition: background var(--t1) }
+.hud .body { background: #111317; display: flex; align-items: center; gap: 12px; padding: 0 16px 0 14px; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); --c: inherit }
+.hud .n { font: italic 800 34px/1 var(--cond); color: var(--ink); min-width: 2.6ch; text-align: right; transition: color var(--t1) }
+.hud .n.c { color: var(--c) }
+.hud .w { font: italic 600 13px/1 var(--cond); text-transform: uppercase; letter-spacing: .1em; color: var(--ink-2) }
+.hud .cup { display: flex; gap: 4px; margin-left: 4px }
+.hud .cup i { width: 7px; height: 14px; transform: skewX(-12deg); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.3) }
+.hud .cup i.ok { background: var(--gold); box-shadow: none }
+.hud .cup i.now { box-shadow: inset 0 0 0 2px var(--gold) }
+.hud .cup i.x { background: var(--bad); box-shadow: none }
+.hud .flash { font: italic 700 14px/1 var(--cond); text-transform: uppercase; letter-spacing: .08em; background: var(--bad); color: #fff; align-self: center;
+  padding: 6px 14px 6px 12px; margin-left: 10px; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%) }
+.hud .flash.g { background: var(--ink); color: var(--bg) }
+.hud .flash.anim { animation: flash 2000ms var(--out) both }
+@keyframes flash { 0% { transform: translateX(-30px); opacity: 0 } 9% { transform: none; opacity: 1 } 85% { transform: none; opacity: 1 } 100% { transform: translateX(14px); opacity: 0 } }
+.hud.enter { animation: hudIn 420ms var(--out) both }
+@keyframes hudIn { from { transform: translateY(-14px); opacity: 0 } }
+.motion-note { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px }
+.motion-note div { background: var(--plate); padding: 10px 12px; font-size: 13px; color: var(--ink-2) }
+.motion-note b { display: block; font: italic 700 14px/1.2 var(--cond); text-transform: uppercase; letter-spacing: .06em; color: var(--ink); margin-bottom: 3px }
+
+/* ---------- mock window ---------- */
+.win { background: var(--bg); border: 1px solid var(--line); overflow: hidden; position: relative }
+.win .chrome { height: 28px; background: #07080A; display: flex; align-items: center; padding: 0 12px; gap: 6px; border-bottom: 1px solid var(--line) }
+.win .chrome i { width: 10px; height: 10px; background: var(--line) }
+.win .chrome span { margin-left: 8px; font-size: 12px; color: var(--ink-3) }
+.topbar { display: flex; align-items: center; gap: 12px; padding: 14px 20px; flex-wrap: wrap }
+.mark { display: flex; align-items: center; gap: 10px; font: italic 800 20px/1 var(--cond); text-transform: uppercase; letter-spacing: .06em }
+.mark svg { width: 30px; height: 22px }
+.mark svg .st { transform-origin: 15px 11px; animation: spin 7s var(--out) infinite }
+@keyframes spin { 0%, 85% { transform: none } 100% { transform: rotate(144deg) } }
+.topbar .sp { flex: 1 }
+.iconbtn { width: 36px; height: 30px; background: var(--plate-2); display: grid; place-items: center; position: relative; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%) }
+.iconbtn svg { width: 16px; height: 16px; stroke: var(--ink); fill: none; stroke-width: 2; transition: transform var(--t2) var(--out) }
+.iconbtn:hover svg { transform: rotate(60deg) }
+.iconbtn .dot { position: absolute; right: 6px; top: 5px; width: 6px; height: 6px; background: var(--gold); animation: blink 1.2s steps(2, jump-none) infinite }
+.tabs { display: flex; gap: 2px; padding: 0 20px; border-bottom: 1px solid var(--line); overflow-x: auto; position: relative }
+.tabs button { position: relative; z-index: 1; border: 0; background: none; cursor: pointer; font: italic 700 15px/1 var(--cond); text-transform: uppercase; letter-spacing: .1em;
+  color: var(--ink-3); padding: 12px 18px 11px; white-space: nowrap; transition: color var(--t1) }
+.tabs button[aria-selected="true"] { color: var(--bg) }
+.tabs button:hover:not([aria-selected="true"]) { color: var(--ink) }
+.tabs .hl { position: absolute; top: 0; bottom: 0; left: 0; background: var(--ink); clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+  transition: transform 420ms var(--snap), width 420ms var(--snap) }
+.page { padding: 22px 20px 28px; display: flex; flex-direction: column; gap: 22px }
+
+.live { display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px }
+@media (max-width: 860px) { .live { grid-template-columns: 1fr } }
+.panel { background: var(--plate); padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 12px; min-width: 0 }
+.panel .head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap }
+.panel .head h3 { flex: 1 }
+.hero-num { display: flex; align-items: baseline; gap: 14px }
+.hero-num .big { color: var(--c); transition: color var(--t2) }
+.hero-num .w { font: italic 600 22px/1 var(--cond); text-transform: uppercase; letter-spacing: .08em; color: var(--ink-2) }
+.sentence { color: var(--ink-2) }
+table { border-collapse: collapse; width: 100% }
+.tower td { padding: 7px 8px; border-top: 1px solid var(--line); font-size: 14px }
+.tower tr:first-child td { border-top: 0 }
+.tower .rn { font: italic 700 16px/1 var(--cond); width: 34px; color: var(--ink-3) }
+.tower .pos { font: italic 800 18px/1 var(--cond); width: 42px }
+.tower .sc { font: italic 700 18px/1 var(--cond); text-align: right; width: 64px }
+.tower .st { width: 26px; text-align: right }
+.tower tr.cur td { background: linear-gradient(100deg, var(--plate-2) 40%, #262b33 50%, var(--plate-2) 60%) 0 0 / 300% 100%; animation: scan 3s linear infinite }
+@keyframes scan { from { background-position: 150% 0 } to { background-position: -150% 0 } }
+.tower tr.cur .rn { color: var(--ink) }
+.ok-ic { color: var(--good) }
+.losses { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px }
+.losses div { background: var(--plate-2); padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; transition: background var(--t2) }
+.losses div.hit { animation: hitflash 900ms var(--out) }
+@keyframes hitflash { 0% { background: var(--bad) } 100% { background: var(--plate-2) } }
+.losses b { font: italic 800 22px/1 var(--cond); color: var(--bad) }
+.losses b.z { color: var(--ink-3) }
+.losses span { font: italic 600 12px/1 var(--cond); text-transform: uppercase; letter-spacing: .1em; color: var(--ink-2) }
+.trackbox { background: var(--plate-2); aspect-ratio: 16 / 10; max-width: 100%; max-height: 240px; display: grid; place-items: center; overflow: hidden }
+.trackbox svg { width: 92%; height: 92% }
+#mapTrack { max-height: 340px }
+.trk-line { stroke-dasharray: var(--len); stroke-dashoffset: 0 }
+.js .trk-line.draw { stroke-dashoffset: var(--len) }
+.trk-line.drawn { transition: stroke-dashoffset 1600ms var(--out) }
+.trk-mark { opacity: 0; transform-box: fill-box; transform-origin: center; transform: scale(0) }
+.trk-mark.on { opacity: 1; transform: none; transition: transform 420ms var(--snap), opacity 200ms }
+.kart { filter: drop-shadow(0 0 4px rgba(242,201,76,.9)) }
+
+/* progress */
+.sheet-grid { overflow-x: auto }
+.sheet-grid table { min-width: 620px }
+.sheet-grid th { font: italic 700 13px/1 var(--cond); text-transform: uppercase; letter-spacing: .1em; color: var(--ink-3); text-align: center; padding: 8px }
+.sheet-grid th:first-child { text-align: left }
+.sheet-grid td { border-top: 1px solid var(--line); padding: 6px 8px; text-align: center }
+.sheet-grid td:first-child { text-align: left; white-space: nowrap }
+.sheet-grid tr { transition: background var(--t1) }
+.sheet-grid tbody tr:hover { background: var(--plate-2) }
+.cupname { display: flex; align-items: center; gap: 10px; font: italic 700 16px/1 var(--cond); text-transform: uppercase; letter-spacing: .06em }
+.cupname svg { width: 20px; height: 20px; stroke: var(--ink-2); fill: none; stroke-width: 1.8; transition: transform var(--t2) var(--snap), stroke var(--t1) }
+.sheet-grid tbody tr:hover .cupname svg { transform: rotate(-12deg) scale(1.2); stroke: var(--gold) }
+.rk { display: inline-grid; place-items: center; min-width: 46px; height: 28px; font: italic 800 16px/1 var(--cond); clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); position: relative; overflow: hidden }
+.js .rk.flip { transform: rotateX(90deg); opacity: 0 }
+.rk.flipped { transition: transform 460ms var(--snap), opacity 200ms; transition-delay: calc(var(--i) * 40ms) }
+.rk.g { background: var(--gold); color: #1a1405 } .rk.s { background: var(--silver); color: #121418 } .rk.b { background: var(--bronze); color: #1a0f07 }
+.rk.n { background: var(--plate-2); color: var(--ink-3) }
+.rk.g::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 35%, rgba(255,255,255,.7) 50%, transparent 65%); transform: translateX(-120%); animation: sheen 4.5s var(--out) infinite; animation-delay: calc(var(--i, 0) * 300ms) }
+@keyframes sheen { 0%, 70% { transform: translateX(-120%) } 100% { transform: translateX(120%) } }
+
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px }
+@media (max-width: 860px) { .two { grid-template-columns: 1fr } }
+.result td { padding: 6px 4px; border-top: 1px solid var(--line); font-size: 14px }
+.card { transition: transform var(--t2) var(--out) }
+.card:hover { transform: translateX(4px) }
+.card:hover.edge::before { width: 10px }
+.course-row { display: grid; grid-template-columns: 96px 1fr auto; gap: 14px; align-items: center; background: var(--plate); padding: 10px 14px; transition: transform var(--t2) var(--out), background var(--t1); cursor: pointer }
+.course-row:hover { transform: translateX(4px); background: var(--plate-2) }
+.course-row .mini { background: var(--plate-2); aspect-ratio: 16/10; display: grid; place-items: center; overflow: hidden }
+.course-row .mini svg { width: 88%; height: 88% }
+.course-row h3 { font-size: 17px }
+.course-row .meta { font-size: 13px; color: var(--ink-2); display: flex; flex-direction: column; gap: 6px; min-width: 0 }
+.course-row .avg { font: italic 800 26px/1 var(--cond); text-align: right }
+.course-row .avg small { display: block; font: italic 600 11px/1 var(--cond); color: var(--ink-3); letter-spacing: .1em; margin-top: 3px }
+.noplate { font: italic 700 12px/1.1 var(--cond); color: var(--ink-3); text-transform: uppercase; letter-spacing: .08em; text-align: center; padding: 4px }
+
+.mapsheet { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px }
+@media (max-width: 860px) { .mapsheet { grid-template-columns: 1fr } }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--ink-2) }
+.legend span { display: flex; align-items: center; gap: 6px }
+.spots { display: flex; flex-direction: column; gap: 2px }
+.spots div { background: var(--plate-2); display: grid; grid-template-columns: 30px 1fr auto; gap: 10px; align-items: center; padding: 8px 10px; font-size: 13.5px; cursor: pointer; transition: transform var(--t1) var(--out), background var(--t1) }
+.spots div:hover, .spots div.hot { transform: translateX(4px); background: #262b33 }
+.spots b { font: italic 800 16px/1 var(--cond); background: var(--ink); color: var(--bg); text-align: center; padding: 4px 0; clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%) }
+.spots em { font: italic 800 16px/1 var(--cond); color: var(--bad) }
+
+.set-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line) }
+.set-row:first-of-type { border-top: 0 }
+.set-row > div { flex: 1; min-width: 0 }
+.set-row p { font-size: 13px; color: var(--ink-3) }
+.steps { display: flex; flex-direction: column; gap: 2px }
+.steps > div { background: var(--plate-2); display: grid; grid-template-columns: 34px 1fr; gap: 10px; padding: 10px 12px; align-items: start; transition: background var(--t2), color var(--t2) }
+.steps b { font: italic 800 18px/1.2 var(--cond); color: var(--ink-3) }
+.steps .done b { color: var(--good) }
+.steps .next { background: var(--ink); color: var(--bg) }
+.steps .next b { color: var(--bg) }
+.steps .next p { color: #3a3f48 }
+.steps p { font-size: 13px; color: var(--ink-3) }
+.steps .tick { display: inline-block; animation: pop 500ms var(--snap) both }
+@keyframes pop { from { transform: scale(0) rotate(-30deg) } }
+.banner { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; background: var(--plate); padding: 12px 16px; --c: var(--gold) }
+.banner > div { flex: 1; min-width: 200px }
+.banner .bar { height: 4px; background: var(--plate-2); margin-top: 8px; overflow: hidden }
+.banner .bar i { display: block; height: 100%; width: 0; background: var(--gold); transition: width 300ms linear }
+
+/* toasts and the 3-star finish */
+.toasts { position: absolute; right: 16px; bottom: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; z-index: 6; pointer-events: none }
+.toast { display: inline-flex; align-items: center; gap: 12px; background: var(--ink); color: var(--bg); padding: 10px 22px 10px 16px;
+  font: italic 700 15px/1 var(--cond); text-transform: uppercase; letter-spacing: .06em; clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  animation: toastIn 3200ms var(--out) both }
+.toast i { width: 8px; height: 18px; background: var(--c, var(--good)); transform: skewX(-14deg) }
+@keyframes toastIn { 0% { transform: translateX(120%) skewX(-10deg) } 12% { transform: none } 88% { transform: none; opacity: 1 } 100% { transform: translateX(40px); opacity: 0 } }
+.flag { position: absolute; inset: 0; z-index: 7; pointer-events: none; display: none }
+.flag.go { display: block }
+.flag .band { position: absolute; top: 0; bottom: 0; width: 60%; left: 0; transform: translateX(-110%) skewX(-14deg);
+  background: repeating-conic-gradient(var(--ink) 0 25%, var(--bg) 0 50%) 0 0 / 28px 28px; animation: band 1100ms var(--in) forwards }
+@keyframes band { to { transform: translateX(260%) skewX(-14deg) } }
+.flag .s { position: absolute; left: 50%; top: 45%; width: 18px; height: 18px; background: var(--gold);
+  clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); animation: burst 1300ms var(--out) forwards; animation-delay: 500ms; opacity: 0 }
+@keyframes burst { 0% { transform: translate(0, 0) scale(.2) rotate(0); opacity: 1 } 100% { transform: translate(var(--dx), var(--dy)) scale(1) rotate(var(--r)); opacity: 0 } }
+.flag .title { position: absolute; left: 0; right: 0; top: 38%; text-align: center; font: italic 800 clamp(32px, 6vw, 64px)/1 var(--cond); text-transform: uppercase; letter-spacing: .04em;
+  color: var(--gold); text-shadow: 0 3px 0 #000; opacity: 0; animation: title 2200ms var(--out) forwards; animation-delay: 450ms }
+@keyframes title { 0% { opacity: 0; transform: translateX(-60px) skewX(-10deg) } 20% { opacity: 1; transform: none } 80% { opacity: 1 } 100% { opacity: 0; transform: translateX(40px) } }
+
+.cutlist { margin: 0; padding-left: 20px; color: var(--ink-2); display: flex; flex-direction: column; gap: 4px; font-size: 14.5px }
+.cutlist b { color: var(--ink) }
+.controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center }
+.controls button { font: italic 700 13px/1 var(--cond); text-transform: uppercase; letter-spacing: .08em; border: 0; cursor: pointer; padding: 8px 14px;
+  background: var(--plate-2); color: var(--ink-2); clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); transition: background var(--t1), color var(--t1) }
+.controls button[aria-pressed="true"] { background: var(--ink); color: var(--bg) }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important } .js [data-in] { opacity: 1; transform: none } .flag { display: none !important } }
+</style>
+
+<div class="col">
+  <div class="kicker">Star Tracker 1.3 · design sheet</div>
+  <h1 style="margin-top:14px">Delta</h1>
+  <p class="lede">The racing look for the whole app: dark plates, a colour block that says how the race is going, condensed italic numbers, and motion like a TV race graphic. Everything below is a live mockup for sign-off; nothing in the app has changed yet.</p>
+</div>
+
+<!-- ============ TOKENS ============ -->
+<div class="col block">
+  <div class="kicker">Tokens</div>
+  <h2>Palette, type, shape, motion</h2>
+  <div class="swatches" aria-label="Colour tokens">
+    <div class="sw" data-in style="--i:0"><div style="background:#0B0D10"></div><b>bg</b>#0B0D10</div>
+    <div class="sw" data-in style="--i:1"><div style="background:#14171C"></div><b>plate</b>#14171C</div>
+    <div class="sw" data-in style="--i:2"><div style="background:#1C2027"></div><b>plate 2</b>#1C2027</div>
+    <div class="sw" data-in style="--i:3"><div style="background:#2A2F38"></div><b>line</b>#2A2F38</div>
+    <div class="sw" data-in style="--i:4"><div style="background:#F4F5F7"></div><b>ink</b>#F4F5F7</div>
+    <div class="sw" data-in style="--i:5"><div style="background:#A7ADB8"></div><b>ink 2</b>#A7ADB8</div>
+    <div class="sw" data-in style="--i:6"><div style="background:#2FBF5B"></div><b>good</b>#2FBF5B</div>
+    <div class="sw" data-in style="--i:7"><div style="background:#F2B33D"></div><b>tight</b>#F2B33D</div>
+    <div class="sw" data-in style="--i:8"><div style="background:#FF5A4F"></div><b>bad</b>#FF5A4F</div>
+    <div class="sw" data-in style="--i:9"><div style="background:#F2C94C"></div><b>gold</b>#F2C94C</div>
+    <div class="sw" data-in style="--i:10"><div style="background:#C9CED6"></div><b>silver</b>#C9CED6</div>
+    <div class="sw" data-in style="--i:11"><div style="background:#D08B5B"></div><b>bronze</b>#D08B5B</div>
+  </div>
+  <div class="type">
+    <div data-in><span class="note">Barlow Condensed, italic, 800 · numbers and labels</span><span class="big num" id="specNum">+34</span><span class="cond" style="font-weight:600;font-size:18px;color:var(--ink-2)">Points to spare</span></div>
+    <div data-in style="--i:1"><span class="note">Barlow 400/500 · sentences</span><p style="font-size:17px">On pace for 1:38.2. The limit for 250 is 1:40.4, so you have two seconds in hand.</p><p class="note">Both OFL, shipped inside the app, loaded privately (nothing installed).</p></div>
+  </div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+    <span class="tag live"><i></i>Connected</span>
+    <span class="tag" style="--c:var(--tight)"><i></i>Waiting for a race</span>
+    <button class="btn" type="button">Update now</button>
+    <button class="btn ghost" type="button">What's new</button>
+    <button class="toggle" type="button" aria-pressed="true" aria-label="Example toggle"><span class="knob"></span><span>On</span><span>Off</span></button>
+  </div>
+  <div class="motion-note">
+    <div data-in><b>Enter</b>Slides in from the left with a slight skew, 650 ms, fast start and soft landing. Rows follow 55 ms apart.</div>
+    <div data-in style="--i:1"><b>Change</b>Numbers roll digit by digit; a colour bar sweeps across a plate when its state changes.</div>
+    <div data-in style="--i:2"><b>Live</b>A kart laps your track map, the current race row scans, the Live tag blinks.</div>
+    <div data-in style="--i:3"><b>Reward</b>Secured races get a ticker; a 3-star cup gets a chequered flag, a title and a star burst.</div>
+  </div>
+</div>
+
+<!-- ============ OVERLAY ============ -->
+<div class="wide block">
+  <div style="max-width:760px;display:flex;flex-direction:column;gap:10px">
+    <div class="kicker">Overlay</div>
+    <h2>One row, moving only when something happens</h2>
+    <p class="note">On Windows, frequent overlay repaints made the game stutter (1.2.3). So the overlay animates only on events, each for a few frames: it drops in when the race starts, the colour block wipes when the state changes, flashes slide in and out. The number itself just updates. Watch the demo race below.</p>
+    <div class="controls" id="bgCtl" role="group" aria-label="Track behind the overlay">
+      <button type="button" data-bg="bright" aria-pressed="true">Bright track</button>
+      <button type="button" data-bg="dark" aria-pressed="false">Dark track</button>
+    </div>
+  </div>
+  <div class="ostate" style="margin-bottom:4px">
+    <div class="stage tall bright" id="demoStage"><div class="hud" id="demoHud"></div></div>
+    <div class="cap"><h3>Demo race</h3><p id="demoCap">Driving.</p></div>
+  </div>
+  <div class="ostates" id="ostates"></div>
+</div>
+
+<!-- ============ STATS WINDOW: NOW ============ -->
+<div class="wide block">
+  <div class="kicker">Stats window</div>
+  <h2>Now, during a race</h2>
+  <p class="note" style="max-width:70ch">The page is drawn by the browser on the graphics card, so it gets the full motion. This window is live: the number rolls with the demo race, mistakes flash their counter, a kart laps your Daisy Circuit line. Click the tabs.</p>
+  <div class="win" id="win">
+    <div class="chrome"><i></i><i></i><i></i><span>Star Tracker</span></div>
+    <div class="topbar">
+      <span class="mark"><svg viewBox="0 0 30 22" aria-hidden="true"><polygon points="6,0 30,0 24,22 0,22" fill="#F4F5F7"/><polygon class="st" points="15,4 17,9 22,9 18,12 20,17 15,14 10,17 12,12 8,9 13,9" fill="#0B0D10"/></svg>Star Tracker</span>
+      <span class="tag live"><i></i>Dolphin · RMCE01</span>
+      <span class="sp"></span>
+      <span class="note cond" style="font-weight:600;letter-spacing:.1em">Overlay</span>
+      <button class="toggle" type="button" aria-pressed="true" aria-label="Overlay during races"><span class="knob"></span><span>On</span><span>Off</span></button>
+      <span class="iconbtn" role="img" aria-label="Settings, update available"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.4 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.4-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.2-.8.2-1.2Z"/></svg><span class="dot"></span></span>
+    </div>
+    <div class="tabs" role="tablist" aria-label="Sections" id="tabs"><span class="hl" id="tabHl"></span>
+      <button role="tab" aria-selected="true">Now</button><button role="tab" aria-selected="false">Progress</button><button role="tab" aria-selected="false">Cups</button><button role="tab" aria-selected="false">Courses</button></div>
+    <div class="page sweep" id="page" style="--c:var(--ink)">
+      <div class="live">
+        <div class="panel edge sweep" id="livePanel" style="--c:var(--good)" data-in>
+          <div class="head"><h3>Flower Cup 50cc · Race 2 of 4</h3><span class="tag live"><i></i>Live</span></div>
+          <div class="hero-num" id="heroWrap" style="--c:var(--good)"><span class="big num" id="heroNum">+34</span><span class="w" id="heroWord">Points to spare</span></div>
+          <div class="meter" id="heroMeter" style="--c:var(--good);--mark:78%" aria-label="Projected score against 250"><b class="grow" style="width:86%"></b><u></u></div>
+          <p class="sentence" id="heroSentence">On pace for 1:38.2. The limit for 250 is 1:40.4.</p>
+          <div class="losses" id="losses">
+            <div data-k="walls"><b class="num z">0</b><span>Walls</span></div>
+            <div data-k="hits"><b class="num z">0</b><span>Hits</span></div>
+            <div data-k="off"><b class="num z">0</b><span>Off-road</span></div>
+            <div data-k="falls"><b class="num z">0</b><span>Falls</span></div>
+          </div>
+        </div>
+        <div class="panel" data-in style="--i:1">
+          <div class="head"><h3>This cup</h3><span class="note">hidden score per race</span></div>
+          <table class="tower">
+            <tr data-in style="--i:2"><td class="rn">R1</td><td>Mario Circuit</td><td class="pos">1st</td><td class="sc num">262</td><td class="st ok-ic" aria-label="secured">✓</td></tr>
+            <tr class="cur" data-in style="--i:3"><td class="rn">R2</td><td>Coconut Mall</td><td class="pos">1st</td><td class="sc num" id="towerNow" style="color:var(--good)">284</td><td class="st" aria-label="racing">▸</td></tr>
+            <tr data-in style="--i:4"><td class="rn">R3</td><td style="color:var(--ink-3)">DK Summit</td><td></td><td></td><td></td></tr>
+            <tr data-in style="--i:5"><td class="rn">R4</td><td style="color:var(--ink-3)">Wario's Gold Mine</td><td></td><td></td><td></td></tr>
+          </table>
+          <div class="trackbox" id="heroTrack" aria-label="Track map"></div>
+        </div>
+      </div>
+    </div>
+    <div class="toasts" id="toasts" aria-live="polite"></div>
+    <div class="flag" id="flag" aria-hidden="true"><div class="band"></div><div class="title">3 stars · Flower Cup</div></div>
+  </div>
+  <div class="controls"><button type="button" id="finishBtn">Play the 3-star finish</button><button type="button" id="replayBtn">Replay the entrance</button></div>
+</div>
+
+<!-- ============ PROGRESS + CUPS ============ -->
+<div class="wide block">
+  <h2>Progress and cups</h2>
+  <p class="note" style="max-width:70ch">Cells flip in column by column when the sheet comes into view; 3-star cells catch the light now and then. Cup cards slide in and lean right on hover, their edge widening.</p>
+  <div class="two">
+    <div class="panel" data-in>
+      <div class="head"><h3>2 of 32 cups at 3 stars</h3></div>
+      <div class="sheet-grid"><table id="progress"><thead><tr><th>Cup</th><th>50cc</th><th>100cc</th><th>150cc</th><th>Mirror</th></tr></thead><tbody></tbody></table></div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:16px;min-width:0">
+      <div class="panel edge card" style="--c:var(--gold)" data-in style="--i:1">
+        <div class="head"><h3>Flower Cup 50cc</h3><span class="rk g" style="--i:0">3★</span></div>
+        <p class="note">Yesterday, 21:39 · all four races at 250 or more</p>
+        <table class="result">
+          <tr><td class="cond" style="color:var(--ink-3);width:34px">R1</td><td>Mario Circuit</td><td class="cond">1st</td><td class="num cond" style="text-align:right">not read</td></tr>
+          <tr><td class="cond" style="color:var(--ink-3)">R2</td><td>Coconut Mall</td><td class="cond">1st</td><td class="num cond" style="text-align:right">250</td></tr>
+          <tr><td class="cond" style="color:var(--ink-3)">R3</td><td>DK Summit</td><td class="cond">1st</td><td class="num cond" style="text-align:right">250</td></tr>
+          <tr><td class="cond" style="color:var(--ink-3)">R4</td><td>Wario's Gold Mine</td><td class="cond">1st</td><td class="num cond" style="text-align:right">250</td></tr>
+        </table>
+      </div>
+      <div class="panel edge card" style="--c:var(--bad);--i:2" data-in>
+        <div class="head"><h3>Mushroom Cup 150cc</h3><span class="rk n">B</span></div>
+        <p class="note">Today, 12:02 · race 1 finished 5th: no 3 stars without 1st place</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ COURSES + MAP ============ -->
+<div class="wide block">
+  <h2>Courses and the map</h2>
+  <p class="note" style="max-width:70ch">Every course is drawn from your own driving line (these two are yours). Lines draw themselves on arrival, meters fill, and on the map the trouble spots drop in one by one. Hover a spot in the list to find it on the track.</p>
+  <div class="two">
+    <div style="display:flex;flex-direction:column;gap:6px;min-width:0" id="courseRows"></div>
+    <div class="panel" data-in style="--i:1">
+      <div class="head"><h3>Luigi Circuit</h3><button class="toggle" type="button" aria-label="Range"><span class="knob"></span><span>Last 10</span><span>All</span></button></div>
+      <div class="mapsheet">
+        <div class="trackbox" id="mapTrack" style="aspect-ratio:1"></div>
+        <div style="display:flex;flex-direction:column;gap:10px;min-width:0">
+          <div class="legend">
+            <span><svg width="10" height="10"><rect width="10" height="10" fill="#FF5A4F"/></svg>Wall</span>
+            <span><svg width="11" height="10"><polygon points="5.5,0 11,10 0,10" fill="#F2B33D"/></svg>Hit</span>
+            <span><svg width="10" height="10"><circle cx="5" cy="5" r="5" fill="#A7ADB8"/></svg>Off-road</span>
+          </div>
+          <div class="spots" id="spots">
+            <div data-spot="1" data-in style="--i:2"><b>1</b><span>Hairpin exit, lap 2: wall</span><em class="num">−30</em></div>
+            <div data-spot="2" data-in style="--i:3"><b>2</b><span>Last turn: off-road</span><em class="num">−18</em></div>
+            <div data-spot="3" data-in style="--i:4"><b>3</b><span>Start straight: hit by item</span><em class="num">−10</em></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ SHEETS ============ -->
+<div class="wide block">
+  <h2>Settings, getting started, updates</h2>
+  <p class="note" style="max-width:70ch">Toggles slide with a little overshoot. Getting started ticks its steps as they happen. The update bar fills while it downloads.</p>
+  <div class="two">
+    <div class="panel" data-in>
+      <div class="head"><h3>Settings</h3></div>
+      <div class="set-row"><div>Overlay during races<p>Shows itself when a Grand Prix race starts</p></div><button class="toggle" type="button" aria-label="Overlay during races"><span class="knob"></span><span>On</span><span>Off</span></button></div>
+      <div class="set-row"><div>Show the word next to the number<p>"Spare" and "short". Turn off once you know the colours</p></div><button class="toggle" type="button" aria-label="Show the word"><span class="knob"></span><span>On</span><span>Off</span></button></div>
+      <div class="set-row"><div>Overlay opacity<p>Lower it if the plate hides too much of the track</p></div><div class="meter" style="width:120px;flex:none"><b style="width:88%;background:var(--ink)"></b></div></div>
+      <div class="set-row"><div>Check for updates daily</div><button class="toggle" type="button" aria-label="Check for updates"><span class="knob"></span><span>On</span><span>Off</span></button></div>
+      <div class="set-row"><div>Version 1.3.0</div><button class="btn ghost" type="button">Copy diagnostics</button></div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:16px;min-width:0">
+      <div class="banner edge" data-in style="--i:1"><div><h3>1.3.1 is ready</h3><p class="note" id="updNote">Fixes the overlay on scaled screens. Your history and settings stay.</p><div class="bar"><i id="updBar"></i></div></div><button class="btn" type="button" id="updBtn">Update now</button></div>
+      <div class="panel" data-in style="--i:2">
+        <div class="head"><h3>Getting started</h3><button class="btn ghost" type="button" id="setupBtn">Play</button></div>
+        <div class="steps" id="steps"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ WHAT GOES ============ -->
+<div class="col block">
+  <div class="kicker">What changes</div>
+  <h2>Out of the app</h2>
+  <ul class="cutlist">
+    <li><b>Wallpaper colours.</b> One palette, the same on every PC.</li>
+    <li><b>Light mode.</b> Dark only, like the overlay.</li>
+    <li><b>Floating dock</b> becomes the tab strip with a sliding highlight.</li>
+    <li><b>Cookie, flower and clover shapes</b> become flat plates and line icons.</li>
+    <li><b>Landscape postcards</b> become your track maps, drawn and lapped live.</li>
+    <li><b>Confetti</b> becomes the chequered flag and star burst.</li>
+  </ul>
+  <p class="note" style="margin-top:8px">All motion respects the system's "reduce motion" setting: with it on, everything simply appears. Unchanged: what the app reads and records, updates, installers. Track lines are your real Luigi Circuit and Daisy Circuit races; the Flower Cup card is your real cup; other numbers are examples.</p>
+</div>
+
+<script>
+document.documentElement.classList.add("js");
+const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const OUT = {"Luigi Circuit":[[-209,309],[-209,264],[-212,222],[-209,178],[-209,136],[-197,94],[-184,56],[-159,21],[-122,7],[-74,-1],[-35,-14],[2,-40],[49,-58],[93,-37],[134,-5],[144,42],[117,86],[78,129],[46,164],[18,194],[-10,225],[-30,261],[-37,302],[-37,342],[-37,379],[-38,419],[-54,470],[-103,504],[-158,500],[-199,458],[-207,403],[-203,347]],"Daisy Circuit":[[52,108],[-8,93],[-60,95],[-108,113],[-175,137],[-225,145],[-279,122],[-300,66],[-274,14],[-222,-20],[-161,-19],[-102,1],[-35,15],[15,-41],[74,-93],[127,-61],[163,-19],[222,-35],[267,-18],[243,33],[199,65],[178,119],[156,166],[165,220],[180,269],[191,317],[164,362],[121,337],[144,279],[145,214],[143,154],[84,120],[38,106]]};
+
+/* ---------- entrances ---------- */
+const io = new IntersectionObserver(es => es.forEach(e => {
+  if (!e.isIntersecting) return;
+  const el = e.target; io.unobserve(el);
+  el.classList.add("in");
+  el.querySelectorAll?.(".grow").forEach(g => requestAnimationFrame(() => g.classList.remove("grow")));
+  if (el.classList.contains("grow")) requestAnimationFrame(() => el.classList.remove("grow"));
+}), { threshold: 0.15 });
+function watch(root = document) { root.querySelectorAll("[data-in], .meter b.grow").forEach(el => io.observe(el)); }
+
+/* ---------- rolling numbers ---------- */
+function roll(el, text) {
+  if (RM) { el.textContent = text; return; }
+  if (!el.classList.contains("roll")) { el.classList.add("roll"); el.textContent = ""; }
+  const chars = [...text];
+  while (el.children.length > chars.length) el.lastChild.remove();
+  chars.forEach((ch, k) => {
+    let c = el.children[k];
+    const digit = /\d/.test(ch);
+    if (!c || (c.classList.contains("col-d") !== digit)) {
+      const n = document.createElement("span");
+      if (digit) { n.className = "col-d"; n.innerHTML = [...Array(10).keys()].map(d => `<span>${d}</span>`).join(""); }
+      else { n.className = "ch"; }
+      c ? c.replaceWith(n) : el.appendChild(n); c = n;
+    }
+    c.style.setProperty("--k", chars.length - k);
+    if (digit) c.style.transform = `translateY(-${+ch}em)`; else c.textContent = ch;
+  });
+}
+function sweep(el, color) { if (RM) return; el.style.setProperty("--c", color); el.classList.remove("go"); void el.offsetWidth; el.classList.add("go"); }
+
+/* ---------- track maps: draw on, then a kart laps ---------- */
+const karts = [];
+function track(name, opts = {}) {
+  const pts = OUT[name];
+  if (!pts) return `<div class="noplate">${name}<br>not raced yet</div>`;
+  const xs = pts.map(p => p[0]), zs = pts.map(p => p[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
+  const w = Math.max(x1 - x0, z1 - z0), pad = w * 0.08;
+  const vb = `${x0 - pad} ${z0 - pad} ${x1 - x0 + 2 * pad} ${z1 - z0 + 2 * pad}`;
+  const d = "M" + pts.map(p => p.join(",")).join(" L") + " Z";
+  const [sx, sz] = pts[0];
+  let marks = "";
+  (opts.marks || []).forEach((m, j) => {
+    const [px, pz] = pts[m.i]; const r = w * 0.022;
+    const shape = m.k === "wall" ? `<rect x="${px - r}" y="${pz - r}" width="${2 * r}" height="${2 * r}" fill="#FF5A4F"/>`
+      : m.k === "hit" ? `<polygon points="${px},${pz - r * 1.2} ${px + r * 1.1},${pz + r} ${px - r * 1.1},${pz + r}" fill="#F2B33D"/>`
+      : `<circle cx="${px}" cy="${pz}" r="${r}" fill="#A7ADB8"/>`;
+    const tag = m.n ? `<g transform="translate(${px + r * 2.2},${pz - r * 2.2})"><polygon points="${-r * 1.3},${-r * 1.4} ${r * 1.7},${-r * 1.4} ${r * 1.3},${r * 1.4} ${-r * 1.7},${r * 1.4}" fill="#F4F5F7"/><text x="0" y="${r * 0.62}" font-size="${r * 2}" text-anchor="middle" font-family="Barlow Condensed" font-style="italic" font-weight="800" fill="#0B0D10">${m.n}</text></g>` : "";
+    marks += `<g class="trk-mark" data-spot="${m.n || ""}" style="transition-delay:${1100 + j * 160}ms">${shape}${tag}</g>`;
+  });
+  return `<svg viewBox="${vb}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${name} track map" data-kart="${opts.kart ? 1 : ""}" data-w="${w}">
+    <path d="${d}" fill="none" stroke="#2A2F38" stroke-width="${w * 0.07}" stroke-linejoin="round"/>
+    <path class="trk-line draw" d="${d}" fill="none" stroke="#F4F5F7" stroke-width="${w * (opts.thin || 0.012)}" stroke-linejoin="round" stroke-linecap="round"/>
+    <line x1="${sx - w * 0.05}" y1="${sz}" x2="${sx + w * 0.05}" y2="${sz}" stroke="#F2C94C" stroke-width="${w * 0.018}"/>
+    ${marks}${opts.kart ? `<circle class="kart" r="${w * 0.022}" fill="#F2C94C" cx="${sx}" cy="${sz}"/>` : ""}</svg>`;
+}
+const trackIO = new IntersectionObserver(es => es.forEach(e => {
+  if (!e.isIntersecting) return; trackIO.unobserve(e.target);
+  const svg = e.target.querySelector("svg"); if (!svg) return;
+  const line = svg.querySelector(".trk-line"); const len = line.getTotalLength();
+  line.style.setProperty("--len", len);
+  requestAnimationFrame(() => { line.classList.add("drawn"); line.classList.remove("draw"); });
+  svg.querySelectorAll(".trk-mark").forEach(m => m.classList.add("on"));
+  const kart = svg.querySelector(".kart");
+  if (kart && !RM) karts.push({ kart, line, len, t0: performance.now() + 1500 });
+}), { threshold: 0.3 });
+function lap(now) {
+  for (const k of karts) {
+    const f = ((now - k.t0) / 9000) % 1; if (f < 0) continue;
+    const p = k.line.getPointAtLength(f * k.len); k.kart.setAttribute("cx", p.x); k.kart.setAttribute("cy", p.y);
+  }
+  requestAnimationFrame(lap);
+}
+requestAnimationFrame(lap);
+function mountTrack(id, name, opts) { const el = document.getElementById(id); el.innerHTML = track(name, opts); el.querySelector(".trk-line")?.style.setProperty("--len", 99999); trackIO.observe(el); }
+mountTrack("heroTrack", "Daisy Circuit", { kart: true });
+mountTrack("mapTrack", "Luigi Circuit", { thin: 0.016, kart: true, marks: [{ i: 28, k: "wall", n: 1 }, { i: 24, k: "wall" }, { i: 6, k: "off", n: 2 }, { i: 2, k: "off" }, { i: 15, k: "hit", n: 3 }] });
+document.querySelectorAll("#spots [data-spot]").forEach(row => {
+  const on = v => document.querySelectorAll(`#mapTrack .trk-mark[data-spot="${row.dataset.spot}"]`).forEach(m => m.style.transform = v ? "scale(1.6)" : "");
+  row.addEventListener("mouseenter", () => on(1)); row.addEventListener("mouseleave", () => on(0));
+});
+
+/* ---------- courses ---------- */
+const COURSES = [["Luigi Circuit", "Mushroom · 50cc", 201, "Off-road −18 avg", 80, "tight"], ["Daisy Circuit", "Star · 50cc", 37, "Off-road −120 avg", 15, "bad"], ["Moo Moo Meadows", "Mushroom · 150cc", 254, "Walls −6 avg", 100, "good"]];
+document.getElementById("courseRows").innerHTML = COURSES.map(([n, sub, avg, leak, pct, st], i) =>
+  `<div class="course-row" data-in style="--i:${i}"><div class="mini" id="mini${i}"></div>
+   <div class="meta"><h3>${n}</h3><span>${sub} · ${leak}</span><div class="meter" style="--c:var(--${st});--mark:80%"><b class="grow" style="width:${Math.min(pct, 100) * 0.8 + (pct >= 100 ? 20 : 0)}%"></b><u></u></div></div>
+   <div class="avg num" style="color:var(--${st})">${avg}<small>avg / 250</small></div></div>`).join("");
+COURSES.forEach(([n], i) => mountTrack("mini" + i, n, { thin: 0.02 }));
+
+/* ---------- progress sheet ---------- */
+const CUPS = ["Mushroom", "Flower", "Star", "Special", "Shell", "Banana", "Leaf", "Lightning"];
+const ICON = {
+  Mushroom: '<path d="M4 12a8 8 0 0 1 16 0z"/><path d="M9 12v5a3 3 0 0 0 6 0v-5"/>',
+  Flower: '<circle cx="12" cy="9" r="2.5"/><path d="M12 6.5a3 3 0 1 1 2.6 1.2M12 6.5a3 3 0 1 0-2.6 1.2M9.6 10.5a3 3 0 1 0 1.2 2.6M14.4 10.5a3 3 0 1 1-1.2 2.6"/><path d="M12 12v9"/>',
+  Star: '<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>',
+  Special: '<path d="M4 18h16l-2-10-4 4-2-6-2 6-4-4z"/>',
+  Shell: '<path d="M5 15a7 7 0 0 1 14 0z"/><path d="M4 15h16v3H4z"/>',
+  Banana: '<path d="M6 5c-1 7 3 13 12 13M6 5c3 1 5 5 5 9"/>',
+  Leaf: '<path d="M5 19c0-9 5-14 14-14 0 9-5 14-14 14z"/><path d="M5 19l9-9"/>',
+  Lightning: '<path d="M13 3L6 13h5l-1 8 7-10h-5z"/>',
+};
+const RANKS = { Mushroom: ["3★", "B", "", ""], Flower: ["3★", "", "", ""], Star: ["1★", "", "", ""] };
+const cls = r => r === "3★" ? "g" : r === "2★" || r === "1★" ? "s" : r ? "b" : "n";
+const tbody = document.querySelector("#progress tbody");
+tbody.innerHTML = CUPS.map((c, row) => `<tr><td><span class="cupname"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[c]}</svg>${c}</span></td>${(RANKS[c] || ["", "", "", ""]).map((r, col) =>
+  `<td><span class="rk flip ${cls(r)}" style="--i:${col * 8 + row}">${r || "–"}</span></td>`).join("")}</tr>`).join("");
+new IntersectionObserver((es, o) => es.forEach(e => { if (!e.isIntersecting) return; o.disconnect();
+  tbody.querySelectorAll(".rk").forEach(r => { r.classList.add("flipped"); requestAnimationFrame(() => r.classList.remove("flip")); }); }), { threshold: 0.3 }).observe(tbody);
+
+/* ---------- toggles, tabs ---------- */
+document.querySelectorAll("button.toggle").forEach(t => t.addEventListener("click", () => { const off = t.classList.toggle("off"); t.setAttribute("aria-pressed", String(!off)); }));
+const tabs = [...document.querySelectorAll("#tabs [role=tab]")], hl = document.getElementById("tabHl");
+function moveHl(b) { hl.style.width = b.offsetWidth + "px"; hl.style.transform = `translateX(${b.offsetLeft}px)`; }
+tabs.forEach(b => b.addEventListener("click", () => { tabs.forEach(x => x.setAttribute("aria-selected", String(x === b))); moveHl(b); sweep(document.getElementById("page"), "var(--ink)"); }));
+addEventListener("resize", () => moveHl(tabs.find(t => t.getAttribute("aria-selected") === "true")));
+requestAnimationFrame(() => moveHl(tabs[0]));
+
+/* ---------- the demo race: drives the overlay demo and the Now panel together ---------- */
+const STATE_C = { good: "var(--good)", tight: "var(--tight)", bad: "var(--bad)" };
+const SEQ = [
+  { m: 34, st: "good", cap: "Driving clean." }, { m: 36, st: "good" }, { m: 26, st: "good", ev: "Wall −10", k: "walls", pts: 10, cap: "Hit a wall: the flash slides in for two seconds." },
+  { m: 28, st: "good" }, { m: 13, st: "tight", ev: "Off-road −15", k: "off", pts: 15, cap: "Off-road: now tight, so the block wipes to amber." },
+  { m: 9, st: "tight" }, { m: -6, st: "bad", ev: "Hit −15", k: "hits", pts: 15, cap: "Hit by an item: short now, red block, minus sign." },
+  { m: 2, st: "tight", cap: "Clean driving brings it back." }, { m: 17, st: "good", cap: "Back above +15: green again." }, { m: 24, st: "good" },
+  { finish: true, m: 262, cap: "Race over: the result plate drops in until the next race." },
+];
+const losses = { walls: 0, hits: 0, off: 0, falls: 0 };
+let step = 0, lastSt = null;
+const demoHud = document.getElementById("demoHud"), demoCap = document.getElementById("demoCap");
+function hudHTML(s) {
+  const fin = s.finish;
+  return `<div class="row"><span class="blk"></span><span class="body"><span class="n num ${fin ? "" : "c"}" id="hudN"></span><span class="w">${fin ? "race 2 ✓" : s.m < 0 ? "short" : "spare"}</span><span class="cup">${(fin ? ["ok", "ok", "", ""] : ["ok", "now", "", ""]).map(k => `<i class="${k}"></i>`).join("")}</span></span><span id="hudFlash"></span></div>`;
+}
+function fmt(m) { return (m > 0 ? "+" : m < 0 ? "−" : "") + Math.abs(m); }
+function tick() {
+  const s = SEQ[step];
+  const c = s.finish ? "var(--good)" : STATE_C[s.st];
+  // overlay
+  if (step === 0 || s.finish || !demoHud.firstChild) { demoHud.innerHTML = hudHTML(s); demoHud.classList.remove("enter"); void demoHud.offsetWidth; demoHud.classList.add("enter"); }
+  demoHud.style.setProperty("--c", c);
+  demoHud.querySelector("#hudN").textContent = s.finish ? String(s.m) : fmt(s.m);
+  if (s.st !== lastSt && !s.finish && lastSt) sweep(demoHud.querySelector(".body"), c);
+  const fl = demoHud.querySelector("#hudFlash");
+  if (s.ev || s.finish) { fl.outerHTML = `<span class="flash anim ${s.finish ? "g" : ""}" id="hudFlash">${s.finish ? "Secured" : s.ev}</span>`; }
+  if (s.cap) demoCap.textContent = s.cap;
+  // stats window
+  const wrap = document.getElementById("heroWrap"), panel = document.getElementById("livePanel");
+  if (!s.finish) {
+    roll(document.getElementById("heroNum"), fmt(s.m));
+    document.getElementById("heroWord").textContent = s.m < 0 ? "Points short" : "Points to spare";
+    wrap.style.setProperty("--c", c);
+    const meter = document.getElementById("heroMeter"); meter.style.setProperty("--c", c);
+    meter.querySelector("b").style.width = Math.max(4, Math.min(100, 78 + s.m * 0.45)) + "%";
+    roll(document.getElementById("towerNow"), String(250 + s.m)); document.getElementById("towerNow").style.color = c;
+    if (s.st !== lastSt && lastSt) { panel.style.setProperty("--c", c); sweep(panel, c); }
+    if (s.k) {
+      losses[s.k] += s.pts;
+      const cell = document.querySelector(`#losses [data-k="${s.k}"]`), b = cell.querySelector("b");
+      b.classList.remove("z"); roll(b, "−" + losses[s.k]);
+      cell.classList.remove("hit"); void cell.offsetWidth; cell.classList.add("hit");
+    }
+  } else {
+    toast("Race 2 secured · 262", "var(--good)");
+  }
+  if (s.ev) toast(s.ev, "var(--bad)");
+  lastSt = s.finish ? null : s.st;
+  step = (step + 1) % SEQ.length;
+  if (step === 0) { Object.keys(losses).forEach(k => { losses[k] = 0; const b = document.querySelector(`#losses [data-k="${k}"] b`); b.classList.add("z"); roll(b, "0"); }); }
+  setTimeout(tick, s.finish ? 4200 : s.ev ? 2600 : 1700);
+}
+function toast(text, c) {
+  const t = document.createElement("span"); t.className = "toast"; t.style.setProperty("--c", c); t.innerHTML = `<i></i>${text}`;
+  const box = document.getElementById("toasts"); box.appendChild(t); setTimeout(() => t.remove(), 3300);
+}
+
+/* ---------- static state cards ---------- */
+const STATES = [
+  { t: "On track", d: "Green block, plus sign.", c: "var(--good)", n: "+34", w: "spare", cup: ["ok", "now", "", ""] },
+  { t: "Tight", d: "Amber under +15: one more wall loses it.", c: "var(--tight)", n: "+6", w: "spare", cup: ["ok", "now", "", ""] },
+  { t: "Short", d: "Red and a minus. Still recoverable.", c: "var(--bad)", n: "−22", w: "short", cup: ["ok", "now", "", ""] },
+  { t: "Out of reach", d: "3 stars can't happen this race: the best rank left, once.", c: "var(--bad)", n: "1★", w: "3★ gone", cup: ["x", "now", "", ""] },
+  { t: "Hit a wall", d: "Two-second flash beside the plate.", c: "var(--good)", n: "+24", w: "spare", cup: ["ok", "now", "", ""], flash: "Wall −10" },
+  { t: "Race over", d: "Result until the next race.", c: "var(--good)", n: "262", w: "race 2 ✓", cup: ["ok", "ok", "", ""], flash: "Secured", g: true, plain: true },
+  { t: "Not racing", d: "Menus and loading: nothing on screen.", hidden: true },
+];
+function renderStates(bg) {
+  document.getElementById("ostates").innerHTML = STATES.map((s, i) => `<div class="ostate" data-in style="--i:${i}"><div class="stage ${bg}">${s.hidden ? "" :
+    `<div class="hud" style="--c:${s.c}"><div class="row"><span class="blk"></span><span class="body"><span class="n num ${s.plain ? "" : "c"}">${s.n}</span><span class="w">${s.w}</span><span class="cup">${s.cup.map(k => `<i class="${k}"></i>`).join("")}</span></span>${s.flash ? `<span class="flash ${s.g ? "g" : ""}">${s.flash}</span>` : ""}</div></div>`}</div>
+    <div class="cap"><h3>${s.t}</h3><p>${s.d}</p></div></div>`).join("");
+  watch(document.getElementById("ostates"));
+}
+renderStates("bright");
+document.querySelectorAll("#bgCtl button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll("#bgCtl button").forEach(x => x.setAttribute("aria-pressed", x === b ? "true" : "false"));
+  renderStates(b.dataset.bg);
+  document.getElementById("demoStage").className = "stage tall " + b.dataset.bg;
+}));
+
+/* ---------- 3-star finish, entrance replay ---------- */
+document.getElementById("finishBtn").addEventListener("click", () => {
+  if (RM) { toast("3 stars · Flower Cup", "var(--gold)"); return; }
+  const f = document.getElementById("flag");
+  f.querySelectorAll(".s").forEach(s => s.remove());
+  for (let i = 0; i < 18; i++) {
+    const s = document.createElement("i"); s.className = "s"; const a = i / 18 * Math.PI * 2, d = 140 + Math.random() * 160;
+    s.style.setProperty("--dx", Math.cos(a) * d + "px"); s.style.setProperty("--dy", Math.sin(a) * d * 0.7 + "px"); s.style.setProperty("--r", (Math.random() * 360 | 0) + "deg");
+    f.appendChild(s);
+  }
+  f.classList.remove("go"); void f.offsetWidth; f.classList.add("go");
+  setTimeout(() => f.classList.remove("go"), 2800);
+});
+document.getElementById("replayBtn").addEventListener("click", () => {
+  const els = document.querySelectorAll("#win [data-in]");
+  els.forEach(el => { el.classList.remove("in"); });
+  document.querySelector("#heroMeter b").classList.add("grow");
+  const svg = document.querySelector("#heroTrack .trk-line"); if (svg) { svg.classList.remove("drawn"); svg.classList.add("draw"); }
+  setTimeout(() => { els.forEach(el => el.classList.add("in")); document.querySelector("#heroMeter b").classList.remove("grow");
+    if (svg) { svg.classList.add("drawn"); svg.classList.remove("draw"); } }, 80);
+});
+
+/* ---------- getting started, update download ---------- */
+const STEPS = [["Dolphin is running", ""], ["Mario Kart Wii found (RMCE01)", ""], ["Start any Grand Prix", "The overlay appears when the race begins."], ["Finish a race", "Your first course map and history card appear here."]];
+function renderSteps(done) {
+  document.getElementById("steps").innerHTML = STEPS.map(([t, h], i) => `<div class="${i < done ? "done" : i === done ? "next" : ""}"><b>${i < done ? '<span class="tick">✓</span>' : i + 1}</b><div>${t}${h && i >= done ? `<p>${h}</p>` : ""}</div></div>`).join("");
+}
+renderSteps(2);
+document.getElementById("setupBtn").addEventListener("click", () => { let d = 0; renderSteps(0); const go = () => { d++; renderSteps(d); if (d < 4) setTimeout(go, 700); }; setTimeout(go, 500); });
+document.getElementById("updBtn").addEventListener("click", e => {
+  const bar = document.getElementById("updBar"), note = document.getElementById("updNote"), btn = e.currentTarget;
+  let p = 0; btn.disabled = true; note.textContent = "Downloading…";
+  const iv = setInterval(() => { p = Math.min(100, p + 7 + Math.random() * 9); bar.style.width = p + "%";
+    if (p >= 100) { clearInterval(iv); note.textContent = "Ready. Restart to finish."; btn.textContent = "Restart now"; btn.disabled = false; } }, 160);
+});
+
+watch();
+roll(document.getElementById("specNum"), "+34");
+setInterval(() => roll(document.getElementById("specNum"), fmt(Math.round(Math.random() * 60 - 15))), 2400);
+tick();
+</script>

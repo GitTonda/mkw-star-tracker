@@ -42,7 +42,7 @@ def selftest() -> int:
         for _ in range(3):
             o.root.update()
     if sys.platform == "win32":
-        from .overlay import _win_hwnd, _win_user32, win_map_quietly, win_raise
+        from .overlay_win import _win_hwnd, _win_user32, win_map_quietly, win_raise
         win_map_quietly(o.root)  # unguarded here, so a failure shows
         win_raise(o.root)
         _, get, _ = _win_user32()
@@ -67,9 +67,9 @@ def selftest() -> int:
         a.tick()
         a.root.update()
     a.quit()
-    from . import aa
-    if getattr(sys, "frozen", False) and not aa.available():
-        print("Pillow is missing from the build")
+    from . import fonts
+    if not fonts.load():
+        print("the bundled fonts did not load")
         return 1
     if not (Path(__file__).resolve().parent / "webui" / "index.html").exists():
         print("the web UI is missing")

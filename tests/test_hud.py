@@ -1,0 +1,78 @@
+import unittest
+
+from mkw_star_tracker.hud import BAD, GOLD, GOOD, HIDDEN, RACE, RESULT, TIGHT, HudModel
+from mkw_star_tracker.view import BEHIND, DONE, OK, WARN, View
+
+
+def racing(margin=34, status=OK, losses=(), **kw):
+    return View(header="Flower Cup 50cc, race 2 of 4", course_id=5, race=2, status=status, margin=margin,
+                losses=list(losses), cup=[("ok", "262"), ("current", ""), ("pending", ""), ("pending", "")], live=True, **kw)
+
+
+class HudStates(unittest.TestCase):
+    def test_hidden_outside_a_grand_prix(self):
+        self.assertEqual(HudModel().update(View(sub="Waiting"), 0).mode, HIDDEN)
+
+    def test_margin_states(self):
+        m = HudModel()
+        h = m.update(racing(34), 0)
+        self.assertEqual((h.mode, h.number, h.word, h.state, h.cup), (RACE, "+34", "spare", GOOD, ("ok", "now", "", "")))
+        self.assertEqual((m.update(racing(6, WARN), 0).state), TIGHT)
+        h = m.update(racing(-22, BEHIND), 0)
+        self.assertEqual((h.number, h.word, h.state), ("−22", "short", BAD))
+
+    def test_before_there_is_a_pace(self):
+        h = HudModel().update(racing(None, finish_by="1:40.37"), 0)
+        self.assertEqual((h.number, h.word), ("1:40.37", "finish by"))
+
+    def test_out_of_reach_shows_the_best_rank_left(self):
+        h = HudModel().update(racing(-60, BEHIND, gone=True, best_rank=2), 0)
+        self.assertEqual((h.number, h.word, h.state), ("1★", "3★ gone", BAD))
+
+    def test_race_result_and_secured_flash(self):
+        m = HudModel()
+        m.update(racing(12), 0)
+        done = racing(None, OK, finished=True, headline="262")
+        done.cup = [("ok", "262"), ("ok", "262"), ("pending", ""), ("pending", "")]
+        h = m.update(done, 1)
+        self.assertEqual((h.mode, h.number, h.word, h.flash), (RESULT, "262", "race 2 ✓", "Secured"))
+        self.assertEqual(m.update(done, 4).flash, "")  # gone after two seconds
+
+    def test_cup_complete(self):
+        m = HudModel()
+        m.update(racing(20), 0)
+        h = m.update(racing(None, DONE, finished=True, headline="3 stars"), 1)
+        self.assertEqual((h.number, h.state, h.flash, h.flash_state), ("3★", GOLD, "3 stars", GOLD))
+
+
+class Flashes(unittest.TestCase):
+    def test_a_wall_flashes_for_two_seconds(self):
+        m = HudModel()
+        m.update(racing(34), 0)
+        h = m.update(racing(14, losses=[("Walls", -20)]), 1)
+        self.assertEqual(h.flash, "Wall −20")
+        self.assertEqual(m.update(racing(14, losses=[("Walls", -20)]), 2.5).flash, "Wall −20")
+        self.assertEqual(m.update(racing(14, losses=[("Walls", -20)]), 3.1).flash, "")
+
+    def test_off_road_adds_up_into_one_flash(self):
+        m = HudModel()
+        m.update(racing(34), 0)
+        for i, t in enumerate((1.0, 1.3, 1.6), 1):
+            h = m.update(racing(34 - i * 5, losses=[("Off-road", -5 * i)]), t)
+        self.assertEqual(h.flash, "Off-road −15")
+
+    def test_a_new_kind_replaces_the_flash(self):
+        m = HudModel()
+        m.update(racing(34), 0)
+        m.update(racing(14, losses=[("Walls", -20)]), 1)
+        h = m.update(racing(-16, BEHIND, losses=[("Walls", -20), ("Hits", -30)]), 1.5)
+        self.assertEqual(h.flash, "Hit −30")
+
+    def test_nothing_flashes_when_a_race_starts_with_losses(self):
+        m = HudModel()
+        m.update(racing(34, losses=[("Walls", -20)]), 0)   # joined mid-race: no flash for what came before
+        self.assertEqual(m.update(racing(34, losses=[("Walls", -20)]), 0.1).flash, "")
+
+
+if __name__ == "__main__":
+    unittest.main()

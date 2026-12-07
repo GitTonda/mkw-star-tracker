@@ -8,7 +8,7 @@ The stats window is a local web page, served only on 127.0.0.1 and accepting onl
 2. **Chrome, Chromium, Brave, Edge or Vivaldi**: a borderless `--app` window. Edge is always there on Windows.
 3. **Your default browser**: a normal tab with a Quit button.
 
-**Colour follows your desktop (Material You).** With the Caelestia shell it uses your wallpaper scheme (`~/.local/state/caelestia/scheme.json`) and re-tints live when you change wallpaper. Otherwise it builds a Material 3 scheme from your system accent colour (Windows, macOS, GNOME).
+**Look ("Delta")**: one dark palette and the Barlow / Barlow Condensed fonts (OFL, bundled in `mkw_star_tracker/fonts/`, loaded for the app only, nothing installed), shared by the overlay (`style.py`) and the page (`:root` in `webui/index.html`; a test keeps them the same). Course art is your own driving line: `/api/outlines` gives one lap of your latest race on each course, 64 points.
 
 **Save file**: the license data comes from `rksys.dat` in Dolphin's Wii NAND. The app finds it on Linux (including Flatpak), Windows and macOS, and only ever reads it.
 
@@ -63,18 +63,15 @@ So **3 stars needs a = 0 and b = 0: win all 4 races and score 250 in every one o
 
 ## Reading the overlay
 ```
-+34 points to spare                 ★ ★ ☆ ☆
-━━━━━━━━━━━━━━●━━━━━━━|━━━━━━━━━━━━━━━━━━━━
-On pace for 1:38.2, limit 1:40.37
-Walls −20   Off-road −30           Bonus +41
-☆ Race 1 scored 197, best now 2 stars
+[▮ +34  SPARE  ▮▮▯▯]  [WALL −20]
 ```
 - **Big number**: this race's hidden score at your current pace, compared with 250. It projects your finish time from how far through the race you are, assuming you stay in 1st and pick up no more bonuses or penalties. Early in lap 1 it shows the time to **finish by** instead. After the finish it shows the race's final score, and the game's own number when it's recorded.
-- **Slack track**: the tick is the time limit for 250, the dot is your projected finish. Left of the tick is good. Gold = comfortable, orange = tight or not in 1st, rose = short.
-- **Pace / limit** use the in-game race clock.
-- **Losses** are what you've given away so far. **Bonus** is everything you've earned.
-- **Stars**: one per race. Gold = 250 and a win, rose = fell short, outlined = current race.
-- **Rank line** only appears once 3 stars is off the table: why, and the best rank still possible with the game's own formula (assuming perfect races from here). It always keeps showing your score.
+- **Colour block**: green = comfortable, amber = tight (under +15) or not in 1st, red = short.
+- **Cup marks**: one per race. Gold = 250 and a win, red = fell short, outlined = current race.
+- **Flash**: for two seconds after a mistake costs points (repeated off-road adds up into one flash), and the result when the race ends.
+- **Out of reach**: once an earlier race failed or 250 can't be reached this race, the number becomes the best rank still possible (game's own formula, perfect races from here).
+- **Details** (double-click): the cup, course, pace and limit on the in-game clock, cup totals, and the raw numbers. The stats window shows the same with the loss breakdown.
+- **Light by design**: shapes are made once and only restyled, repaints happen only when what it shows changes, and animation runs only on events, a few frames each. The logic is in `hud.py` (pure, tested); drawing in `overlay.py`; window plumbing in `overlay_win.py`.
 
 ### Using the overlay
 - It sits **centred at the top of the screen** until you drag it somewhere. Right-click → *Reset size and position* puts it back.
@@ -138,12 +135,12 @@ mkw_star_tracker/
   savefile.py          rksys.dat reader: licenses, cup ranks, time trials
   history.py           SQLite history + Recorder
   app.py               app shell: overlay host, snapshot for the page, window launcher
-  web.py, webui/       local server + the stats page (HTML/CSS/JS), art.js illustrations
-  scheme.py            Material You theme: Caelestia / system accent / generated
+  web.py, webui/       local server + the stats page (HTML/CSS/JS), art.js track maps and cup icons
+  style.py, fonts.py   Delta palette and fonts (bundled, loaded privately) for overlay and page
   coach.py             next target + milestones
   webview_gtk.py       native window for the page (WebKitGTK)
-  aa.py                anti-aliased sprites for the overlay (Pillow, optional)
-  overlay.py           Tk floating overlay
+  hud.py               what the overlay shows (pure): number, state, cup marks, flashes
+  overlay.py           Tk overlay drawing; overlay_win.py: window, DPI, focus, placement
   terminal.py          ANSI text view
   install.py           launchers (app menu, Start Menu, autostart) + generated icon
   updater.py           update check, verified download, version switch and rollback

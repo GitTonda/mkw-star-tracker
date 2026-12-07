@@ -4,7 +4,8 @@ from unittest import mock
 
 from mkw_star_tracker import gamewin
 from mkw_star_tracker.gamewin import GameWindow
-from mkw_star_tracker.overlay import Overlay, adopt_old_position, anchor_on, position
+from mkw_star_tracker.overlay import Overlay
+from mkw_star_tracker.overlay_win import adopt_old_position, anchor_on, position
 
 CLIENTS = [
     {"pid": 7, "title": "Dolphin 2609", "at": [0, 0], "size": [900, 1000], "workspace": {"id": 5}, "fullscreen": 0},
@@ -44,7 +45,7 @@ class Follow(unittest.TestCase):
             self.addCleanup(patcher.stop)
 
     def make(self, **cfg):
-        o = types.SimpleNamespace(_game=None, _size=(300, 80), visible=True, managed=False, _mapped_on="1",
+        o = types.SimpleNamespace(_game=None, _size=(300, 80), _row_w=300, _row_h=80, visible=True, managed=False, _mapped_on="1",
                                   _mapped=True, _parked=False, _next_lift=9.0, root=mock.Mock(), placed=[],
                                   cfg={"manual_pos": False, "x": 0, "y": 0, "rel_x": None, "rel_y": None,
                                        "anchor": None, **cfg}, tk=types.SimpleNamespace(TclError=RuntimeError))
@@ -100,7 +101,7 @@ class Follow(unittest.TestCase):
 
     def test_old_screen_position_on_the_game_stays_put(self):
         o = self.make(manual_pos=True, x=794, y=20)
-        o._size = (158, 48)
+        o._size, o._row_w = (158, 48), 158
         g = GameWindow(0, 0, 1920, 1080, fullscreen=True, desktop="1")
         Overlay.follow(o, g)
         self.assertEqual(position(o.cfg, g, 158, 48, 10, (0, 0, 1920, 1080)), (794, 20))

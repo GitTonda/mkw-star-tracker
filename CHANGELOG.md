@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.0
+
+- A new look for the whole app, built for racing: dark plates, a colour block that tells you how the race is going, big condensed numbers. The same on every PC (it no longer follows your desktop colours).
+- The overlay is one row now: the number, *spare* or *short*, and your cup's four races. A mistake that costs points flashes beside it for two seconds (*Wall −20*), and when 3 stars can't happen any more it shows the best rank you can still get, so you know to restart.
+- The stats window comes alive: numbers roll, your track maps draw themselves and a kart laps them, rows slide in like a TV graphic, and a 3-star cup gets a chequered flag.
+- Your courses are drawn from your own driving line, on the course list, the race panel and the next target.
+- Much lighter: the overlay redraws only when something changes and animates only for a moment when something happens, Star Tracker uses about 1% of one CPU core while you race, and the app is smaller (no image library any more, fonts trimmed to what's used).
+
 ## 1.2.4
 
 - Windows: the overlay is much lighter on the game. It repaints a few times a second instead of over 20 (no sliding numbers or breathing star on Windows), and it no longer re-stacks itself on top every few seconds unless something actually covered it. Both could make the game stutter, especially in fullscreen.

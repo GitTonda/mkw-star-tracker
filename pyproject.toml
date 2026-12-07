@@ -11,9 +11,6 @@ license = "MIT"
 requires-python = ">=3.10"
 classifiers = ["Programming Language :: Python :: 3", "Topic :: Games/Entertainment"]
 
-[project.optional-dependencies]
-smooth = ["pillow"]
-
 [project.scripts]
 star-tracker = "mkw_star_tracker.__main__:main"
 
@@ -28,4 +25,4 @@ version = { attr = "mkw_star_tracker.__version__" }
 include = ["mkw_star_tracker*"]
 
 [tool.setuptools.package-data]
-mkw_star_tracker = ["webui/*"]
+mkw_star_tracker = ["webui/*", "fonts/*"]
