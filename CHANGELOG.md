@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.0
+
+- **Run better**, a new section in the stats window. Star Tracker now measures how fast the game really runs in every race (100% is full speed) and tells you when it slowed down.
+- It checks Dolphin's settings for Mario Kart Wii and fixes them in one click: Dual Core (off by default since Dolphin 2509, and the biggest speed-up), shaders prepared before the race (no stutter at the start), and a faster graphics backend. Only Mario Kart Wii's own settings change, a copy of the old ones is kept, and Undo puts them back. Restart the game to use them.
+- Tips for your PC too: power mode, gamemode on Linux, the fast graphics chip on Windows laptops, and a Hyprland rule so the desktop doesn't blur the game.
+
 ## 1.3.1
 
 - The game no longer slows down because of the overlay. It was see-through, so some desktops (Hyprland, KDE) blurred the game behind it on every frame, and Windows re-blended it over the game. It's solid now, doesn't resize or fade, and stays up through the loading screens instead of popping in and out each race.

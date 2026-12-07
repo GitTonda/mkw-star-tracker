@@ -37,6 +37,8 @@ class GameWindow:
 
 def _pick(cands: list[tuple[str, GameWindow]]) -> GameWindow | None:
     """The render window: one whose title names the game, else the biggest."""
+    global last_titles
+    last_titles = [c[0] for c in cands]
     if not cands:
         return None
     titled = [c for c in cands if any(h in c[0] for h in GAME_HINTS)]
@@ -235,6 +237,15 @@ def _windows(pid: int) -> GameWindow | None:
         return True
     u.EnumWindows(each, 0)
     return _pick(cands)
+
+
+last_titles: list[str] = []
+
+
+def titles(pid: int | None) -> list[str]:
+    """Titles of Dolphin's windows, e.g. 'Dolphin 2609 | JIT64 SC | OpenGL | HLE | Mario Kart Wii (RMCE01)'."""
+    find(pid)
+    return list(last_titles)
 
 
 def find(pid: int | None) -> GameWindow | None:

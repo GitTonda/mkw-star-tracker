@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 
 from .dolphin import Dolphin, DolphinError, InvalidPointer
 from .game import REGION_NAMES, Game, Snapshot
+from .perf import SpeedMeter
 from .trace import RaceTrace
 from .krt import CLASS_NAMES, course_name, krt_frames
 from .rank import (
@@ -364,6 +365,8 @@ class Session:
         self.history_error = ""
         self.last_error = ""   # the latest problem reading Dolphin, for the setup guide and bug reports
         self.game_id = ""
+        self.speed = SpeedMeter()  # how fast the game really runs, race by race
+        self.speeds: list[tuple] = []  # finished races: (course_id, race_number, Speed), drained by the app
 
     def poll(self) -> View:
         d = self.dolphin
@@ -380,6 +383,7 @@ class Session:
                 self._read_game_id()
             snap = self.game.snapshot()
             self.tracker.update(snap)
+            self._measure(snap)
             events = self.tracker.drain_events()
             if events and self.recorder is not None:
                 try:
@@ -405,6 +409,15 @@ class Session:
             self._idle = View(sub="Something went wrong reading the game",
                               details=[f"{type(e).__name__}: {e}"])
             return self._idle
+
+    def _measure(self, s: Snapshot) -> None:
+        if s.in_gp and s.stage == 2 and not s.finished and s.race_timer:
+            self.speed.add((self.tracker.cup_key, s.race_number, s.course_id), time.monotonic(), s.race_timer)
+        elif self.speed.samples:
+            key = self.speed.key
+            result = self.speed.finish()
+            if result and key:
+                self.speeds.append((key[2], key[1], result))
 
     def _problem(self, msg: str, exc: bool = False) -> None:
         """Remember the latest error and log it once (not every retry)."""

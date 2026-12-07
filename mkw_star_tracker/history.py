@@ -53,6 +53,11 @@ CREATE TABLE IF NOT EXISTS race_traces (
     PRIMARY KEY (cup_id, race_number)
 );
 CREATE INDEX IF NOT EXISTS race_traces_course ON race_traces(course, mirror);
+CREATE TABLE IF NOT EXISTS race_speed (
+    finished_at REAL NOT NULL,
+    course INTEGER, race_number INTEGER,
+    avg REAL, worst REAL, slow_share REAL, dips INTEGER, seconds REAL
+);
 """
 
 
@@ -179,6 +184,19 @@ class History:
             if pts:
                 out[f"{r['course']}{' m' if r['mirror'] else ''}"] = pts
         return out
+
+    def add_speed(self, course: int, race_number: int, speed) -> None:
+        self.db.execute("INSERT INTO race_speed VALUES (?,?,?,?,?,?,?,?)",
+                        (time.time(), course, race_number, speed.avg, speed.worst, speed.slow_share,
+                         speed.dips, speed.seconds))
+        self.db.commit()
+
+    def speeds(self, limit: int = 10) -> list[dict]:
+        """The latest races' speed, newest first."""
+        return [{"at": r[0], "course": r[1], "avg": round(r[2], 1), "worst": round(r[3], 1),
+                 "slow_share": round(r[4], 1), "dips": r[5]}
+                for r in self.db.execute("SELECT finished_at, course, avg, worst, slow_share, dips FROM race_speed "
+                                         "ORDER BY finished_at DESC LIMIT ?", (limit,))]
 
     def mapped_courses(self) -> dict[tuple[int, bool], int]:
         """(course, mirror) -> races with a map."""

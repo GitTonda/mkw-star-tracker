@@ -10,6 +10,8 @@ The stats window is a local web page, served only on 127.0.0.1 and accepting onl
 
 **Look ("Delta")**: one dark palette and the Barlow / Barlow Condensed fonts (OFL, bundled in `mkw_star_tracker/fonts/`, loaded for the app only, nothing installed), shared by the overlay (`style.py`) and the page (`:root` in `webui/index.html`; a test keeps them the same). Course art is your own driving line: `/api/outlines` gives one lap of your latest race on each course, 64 points.
 
+**Run better**: the game's race timer advances one frame per emulated frame, so frames per real second against 59.94 (or 50 for a PAL game in 50 Hz mode, worked out from the race) is the real game speed; a frozen timer is a pause, not a slowdown (`perf.py`). Dolphin's settings are read in its own layer order (defaults, `Config/Dolphin.ini` and `GFX.ini`, then `GameSettings/RMC.ini` and `RMCE01.ini`), and its window title says what the running game uses ("JIT64 SC | OpenGL"). Changes go only into the game's own `GameSettings/<id>.ini` (read at game boot), keeping every other line, with a backup in the app's data folder for Undo (`dolphincfg.py`). What gets recommended is only what's known to be safe for Mario Kart Wii (`tweaks.py`).
+
 **Save file**: the license data comes from `rksys.dat` in Dolphin's Wii NAND. The app finds it on Linux (including Flatpak), Windows and macOS, and only ever reads it.
 
 **History** is a SQLite file, written only when a race or cup ends:

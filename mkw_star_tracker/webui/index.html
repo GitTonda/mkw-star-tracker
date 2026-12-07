@@ -218,6 +218,22 @@ section { display: flex; flex-direction: column; gap: 16px; min-width: 0 }
 .tt div { background: var(--plate); padding: 9px 14px; display: flex; justify-content: space-between; gap: 10px; font-size: 14px }
 .tt b { font: italic 700 17px/1 var(--cond) }
 
+/* run better */
+.rb { display: grid; grid-template-columns: 1fr 1.4fr; gap: 16px }
+@media (max-width: 860px) { .rb { grid-template-columns: 1fr } }
+.spark { display: flex; align-items: flex-end; gap: 3px; height: 48px }
+.spark i { flex: 1; background: var(--c, var(--good)); min-height: 3px; transform-origin: bottom; animation: grow 600ms var(--out) both; animation-delay: calc(var(--i) * 40ms) }
+@keyframes grow { from { transform: scaleY(0) } }
+.tw { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 12px; align-items: start; background: var(--plate-2); padding: 10px 12px; cursor: pointer }
+.tw input { margin: 3px 0 0; width: 16px; height: 16px; accent-color: var(--good) }
+.tw b { font: italic 700 16px/1.2 var(--cond); text-transform: uppercase; letter-spacing: .05em }
+.tw .ft { font-size: 13px; color: var(--ink-2); grid-column: 2 / -1 }
+.tw .to { font: italic 600 13px/1.2 var(--cond); text-transform: uppercase; letter-spacing: .06em; color: var(--ink-2); white-space: nowrap }
+.tw .to em { color: var(--good); font-style: inherit }
+.oklist { display: flex; flex-wrap: wrap; gap: 4px }
+.snip { display: flex; gap: 6px; align-items: stretch; margin-top: 6px }
+.snip code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; background: var(--bg); border: 1px solid var(--line); padding: 7px 10px; font: 12.5px ui-monospace, Consolas, monospace; color: var(--ink-2) }
+
 /* banners, setup */
 .banner { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; background: var(--plate); padding: 12px 16px; --c: var(--gold) }
 .banner.error { --c: var(--bad) }
@@ -306,7 +322,7 @@ dialog.side[open] { animation: sideIn 420ms var(--out) }
     <button class="iconbtn" id="settingsBtn" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.4 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.4-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.2-.8.2-1.2Z"/></svg><span class="dot" id="settingsBadge" hidden></span></button>
   </div>
   <nav class="tabs" id="tabs" aria-label="Sections"><span class="hl" id="tabHl" aria-hidden="true"></span>
-    <a href="#now" class="on">Now</a><a href="#progress">Progress</a><a href="#cups">Cups</a><a href="#courses">Courses</a></nav>
+    <a href="#now" class="on">Now</a><a href="#progress">Progress</a><a href="#cups">Cups</a><a href="#courses">Courses</a><a href="#run">Run better</a></nav>
 </header>
 
 <main id="main">
@@ -317,6 +333,7 @@ dialog.side[open] { animation: sideIn 420ms var(--out) }
   <section id="progress"></section>
   <div class="two"><section id="cups"></section><section id="courses"></section></div>
   <section id="tt"></section>
+  <section id="run"></section>
 </main>
 <dialog class="side" id="settings" aria-labelledby="settingsTitle"><div class="dlg" id="settingsBody"></div></dialog>
 <dialog id="mapDlg" aria-labelledby="mapTitle"><div class="dlg" id="mapBody"></div></dialog>
@@ -485,7 +502,7 @@ function updateLive(L) {
   $("liveBig").style.setProperty("--c", color);
   roll($("liveBig"), L.margin !== null && L.margin !== undefined ? signed(L.margin) : (L.headline || ""), true);
   $("liveLbl").textContent = L.label || "";
-  $("liveSub").textContent = [L.sub, L.limit ? `Limit ${L.limit}` : ""].filter(Boolean).join(" · ");
+  $("liveSub").textContent = [L.sub, L.limit ? `Limit ${L.limit}` : "", L.speed ? `Game speed ${L.speed}%` : ""].filter(Boolean).join(" · ");
   const m = $("liveMeter"), proj = L.margin !== null && L.margin !== undefined ? 250 + L.margin : null;
   m.style.setProperty("--c", color);
   m.querySelector("b").style.setProperty("--w", proj === null ? "0%" : Math.max(2, Math.min(100, proj / 312.5 * 100)) + "%");
@@ -599,6 +616,43 @@ function renderTT() {
     `<div class="eyebrow" style="--c:var(--ink)">Time trials</div><h2>Your best times</h2><div class="tt">${tt.map((t, i) => `<div data-in style="--i:${i % 12}"><span>${esc(t.course)}</span><b class="num">${esc(t.time)}</b></div>`).join("")}</div>`);
 }
 
+// ---------- run better ----------
+function renderRun() {
+  const R = S.run_better;
+  section("run", R, R => {
+    let html = `<div class="eyebrow" style="--c:var(--tight)">Run better</div><h2>Make the game run smoothly</h2>`;
+    if (!R || !Object.keys(R).length) return html + `<p class="note">Checking Dolphin…</p>`;
+    const sp = R.speeds || [], lastS = sp[0];
+    const colorOf = v => v >= 99 ? "var(--good)" : v >= 95 ? "var(--tight)" : "var(--bad)";
+    const speedCard = `<div class="panel edge" style="--c:${lastS ? colorOf(lastS.avg) : "var(--ink-3)"}" data-in>
+      <div class="head"><h3>Game speed</h3><span class="note">last races</span></div>
+      ${lastS ? `<div><span class="big num" style="--c:${colorOf(lastS.avg)};font-size:56px">${Math.round(lastS.avg)}%</span>
+        <p class="note">${lastS.dips ? `${lastS.dips} slowdown${lastS.dips === 1 ? "" : "s"}, slowest moment ${Math.round(lastS.worst)}%` : "No slowdowns"} in the last race. 100% is full speed.</p></div>
+        <div class="spark" aria-label="Speed of the last ${sp.length} races">${[...sp].reverse().map((r, i) => `<i style="--i:${i};--c:${colorOf(r.avg)};height:${Math.max(4, (r.avg - 50) * 2)}%" title="${Math.round(r.avg)}%"></i>`).join("")}</div>`
+        : `<p class="note">Race once with Star Tracker open and it measures how fast the game really runs.</p>`}
+      ${R.live && R.live.backend ? `<div class="oklist"><span class="tag" style="--c:${R.live.dual_core ? "var(--good)" : "var(--bad)"}"><i></i>${R.live.dual_core ? "Dual core" : "Single core"}</span><span class="tag" style="--c:var(--ink-3)"><i></i>${esc(R.live.backend)}</span></div>` : ""}</div>`;
+    let dolphin;
+    if (!R.found) dolphin = `<div class="panel" data-in style="--i:1"><h3>Dolphin's settings</h3><p class="note">Dolphin's settings folder wasn't found. Start Dolphin once, then check again here.</p></div>`;
+    else {
+      const rows = (R.changes || []).map((c, i) => `<label class="tw" data-in style="--i:${i + 2}"><input type="checkbox" data-tweak="${esc(c.id)}" ${c.id === "force30" ? "" : "checked"}>
+          <b>${esc(c.title)}</b><span class="to">${esc(c.now)} → <em>${esc(c.to)}</em></span>
+          <span class="ft">${esc(c.why)}${c.impact === "big" ? " <strong style=\"color:var(--ink)\">Big difference.</strong>" : ""}</span></label>`).join("");
+      const ok = (R.ok || []).map(o => `<span class="tag" style="--c:var(--good)"><i></i>${esc(o.title)} ✓</span>`).join("");
+      dolphin = `<div class="panel" data-in style="--i:1"><div class="head"><h3>Dolphin's settings for Mario Kart Wii</h3></div>
+        ${rows ? `<div class="list" style="gap:2px">${rows}</div>
+          <div class="acts"><button class="btn" data-tweaks="apply">Apply</button>${R.can_undo ? `<button class="btn ghost" data-tweaks="undo">Undo last change</button>` : ""}</div>
+          <p class="note">Changes only Mario Kart Wii's own settings (${esc(R.game_id)}.ini), not your other games. A copy of the old file is kept.</p>`
+          : `<p class="note">Everything here is already set up well.</p>${R.can_undo ? `<div class="acts"><button class="btn ghost" data-tweaks="undo">Undo last change</button></div>` : ""}`}
+        ${R.note ? `<p style="color:var(--good)">${esc(R.note)}</p>` : ""}
+        ${ok ? `<div class="oklist">${ok}</div>` : ""}</div>`;
+    }
+    const sys = (R.system || []).map((a, i) => `<div class="panel" data-in style="--i:${i + 3}"><h3>${esc(a.title)}</h3><p class="note" style="color:var(--ink-2)">${esc(a.text)}</p>
+      ${a.copy ? `<div class="snip"><code>${esc(a.copy)}</code><button class="btn ghost" data-copy="${esc(a.copy)}">Copy</button></div>` : ""}
+      ${a.open ? `<div class="acts"><button class="btn ghost" data-open="${esc(a.open)}">Open the setting</button></div>` : ""}</div>`).join("");
+    return html + `<div class="rb">${speedCard}${dolphin}</div><h3 style="margin-top:6px">On your PC</h3><div class="badges" style="grid-template-columns:repeat(auto-fill,minmax(280px,1fr))">${sys}</div>`;
+  });
+}
+
 // ---------- toasts, finish ----------
 let seenEvents = null, seenBadges = null;
 function toast(text, color = "var(--good)") {
@@ -630,7 +684,8 @@ function handleEvents() {
     if (e.kind === "race") {
       if (e.ok) toast(`Race secured · ${esc(e.course)} · ${e.hidden}`);
       else toast(`${esc(e.course)} · ${e.hidden}${e.position !== 1 ? ` · ${ordinal(e.position)}` : ""}${250 - e.hidden > 0 ? ` · ${250 - e.hidden} short` : ""}`, "var(--bad)");
-    } else if (e.kind === "best") toast(`New best · ${esc(e.course)} · ${e.hidden} (was ${e.prev})`, "var(--gold)");
+    } else if (e.kind === "slow") toast(`The game slowed down to ${e.avg}% · see Run better`, "var(--tight)");
+    else if (e.kind === "best") toast(`New best · ${esc(e.course)} · ${e.hidden} (was ${e.prev})`, "var(--gold)");
     else if (e.kind === "cup") {
       if (e.rank === 0) { toast(`3 stars · ${esc(e.name)}`, "var(--gold)"); finish(`3 stars · ${e.name}`); }
       else toast(`${esc(e.name)} · ${RANKS[e.rank]}`, "var(--ink-3)");
@@ -656,7 +711,7 @@ const spy = new IntersectionObserver(es => es.forEach(e => {
   tabs.forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + e.target.id));
   moveHl();
 }), {rootMargin: "-35% 0px -60% 0px"});
-["now", "progress", "cups", "courses"].forEach(id => spy.observe($(id)));
+["now", "progress", "cups", "courses", "run"].forEach(id => spy.observe($(id)));
 addEventListener("resize", moveHl);
 // Animations in sections you can't see, or while the window is hidden, are paused.
 const offIO = new IntersectionObserver(es => es.forEach(e => e.target.classList.toggle("offscreen", !e.isIntersecting)));
@@ -809,7 +864,7 @@ async function loadOutlines() {
 }
 function render() {
   renderTop(); renderUpdate(); renderSetup(); renderSettings(); renderHeroText(); renderStage(); renderBadges();
-  renderProgress(); renderCups(); renderCourses(); renderTT(); handleEvents(); moveHl();
+  renderProgress(); renderCups(); renderCourses(); renderTT(); renderRun(); handleEvents(); moveHl();
   const hk = JSON.stringify((S.history || []).slice(0, 1).map(c => [c.id, c.races.length]));
   if (hk !== mapHistKey) { const first = !mapHistKey; mapHistKey = hk; if (!first && $("mapDlg").open) requestMap(); }
   loadOutlines();
@@ -835,6 +890,14 @@ document.addEventListener("click", e => {
   if (t.dataset.class !== undefined) { const c = Number(t.dataset.class); classFilter = c < 0 ? null : c; if (picked && classFilter !== null && picked[0] !== classFilter) picked = null; render(); return; }
   if (t.dataset.cell) { const [c, k] = t.dataset.cell.split(",").map(Number); picked = picked && picked[0] === c && picked[1] === k ? null : [c, k]; render(); if (picked) $("cups").scrollIntoView({block: "start"}); return; }
   if (t.dataset.slot !== undefined) { post("license", {slot: Number(t.dataset.slot)}); return; }
+  if (t.dataset.tweaks) {
+    const ids = [...document.querySelectorAll("[data-tweak]:checked")].map(x => x.dataset.tweak);
+    post("tweaks", {action: t.dataset.tweaks, ids}); toast(t.dataset.tweaks === "undo" ? "Putting Dolphin's settings back" : "Saving Dolphin's settings", "var(--ink)"); return;
+  }
+  if (t.dataset.copy) {
+    navigator.clipboard.writeText(t.dataset.copy).then(() => toast("Copied", "var(--ink)"), () => {});
+    return;
+  }
 });
 document.querySelectorAll("dialog").forEach(d => d.addEventListener("click", e => { if (e.target === d) d.close(); }));
 document.addEventListener("submit", e => { if (e.target.id === "saveForm") { e.preventDefault(); post("save_path", {path: e.target.path.value.trim()}); } });

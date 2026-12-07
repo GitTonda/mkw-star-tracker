@@ -128,6 +128,10 @@ class App:
         self.map_req: tuple | None = None   # (course, mirror, races) the page's map shows
         self._map_key = None
         self._outlines_v = None
+        self._run_better: dict = {}     # speed, Dolphin's setup and what to change (rebuilt every few seconds)
+        self._next_rb = 0.0
+        self._slow_toast = False        # one "the game slowed down" toast per session
+        self._tweak_note = ""
         self.handoff: tuple | None = None  # (kind, start this version, fall back to this one)
 
         self.root = open_root()
@@ -212,6 +216,7 @@ class App:
             self.overlay.hide()
 
         self._commands()
+        self._speeds()
         if now >= self._next_slow:  # once a second: save file, updates, window
             self._next_slow = now + 1.0
             if int(now) % 5 == 0:
@@ -219,6 +224,9 @@ class App:
             if self.updater.due():
                 self.updater.check()
             self._publish_outlines()
+            if now >= self._next_rb:
+                self._next_rb = now + 5.0
+                self._build_run_better()
             self._next_fast = 0.0
         if now >= self._next_fast:
             # The page's data: 4 Hz while racing, 1 Hz otherwise, and only every 5 s while no
@@ -262,6 +270,8 @@ class App:
                 self._update_command(body.get("action"))
             elif cmd == "open":
                 self._open(body.get("what"))
+            elif cmd == "tweaks":
+                self._tweaks(body)
             elif cmd == "map" and isinstance(body.get("course"), int):
                 rng = body.get("range") if body.get("range") in (1, 10, 30) else 30
                 self.map_req = (body["course"], bool(body.get("mirror")), rng)
@@ -335,7 +345,9 @@ class App:
 
     def _open(self, what) -> None:
         """Open something outside the app. The page only names what; the targets are fixed here."""
-        if what == "data":
+        if what in ("ms-settings:display-advancedgraphics", "ms-settings:gaming-gamemode") and sys.platform == "win32":
+            os.startfile(what)  # noqa: S606 - one of two fixed Windows settings pages
+        elif what == "data":
             _open_path(config.data_dir())
         elif what == "release":
             webbrowser.open(self.updater.release.page if self.updater.release else updater.RELEASES_PAGE)
@@ -345,6 +357,80 @@ class App:
             webbrowser.open(f"https://github.com/{REPO}/issues/new?{q}")
         elif what == "help":
             webbrowser.open(f"https://github.com/{REPO}#readme")
+
+    # ---------- run better: speed, Dolphin's settings, what to change ----------
+    def _speeds(self) -> None:
+        """Races the speed meter finished: keep them, and say so once if the game slowed down."""
+        while self.session.speeds:
+            course, race, sp = self.session.speeds.pop(0)
+            try:
+                self.history.add_speed(course, race, sp)
+            except Exception:
+                log.exception("could not save race speed")
+            log.info("race speed: %.1f%% (worst %.0f%%, %.1f%% of the time slow, %d dips)",
+                     sp.avg, sp.worst, sp.slow_share, sp.dips)
+            if (sp.avg < 97 or sp.slow_share > 5) and not self._slow_toast:
+                self._slow_toast = True
+                self._push({"kind": "slow", "avg": round(sp.avg), "dips": sp.dips})
+            self._next_rb = 0.0
+
+    def _dolphin(self):
+        from . import dolphincfg, gamewin
+        d = self.session.dolphin
+        exe = None
+        if d.hooked and sys.platform.startswith("linux"):
+            try:
+                exe = os.readlink(f"/proc/{d.pid}/exe")
+            except OSError:
+                exe = None
+        paths = dolphincfg.paths(exe)
+        game_id = self.session.game_id.strip() if self.session.game_id.strip() in dolphincfg.GAME_IDS else "RMCE01"
+        live = dolphincfg.live(gamewin.titles(d.pid)) if d.hooked else {}
+        return paths, game_id, live
+
+    def _build_run_better(self) -> None:
+        from . import dolphincfg, tweaks
+        try:
+            paths, game_id, live = self._dolphin()
+            speeds = self.history.speeds(10)
+            if paths is None:
+                self._run_better = {"found": False, "speeds": speeds, "system": tweaks.system_advice(sys.platform, False)}
+                return
+            eff = dolphincfg.effective(paths, game_id)
+            rec = tweaks.recommend(eff, live, speeds, hyprland=bool(os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")))
+            self._rec = rec
+            self._run_better = {"found": True, "game_id": game_id, "file": str(paths.game_ini(game_id)),
+                                "live": live, "speeds": speeds, "can_undo": dolphincfg.can_undo(),
+                                "note": self._tweak_note, **tweaks.public(rec)}
+        except Exception:
+            log.exception("run better check failed")
+
+    def _tweaks(self, body: dict) -> None:
+        """Apply chosen recommendations to the game's Dolphin settings file, or undo the last time."""
+        from . import dolphincfg
+        self._build_run_better()
+        paths, game_id, _ = self._dolphin()
+        try:
+            if body.get("action") == "undo":
+                f = dolphincfg.undo()
+                self._tweak_note = "Put back as it was. Restart the game to use it." if f else ""
+            elif body.get("action") == "apply" and paths is not None:
+                ids = set(body.get("ids") or []) if isinstance(body.get("ids"), list) else set()
+                chosen = [c for c in getattr(self, "_rec", {}).get("changes", []) if c["id"] in ids]
+                if chosen:
+                    sets, lines = {}, {}
+                    for c in chosen:
+                        sets.update(c["sets"])
+                        for sec, ls in c["lines"].items():
+                            lines.setdefault(sec, []).extend(ls)
+                    dolphincfg.apply(paths, game_id, sets, lines)
+                    log.info("applied Dolphin tweaks for %s: %s", game_id, ", ".join(c["id"] for c in chosen))
+                    self._tweak_note = ("Saved. Restart Mario Kart Wii in Dolphin to use it (stop the game, start it again)."
+                                        if self.session.dolphin.hooked else "Saved. It applies the next time you start Mario Kart Wii.")
+        except (OSError, ValueError) as e:
+            log.exception("tweaks failed")
+            self._tweak_note = f"Couldn't change Dolphin's settings: {e}"
+        self._build_run_better()
 
     def _setup(self, lic, hist) -> dict:
         """The first-run checklist: what's working, and how to fix what isn't."""
@@ -417,6 +503,11 @@ class App:
         hist, courses = self._history()
         state["history"], state["courses"] = hist, courses
         state["outlines_v"] = self.history_version
+        state["run_better"] = self._run_better
+        if state["live"] is not None and self.session.speed.samples:
+            from .perf import measure
+            sp = measure(self.session.speed.samples[-120:])  # the last ~12 s
+            state["live"]["speed"] = round(sp.avg) if sp else None
         state["events"] = self.events[-20:]
         state["coach"], state["milestones"] = self._coach(lic, hist)
         state["update"] = self.updater.status()
