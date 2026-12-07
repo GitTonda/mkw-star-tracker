@@ -28,11 +28,10 @@ from .overlay_win import (APP_ID, HYPRLAND, _import_tk, _win_hwnd, _win_user32, 
 from .view import Session, View
 
 log = logging.getLogger(__name__)
-KEY = "#ff00fe"  # Windows: this colour is see-through, which gives the plate its slanted ends
 STATE_COLOR = {GOOD: style.GOOD, TIGHT: style.TIGHT, BAD: style.BAD, GOLD: style.GOLD}
-WORDS = ("spare", "short", "finish by", "3★ gone", "race 4 ✓", "cup", "waiting for a race")  # widest sets the plate width
+WORDS = ("spare", "short", "finish by", "3★ gone", "race 4 ✓", "cup", "waiting")  # widest sets the plate width
 # Base sizes in pixels at scale 1 (u() scales them)
-H, SL, BLOCK, PAD, GAP, CUP_W, CUP_H, CUP_GAP = 40, 9, 9, 14, 10, 7, 15, 4
+H, SLANT, INSET, BLOCK, PAD, GAP, CUP_W, CUP_H, CUP_GAP = 40, 4, 7, 6, 12, 6, 7, 15, 4
 
 
 class Overlay:
@@ -60,15 +59,7 @@ class Overlay:
             root.attributes("-topmost", True)
         except tk.TclError:
             pass
-        # Windows can make one colour see-through, so the plate gets its slanted ends. Elsewhere
-        # the window stays a rectangle in the plate's colour (Hyprland rounds its corners).
-        self.bg = style.PLATE
-        if sys.platform == "win32" and not managed:
-            try:
-                root.attributes("-transparentcolor", KEY)
-                self.bg = KEY
-            except tk.TclError:
-                pass
+        self.bg = style.PLATE  # a solid window everywhere: see _layout
         root.configure(bg=self.bg)
         self.dpi = 1.0
         if sys.platform == "win32":  # fonts grow with DPI on their own; pixel sizes follow them
@@ -133,11 +124,11 @@ class Overlay:
         self._size = None          # window size (row + flash + details)
         self._row_w = self._row_h = 0
         self._flash_shown = ""
-        self._flash_x1 = 0
+        self._num_w = self._num_need = 0
+        self._flash_need = 0
         self._wipe_job = None
         self._draw_job = None
         self._drawn_at = 0.0
-        self._drop = 0
         self._next_lift = 0.0
         self._drag_from = (0, 0)
         self._redraws = 0          # repaints, logged once a minute: a cheap check that it stays light
@@ -329,6 +320,7 @@ class Overlay:
         nudge = HYPRLAND and not self.managed
         if nudge:  # invisible until it's been nudged into place (see _nudge)
             self._set_alpha_now(0.0)
+        self._force_raise = True
         if sys.platform == "win32" and not self.managed:
             try:
                 win_map_quietly(self.root)
@@ -343,7 +335,7 @@ class Overlay:
         if nudge:
             self.root.after(150, self._nudge)
         else:
-            self._fade(0)
+            self._set_alpha()
 
     def _set_alpha_now(self, a: float) -> None:
         try:
@@ -362,7 +354,7 @@ class Overlay:
             if tries < 20:
                 self.root.after(50, self._nudge, step, tries + 1)
             else:
-                self._fade(0)
+                self._set_alpha()
             return
         w, h = self._size
         x, y = position(self.cfg, self._game, self._row_w or w, self._row_h or h, self.u(10), self._screen)
@@ -371,7 +363,7 @@ class Overlay:
         if step == 0:
             self.root.after(120, self._nudge, 1)
         else:
-            self._fade(0)
+            self._set_alpha()
 
     def _place(self, w: int, h: int) -> None:
         """Size, and position unless the window manager does that (--managed)."""
@@ -386,23 +378,6 @@ class Overlay:
             self.visible = True
             if not self._parked:
                 self._map()
-
-    def _fade(self, step: int, steps: int = 7) -> None:
-        """Fade in over ~200 ms (a few alpha changes, no redraws)."""
-        target = max(0.3, min(1.0, self.cfg["alpha"]))
-        try:
-            self.root.attributes("-alpha", target * (step / steps) ** 0.6)
-        except self.tk.TclError:
-            return
-        if step == 0:
-            self._drop = self.u(10)
-            self.canvas.move("row", 0, -self._drop)
-        elif self._drop:
-            d = round(self._drop / (steps - step + 1))
-            self.canvas.move("row", 0, d)
-            self._drop -= d
-        if step < steps and self.visible:
-            self.root.after(28, lambda: self._fade(step + 1, steps))
 
     def hide(self) -> None:
         if self.visible:
@@ -430,43 +405,49 @@ class Overlay:
 
     # ---------- drawing ----------
     def _layout(self) -> None:
-        """Make every shape once for the current size; later updates only restyle them."""
+        """Make every shape once for the current size; later updates only restyle them.
+        The plate is a rectangle on purpose: Tk can't make part of a window see-through on
+        Linux, and on Windows the see-through colour trick makes it a layered window that's
+        composited over the game on every frame. The slant lives inside: the state bar, the
+        cup marks and the flash, inset so rounded window corners never clip them."""
         c, u = self.canvas, self.u
         c.delete("all")
-        h, sl = u(H), u(SL)
-        num_w = max(self.f_num.measure("−8888"), self.f_num.measure("8:88.88"))
+        h, k = u(H), u(SLANT)
+        self._num_w = max(self.f_num.measure("−888"), self._num_need)
         word_w = max(self.f_word.measure(w.upper()) for w in WORDS)
-        x_num = u(BLOCK) + u(PAD) + num_w            # the number's right edge: the plate never changes width
-        x_word = x_num + u(10)
-        x_cup = x_word + word_w + u(12)
-        w = x_cup + 4 * u(CUP_W) + 3 * u(CUP_GAP) + u(PAD) + sl
+        x_bar = u(INSET)
+        x_num = x_bar + u(BLOCK) + k + u(10) + self._num_w   # the number's right edge
+        x_word = x_num + u(8)
+        x_cup = x_word + word_w + u(10)
+        w = x_cup + 4 * u(CUP_W) + 3 * u(CUP_GAP) + k + u(PAD)
+        # a flash covers the word and cup marks for two seconds: make sure the longest fits
+        w = max(w, x_word - u(4) + self._flash_need + 2 * u(10) + k + u(INSET))
         self._row_w, self._row_h = w, h
-        self._x_flash = w + u(GAP) // 2
-        c.create_polygon(sl, 0, w, 0, w - sl, h, 0, h, fill=style.PLATE, outline="", tags=("row", "plate"))
-        c.create_polygon(sl, 0, sl + u(BLOCK), 0, u(BLOCK), h, 0, h, fill=style.GOOD, outline="", tags=("row", "block"))
-        c.create_polygon(0, 0, 0, 0, 0, 0, 0, 0, fill=style.GOOD, outline="", state="hidden", tags=("row", "wipe"))
+        self._flash_area = (x_word - u(4), w - u(INSET))
+        top, bot = u(INSET), h - u(INSET)
+        c.create_rectangle(0, 0, w - 1, h - 1, fill=style.PLATE, outline=style.LINE, tags=("row", "plate"))
+        c.create_polygon(x_bar + k, top, x_bar + k + u(BLOCK), top, x_bar + u(BLOCK), bot, x_bar, bot,
+                         fill=style.GOOD, outline="", tags=("row", "block"))
+        c.create_rectangle(0, 0, 0, 0, fill=style.GOOD, outline="", state="hidden", tags=("row", "wipe"))
         c.create_text(x_num, h // 2, anchor="e", font=self.f_num, fill=style.INK, tags=("row", "num"))
         c.create_text(x_word, h // 2 + u(1), anchor="w", font=self.f_word, fill=style.INK_2, tags=("row", "word"))
-        cy = h // 2
+        cy, t, s3 = h // 2, u(CUP_H) // 2, u(3)
         for i in range(4):
             x0 = x_cup + i * (u(CUP_W) + u(CUP_GAP))
-            k, t = u(3), u(CUP_H) // 2
-            c.create_polygon(x0 + k, cy - t, x0 + k + u(CUP_W), cy - t, x0 + u(CUP_W), cy + t, x0, cy + t,
+            c.create_polygon(x0 + s3, cy - t, x0 + s3 + u(CUP_W), cy - t, x0 + u(CUP_W), cy + t, x0, cy + t,
                              fill="", outline=style.INK_3, width=max(1, u(1.4)), tags=("row", f"cup{i}"))
         c.create_polygon(0, 0, 0, 0, 0, 0, 0, 0, fill=style.BAD, outline="", state="hidden", tags=("row", "flashbg"))
         c.create_text(0, h // 2, anchor="w", font=self.f_flash, fill="#FFFFFF", state="hidden", tags=("row", "flash"))
-        c.create_rectangle(0, h, w, h, fill=style.PLATE, outline="", state="hidden", tags=("detailsbg",))
+        c.create_rectangle(0, h, w, h, fill=style.PLATE, outline=style.LINE, state="hidden", tags=("detailsbg",))
         c.create_text(u(12), h + u(8), anchor="nw", font=self.f_small, fill=style.INK_2, width=w - u(24),
                       state="hidden", tags=("details",))
         g = u(12)
         for i in range(3):
             d = u(3) + i * u(3)
-            c.create_line(w - sl - u(6) - d, h - u(4), w - sl - u(6), h - u(4) - d, fill=style.INK_3,
+            c.create_line(w - u(5) - d, h - u(4), w - u(5), h - u(4) - d, fill=style.INK_3,
                           width=max(1, u(1.2)), state="normal" if self._hover else "hidden", tags=("row", "grip"))
-        self._grip_box = (w - sl - g - u(6), h - g, w, h)
+        self._grip_box = (w - g - u(6), h - g, w, h)
         self._flash_shown = ""
-        if self._drop:  # rebuilt mid fade-in: start where the rest of the row is
-            c.move("row", 0, -self._drop)
 
     def draw(self, hud: Hud, v: View) -> None:
         details = self._details(v) if self.cfg["expanded"] else ""
@@ -474,6 +455,9 @@ class Overlay:
         if key == self._last:
             return
         prev = self._last[0] if self._last else None
+        need = self.f_num.measure(hud.number) if hud.number else 0
+        if need > self._num_w:
+            self._num_need, self._last = need, None
         if self._last is None or self._last[2] != self.cfg["scale"]:
             self._layout()
             prev = None
@@ -498,7 +482,7 @@ class Overlay:
         if details:
             bb = c.bbox("details")
             dh = bb[3] - self._row_h + self.u(10) if bb else 0
-            c.coords("detailsbg", 0, self._row_h, self._row_w - self.u(SL), self._row_h + dh)
+            c.coords("detailsbg", 0, self._row_h - 1, self._row_w - 1, self._row_h + dh - 1)
         c.itemconfigure("detailsbg", state="normal" if details else "hidden")
         if hud.flash != self._flash_shown:
             self._show_flash(hud.flash, hud.flash_state)
@@ -510,8 +494,6 @@ class Overlay:
 
     def _resize_window(self, details_h: int) -> None:
         w = self._row_w
-        if self._flash_shown:
-            w = max(w, self._flash_x1 + 1)  # where the flash ends once it has slid in
         h = self._row_h + max(0, details_h)
         self.canvas.configure(width=w, height=h)
         if (w, h) != self._size:
@@ -519,37 +501,40 @@ class Overlay:
             self._place(w, h)
 
     def _show_flash(self, text: str, state: str) -> None:
-        """Slide a flash in beside the plate (6 frames), or take it away."""
+        """A flash slides in over the word and cup marks (5 frames) and leaves them there
+        after two seconds. The window never changes size: resizing makes compositors
+        redraw and animate it."""
         c, u = self.canvas, self.u
         was = bool(self._flash_shown)
         self._flash_shown = text
         if not text:
-            c.itemconfigure("flashbg", state="hidden")
-            c.itemconfigure("flash", state="hidden")
+            for tag in ("flashbg", "flash"):
+                c.itemconfigure(tag, state="hidden")
             return
-        h, sl = self._row_h, u(SL)
-        x0 = self._x_flash
-        tw = self.f_flash.measure(text.upper())
-        x1 = x0 + tw + 2 * u(12) + sl
-        self._flash_x1 = x1
-        dy = c.coords("plate")[1] if c.coords("plate") else 0
-        c.coords("flashbg", x0 + sl, dy, x1, dy, x1 - sl, dy + h, x0, dy + h)
-        c.coords("flash", x0 + sl + u(10), dy + h // 2)
+        need = self.f_flash.measure(text.upper())
+        a, b = self._flash_area
+        if need + 2 * u(10) + u(SLANT) > b - a:  # longer than ever before: widen the plate once
+            self._flash_need, self._last = need, None
+            self._layout()
+            a, b = self._flash_area
+        h, k, ins = self._row_h, u(SLANT), u(INSET)
+        c.coords("flashbg", a + k, ins, b, ins, b - k, h - ins, a, h - ins)
+        c.coords("flash", a + k + u(10), h // 2)
         dark = state in (GOOD, GOLD)
         c.itemconfigure("flashbg", fill=style.INK if state == GOOD else style.GOLD if state == GOLD else style.BAD, state="normal")
         c.itemconfigure("flash", text=text.upper(), fill=style.BG if dark else "#FFFFFF", state="normal")
+        c.tag_raise("flashbg"), c.tag_raise("flash")
         if was:  # already showing (off-road adding up): just the new text, no new slide
             return
-        steps = 5
-        off = u(26)
-        c.move("flashbg", -off, 0)
-        c.move("flash", -off, 0)
+        steps, off = 5, u(18)
+        c.move("flashbg", off, 0)
+        c.move("flash", off, 0)
 
         def slide(i=1):
             if self._flash_shown != text:
                 return
-            c.move("flashbg", off / steps, 0)
-            c.move("flash", off / steps, 0)
+            c.move("flashbg", -off / steps, 0)
+            c.move("flash", -off / steps, 0)
             if i < steps:
                 self.root.after(24, slide, i + 1)
         self.root.after(16, slide)
@@ -559,14 +544,13 @@ class Overlay:
         c, u = self.canvas, self.u
         if self._wipe_job:
             self.root.after_cancel(self._wipe_job)
-        h, sl, w = self._row_h, u(SL), self._row_w
-        dy = c.coords("plate")[1] if c.coords("plate") else 0
+        h, w = self._row_h, self._row_w
         steps = 8
 
         def frame(i=1):
             f = i / steps
-            a, b = (0, w * f * 2) if f <= 0.5 else (w * (f - 0.5) * 2, w)
-            c.coords("wipe", a + sl, dy, b + sl, dy, b, dy + h, a, dy + h)
+            a, b = (1, w * f * 2) if f <= 0.5 else (w * (f - 0.5) * 2, w - 1)
+            c.coords("wipe", a, 1, min(b, w - 1), h - 1)
             c.itemconfigure("wipe", fill=color, state="normal" if i < steps else "hidden")
             if i == steps // 2:
                 c.itemconfigure("block", fill=color)
@@ -583,7 +567,7 @@ class Overlay:
         self._view = v
         self.hud = self.model.update(v, now)
         if self.hud.mode == HIDDEN and not self.embedded:  # standalone: say why it's empty
-            self.hud = Hud(word="waiting for a race", state=GOOD)
+            self.hud = Hud(word="waiting", state=GOOD)
         if not self.visible or not self._mapped:
             return
         drawn = self._last[0] if self._last else None
@@ -599,11 +583,11 @@ class Overlay:
             if sys.platform == "win32":
                 try:
                     win_raise(self.root, force=self._force_raise)
-                    self._force_raise = False
                 except Exception:
                     self.root.lift()
-            else:
+            elif self._force_raise:  # restacking makes the compositor redo the screen: only when needed
                 self.root.lift()
+            self._force_raise = False
             self._next_lift = now + 3.0
 
     def _draw_now(self) -> None:

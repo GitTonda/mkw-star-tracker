@@ -33,7 +33,7 @@ from .web import Bridge, WebServer
 
 log = logging.getLogger(__name__)
 CLASS_LABELS = ("50cc", "100cc", "150cc", "Mirror")
-HIDE_AFTER_S = 5.0      # overlay lingers this long after leaving a race
+HIDE_AFTER_S = 45.0     # overlay stays through the loading screens between races (each show/hide costs the compositor)
 CHROMIUMS = ("chromium", "chromium-browser", "google-chrome", "google-chrome-stable", "brave",
              "brave-browser", "microsoft-edge", "microsoft-edge-stable", "vivaldi", "vivaldi-stable")
 

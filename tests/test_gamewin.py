@@ -52,7 +52,7 @@ class Follow(unittest.TestCase):
         o._place = lambda w, h: o.placed.append(o._game.rect if o._game else None)
         o._map = lambda: Overlay._map(o)
         o._nudge = lambda *a: None
-        o._fade = lambda *a: None
+        o._fade = o._set_alpha = lambda *a: None
         return o
 
     def test_moves_with_the_game(self):
