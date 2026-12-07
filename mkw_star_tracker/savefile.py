@@ -17,6 +17,8 @@ MAGIC = b"RKSD0006"
 LICENSE_BASE, LICENSE_STRIDE = 0x08, 0x8CC0
 
 # Offsets inside a license (RKPD) block
+L_STAFF = 0x0C                        # u32, one bit per course whose staff ghost you beat
+L_UNLOCKS = 0x30                       # two u32: characters, vehicles, cups won, Mirror (see unlocks.py)
 L_NAME, L_PID = 0x14, 0x5C
 L_WINS, L_LOSSES = 0x98, 0x9C          # offline VS
 L_WFC_WINS, L_WFC_LOSSES = 0xA8, 0xAC  # online VS
@@ -75,6 +77,10 @@ class License:
     course_races: list[int] = field(default_factory=list)
     cups: list[CupRecord] = field(default_factory=list)       # 32, class-major
     time_trials: list[TimeTrial] = field(default_factory=list)
+    unlock_flags: tuple[int, int] = (0, 0)
+    staff_beaten: int = 0       # Expert Staff Ghosts unlocked (beating a course's staff ghost unlocks it)
+    online_races: int = 0       # online VS wins + losses (offsets from community docs, unverified)
+    ghost_races: int = 0        # online ghost race wins + losses (same)
 
     def cup(self, engine_class: int, cup: int) -> CupRecord:
         return self.cups[engine_class * 8 + cup]
@@ -138,6 +144,10 @@ def parse(data: bytes, path: str = "", region: str = "") -> Save:
             distance_km=max(0.0, struct.unpack_from(">f", data, b + L_DISTANCE)[0]),
             course_races=list(struct.unpack_from(">32H", data, b + L_COURSE_RACES)),
             cups=cups, time_trials=tts,
+            unlock_flags=struct.unpack_from(">II", data, b + L_UNLOCKS),
+            staff_beaten=bin(struct.unpack_from(">I", data, b + L_STAFF)[0]).count("1"),
+            online_races=max(0, s32(0x98)) + max(0, s32(0x9C)),
+            ghost_races=max(0, s32(0xA8)) + max(0, s32(0xAC)),
         ))
     return Save(path, region, licenses)
 

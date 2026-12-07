@@ -128,6 +128,8 @@ class App:
         self.map_req: tuple | None = None   # (course, mirror, races) the page's map shows
         self._map_key = None
         self._outlines_v = None
+        self._inv_cache = (None, None)  # (save mtime, slot) -> inventory
+        self._inv_flags: dict = {}      # (save path, slot) -> unlock flags last seen: spots new unlocks
         self._run_better: dict = {}     # speed, Dolphin's setup and what to change (rebuilt every few seconds)
         self._next_rb = 0.0
         self._slow_toast = False        # one "the game slowed down" toast per session
@@ -358,6 +360,23 @@ class App:
         elif what == "help":
             webbrowser.open(f"https://github.com/{REPO}#readme")
 
+    # ---------- garage: unlocks ----------
+    def _inventory(self, lic) -> dict | None:
+        if lic is None:
+            return None
+        key = (self.saves.mtime, self.license_slot)
+        if self._inv_cache[0] == key:
+            return self._inv_cache[1]
+        from . import unlocks
+        inv = unlocks.inventory(lic)
+        flags_key = (str(self.saves.path), self.license_slot)
+        for name in unlocks.newly_unlocked(self._inv_flags.get(flags_key), lic.unlock_flags):
+            self._push({"kind": "unlock", "name": name})
+            log.info("unlocked: %s", name)
+        self._inv_flags[flags_key] = lic.unlock_flags
+        self._inv_cache = (key, inv)
+        return inv
+
     # ---------- run better: speed, Dolphin's settings, what to change ----------
     def _speeds(self) -> None:
         """Races the speed meter finished: keep them, and say so once if the game slowed down."""
@@ -503,6 +522,7 @@ class App:
         hist, courses = self._history()
         state["history"], state["courses"] = hist, courses
         state["outlines_v"] = self.history_version
+        state["inventory"] = self._inventory(lic)
         state["run_better"] = self._run_better
         if state["live"] is not None and self.session.speed.samples:
             from .perf import measure

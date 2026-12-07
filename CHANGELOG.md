@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.0
+
+- **Garage**, a new tab: every character, kart, bike and mode Mario Kart Wii keeps locked, which ones you have, and exactly how to get the rest, with how far along you are ("1★ or better in all four 50cc Retro cups: 2 of 4", "or play 750 races: 70 of 750").
+- **Next up** picks the three you're closest to, like a cup you've already opened and only need to win.
+- The locked cups too: which are open in each class, and which win opens the next.
+- When the game saves a new unlock, Star Tracker cheers with a flag.
+
 ## 1.4.0
 
 - **Run better**, a new section in the stats window. Star Tracker now measures how fast the game really runs in every race (100% is full speed) and tells you when it slowed down.

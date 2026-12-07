@@ -218,6 +218,28 @@ section { display: flex; flex-direction: column; gap: 16px; min-width: 0 }
 .tt div { background: var(--plate); padding: 9px 14px; display: flex; justify-content: space-between; gap: 10px; font-size: 14px }
 .tt b { font: italic 700 17px/1 var(--cond) }
 
+/* garage */
+.gnext { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px }
+.ggrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 4px }
+.gi { background: var(--plate); padding: 10px 12px; display: grid; grid-template-columns: auto 1fr auto; gap: 2px 10px; align-items: center; transition: transform var(--t2) var(--out), background var(--t1) }
+.gi:hover { transform: translateX(3px); background: var(--plate-2) }
+.gi .icon { color: var(--ink-3) }
+.gi b { font: italic 700 15px/1.15 var(--cond); text-transform: uppercase; letter-spacing: .05em }
+.gi .w { font: italic 700 11px/1 var(--cond); color: var(--ink-3); letter-spacing: .08em; background: var(--plate-2); padding: 3px 6px }
+.gi .how { grid-column: 2 / -1; font-size: 12.5px; color: var(--ink-2) }
+.gi .meter { grid-column: 2 / -1; height: 3px; margin-top: 4px }
+.gi.got { background: var(--plate); }
+.gi.got .icon { color: var(--gold) }
+.gi.got b::after { content: " ✓"; color: var(--gold) }
+.gi.locked b { color: var(--ink-2) }
+.gi.fresh { animation: hitflash 1200ms var(--out); --bad: var(--gold) }
+.cupgrid { border-collapse: collapse; width: 100%; min-width: 440px }
+.cupgrid th, .cupgrid td { padding: 7px 8px; border-top: 1px solid var(--line); text-align: center; font-size: 13px }
+.cupgrid th { font: italic 700 13px/1 var(--cond); text-transform: uppercase; letter-spacing: .1em; color: var(--ink-3) }
+.cupgrid td:first-child, .cupgrid th:first-child { text-align: left }
+.cupgrid .open { color: var(--good); font: italic 700 14px/1 var(--cond); text-transform: uppercase }
+.cupgrid .shut { color: var(--ink-3); font-size: 12px }
+
 /* run better */
 .rb { display: grid; grid-template-columns: 1fr 1.4fr; gap: 16px }
 @media (max-width: 860px) { .rb { grid-template-columns: 1fr } }
@@ -322,7 +344,7 @@ dialog.side[open] { animation: sideIn 420ms var(--out) }
     <button class="iconbtn" id="settingsBtn" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.4 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.4-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.2-.8.2-1.2Z"/></svg><span class="dot" id="settingsBadge" hidden></span></button>
   </div>
   <nav class="tabs" id="tabs" aria-label="Sections"><span class="hl" id="tabHl" aria-hidden="true"></span>
-    <a href="#now" class="on">Now</a><a href="#progress">Progress</a><a href="#cups">Cups</a><a href="#courses">Courses</a><a href="#run">Run better</a></nav>
+    <a href="#now" class="on">Now</a><a href="#progress">Progress</a><a href="#cups">Cups</a><a href="#courses">Courses</a><a href="#garage">Garage</a><a href="#run">Run better</a></nav>
 </header>
 
 <main id="main">
@@ -333,6 +355,7 @@ dialog.side[open] { animation: sideIn 420ms var(--out) }
   <section id="progress"></section>
   <div class="two"><section id="cups"></section><section id="courses"></section></div>
   <section id="tt"></section>
+  <section id="garage"></section>
   <section id="run"></section>
 </main>
 <dialog class="side" id="settings" aria-labelledby="settingsTitle"><div class="dlg" id="settingsBody"></div></dialog>
@@ -616,6 +639,43 @@ function renderTT() {
     `<div class="eyebrow" style="--c:var(--ink)">Time trials</div><h2>Your best times</h2><div class="tt">${tt.map((t, i) => `<div data-in style="--i:${i % 12}"><span>${esc(t.course)}</span><b class="num">${esc(t.time)}</b></div>`).join("")}</div>`);
 }
 
+// ---------- garage ----------
+let garageFilter = "locked", seenUnlocked = null;
+function garageItem(it, i, big) {
+  const best = it.conds[it.best] || it.conds[0];
+  const how = it.unlocked ? "" : it.conds.map((c, k) => `${k === it.best ? "" : ""}${esc(c.text)}${c.need > 1 && !c.done ? ` · <span class="num">${c.have.toLocaleString()}</span> of ${c.need.toLocaleString()}` : ""}${c.approx && !c.done ? " (approx.)" : ""}`).join("<br>");
+  const pct = Math.round(best.have / best.need * 100);
+  if (big) return `<div class="panel edge" style="--c:var(--gold);--i:${i}" data-in>
+      <div class="head">${A.kindIcon(it.kind)}<h3>${esc(it.name)}</h3><span class="tag" style="--c:var(--ink-3)"><i></i>${esc(it.kind)}${it.weight && it.weight !== "Mii" ? " · " + it.weight : ""}</span></div>
+      <p>${esc(best.text)}</p>${best.need > 1 ? `<div class="meter" style="--c:var(--gold)"><b style="--w:${pct}%"></b></div><span class="note num">${best.have.toLocaleString()} of ${best.need.toLocaleString()}</span>` : ""}
+      ${it.conds.filter((c, k) => k !== it.best).map(c => `<p class="note">${esc(c.text)}${c.need > 1 ? ` · ${c.have.toLocaleString()} of ${c.need.toLocaleString()}` : ""}${c.approx ? " (approx.)" : ""}</p>`).join("")}</div>`;
+  return `<div class="gi ${it.unlocked ? "got" : "locked"}" id="gi-${it.id}" data-in style="--i:${i % 12}">${A.kindIcon(it.kind)}<b>${esc(it.name)}</b>${it.weight ? `<span class="w">${it.weight === "Mii" ? "MII" : it.weight}</span>` : "<span></span>"}
+    ${it.unlocked ? "" : `<span class="how">${how}</span><div class="meter" style="--c:var(--gold)"><b style="--w:${pct}%"></b></div>`}</div>`;
+}
+function renderGarage() {
+  const G = S.inventory;
+  section("garage", {G, garageFilter}, ({G}) => {
+    let html = `<div class="eyebrow" style="--c:var(--gold)">Garage</div>`;
+    if (!G) return html + `<h2>Your unlocks</h2><p class="note">Star Tracker reads them from your save file. Play once so the game creates it.</p>`;
+    const by = id => G.items.find(i => i.id === id);
+    const show = it => garageFilter === "all" || (garageFilter === "locked" ? !it.unlocked : it.unlocked);
+    const group = (title, kinds) => {
+      const list = G.items.filter(i => kinds.includes(i.kind) && show(i));
+      if (!list.length) return "";
+      return `<h3 style="margin-top:6px">${title} <span class="note">${G.items.filter(i => kinds.includes(i.kind) && i.unlocked).length} of ${G.items.filter(i => kinds.includes(i.kind)).length}</span></h3><div class="ggrid">${list.map((it, i) => garageItem(it, i)).join("")}</div>`;
+    };
+    const filters = [["locked", "Locked"], ["unlocked", "Unlocked"], ["all", "All"]].map(([k, l]) => `<button data-gfilter="${k}" aria-pressed="${garageFilter === k}">${l}</button>`).join("");
+    const cups = `<div class="panel" data-in><h3>Cups</h3><p class="note">Four cups in every class start locked. Each opens when you win the cup before it.</p><div style="overflow-x:auto"><table class="cupgrid">
+      <tr><th>Class</th>${G.cups[0].cups.map(c => `<th>${esc(c.cup)}</th>`).join("")}</tr>
+      ${G.cups.map(r => `<tr><td class="cond" style="font-style:italic;font-weight:700">${esc(r.cls)}</td>${r.cups.map(c => `<td>${c.open ? '<span class="open">Open</span>' : `<span class="shut">${esc(c.how)}</span>`}</td>`).join("")}</tr>`).join("")}
+    </table></div></div>`;
+    return html + `<div class="head"><h2 style="flex:1"><span class="num">${G.unlocked}</span> of ${G.total} unlocked</h2><div class="filters" role="group" aria-label="Show">${filters}</div></div>
+      <div class="meter" style="--c:var(--gold)" data-in><b style="--w:${G.unlocked / G.total * 100}%"></b></div>
+      ${G.next.length ? `<h3>Next up</h3><div class="gnext">${G.next.map((id, i) => garageItem(by(id), i, true)).join("")}</div>` : ""}
+      ${group("Characters", ["character"])}${group("Karts", ["kart"])}${group("Bikes", ["bike"])}${group("Modes", ["mode"])}${cups}`;
+  });
+}
+
 // ---------- run better ----------
 function renderRun() {
   const R = S.run_better;
@@ -684,7 +744,8 @@ function handleEvents() {
     if (e.kind === "race") {
       if (e.ok) toast(`Race secured · ${esc(e.course)} · ${e.hidden}`);
       else toast(`${esc(e.course)} · ${e.hidden}${e.position !== 1 ? ` · ${ordinal(e.position)}` : ""}${250 - e.hidden > 0 ? ` · ${250 - e.hidden} short` : ""}`, "var(--bad)");
-    } else if (e.kind === "slow") toast(`The game slowed down to ${e.avg}% · see Run better`, "var(--tight)");
+    } else if (e.kind === "unlock") { toast(`Unlocked · ${esc(e.name)}`, "var(--gold)"); finish(`Unlocked · ${e.name}`); }
+    else if (e.kind === "slow") toast(`The game slowed down to ${e.avg}% · see Run better`, "var(--tight)");
     else if (e.kind === "best") toast(`New best · ${esc(e.course)} · ${e.hidden} (was ${e.prev})`, "var(--gold)");
     else if (e.kind === "cup") {
       if (e.rank === 0) { toast(`3 stars · ${esc(e.name)}`, "var(--gold)"); finish(`3 stars · ${e.name}`); }
@@ -711,7 +772,7 @@ const spy = new IntersectionObserver(es => es.forEach(e => {
   tabs.forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + e.target.id));
   moveHl();
 }), {rootMargin: "-35% 0px -60% 0px"});
-["now", "progress", "cups", "courses", "run"].forEach(id => spy.observe($(id)));
+["now", "progress", "cups", "courses", "garage", "run"].forEach(id => spy.observe($(id)));
 addEventListener("resize", moveHl);
 // Animations in sections you can't see, or while the window is hidden, are paused.
 const offIO = new IntersectionObserver(es => es.forEach(e => e.target.classList.toggle("offscreen", !e.isIntersecting)));
@@ -864,7 +925,7 @@ async function loadOutlines() {
 }
 function render() {
   renderTop(); renderUpdate(); renderSetup(); renderSettings(); renderHeroText(); renderStage(); renderBadges();
-  renderProgress(); renderCups(); renderCourses(); renderTT(); renderRun(); handleEvents(); moveHl();
+  renderProgress(); renderCups(); renderCourses(); renderTT(); renderGarage(); renderRun(); handleEvents(); moveHl();
   const hk = JSON.stringify((S.history || []).slice(0, 1).map(c => [c.id, c.races.length]));
   if (hk !== mapHistKey) { const first = !mapHistKey; mapHistKey = hk; if (!first && $("mapDlg").open) requestMap(); }
   loadOutlines();
@@ -890,6 +951,7 @@ document.addEventListener("click", e => {
   if (t.dataset.class !== undefined) { const c = Number(t.dataset.class); classFilter = c < 0 ? null : c; if (picked && classFilter !== null && picked[0] !== classFilter) picked = null; render(); return; }
   if (t.dataset.cell) { const [c, k] = t.dataset.cell.split(",").map(Number); picked = picked && picked[0] === c && picked[1] === k ? null : [c, k]; render(); if (picked) $("cups").scrollIntoView({block: "start"}); return; }
   if (t.dataset.slot !== undefined) { post("license", {slot: Number(t.dataset.slot)}); return; }
+  if (t.dataset.gfilter) { garageFilter = t.dataset.gfilter; render(); return; }
   if (t.dataset.tweaks) {
     const ids = [...document.querySelectorAll("[data-tweak]:checked")].map(x => x.dataset.tweak);
     post("tweaks", {action: t.dataset.tweaks, ids}); toast(t.dataset.tweaks === "undo" ? "Putting Dolphin's settings back" : "Saving Dolphin's settings", "var(--ink)"); return;

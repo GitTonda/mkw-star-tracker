@@ -19,6 +19,16 @@
     '<path d="M13 3L6 13h5l-1 8 7-10h-5z"/>'];
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 
+  const KIND = {
+    kart: '<path d="M3 14h18l-2-5H8L6 7H4z"/><circle cx="7" cy="16.5" r="2"/><circle cx="17" cy="16.5" r="2"/>',
+    bike: '<circle cx="5.5" cy="16" r="3"/><circle cx="18.5" cy="16" r="3"/><path d="M5.5 16l4-7h5l4 7M9.5 9h-3M14.5 9l1.5-3h2"/>',
+    character: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/>',
+    mode: '<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>',
+  };
+  function kindIcon(kind, cls = "icon") {
+    return `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${KIND[kind] || KIND.mode}</svg>`;
+  }
+
   function cupIcon(cup, cls = "icon") {
     return `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[cup] || ICONS[2]}</svg>`;
   }
@@ -71,5 +81,5 @@
   }
   document.addEventListener("visibilitychange", () => { if (!document.hidden && karts.size && !raf) raf = requestAnimationFrame(frame); });
 
-  window.StarArt = {COURSES, track, cupIcon, kart};
+  window.StarArt = {COURSES, track, cupIcon, kindIcon, kart};
 })();

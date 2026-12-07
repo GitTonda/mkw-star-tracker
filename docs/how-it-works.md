@@ -12,6 +12,8 @@ The stats window is a local web page, served only on 127.0.0.1 and accepting onl
 
 **Run better**: the game's race timer advances one frame per emulated frame, so frames per real second against 59.94 (or 50 for a PAL game in 50 Hz mode, worked out from the race) is the real game speed; a frozen timer is a pause, not a slowdown (`perf.py`). Dolphin's settings are read in its own layer order (defaults, `Config/Dolphin.ini` and `GFX.ini`, then `GameSettings/RMC.ini` and `RMCE01.ini`), and its window title says what the running game uses ("JIT64 SC | OpenGL"). Changes go only into the game's own `GameSettings/<id>.ini` (read at game boot), keeping every other line, with a backup in the app's data folder for Undo (`dolphincfg.py`). What gets recommended is only what's known to be safe for Mario Kart Wii (`tweaks.py`).
 
+**Garage**: unlocks are two big-endian u32 at RKPD+0x30 (absolute bit N in word N>>5, mask 1<<(N&31)): characters and Mii outfits in bits 0-13, cups won that open the next one (Flower, Star, Banana, Leaf; one bit per class) in 14-29, 50cc bikes and 100cc karts in 30-31, the 18 vehicles in 34-51, Mirror in 52. Bit map from Pulsar `RKPD.hpp`/`LicenseMgr.hpp` and mkw-sp `SaveManager` (its unlock-all value `FFFFFFFF 031FFFFC` matches), checked on a real save; conditions from MarioWiki. Progress uses the cup trophies and ranks, time-trial records, total races, the staff ghosts beaten (popcount of RKPD+0x0C) and, for the online alternatives, RKPD+0x98/0x9C and 0xA8/0xAC (unverified). `unlocks.py`.
+
 **Save file**: the license data comes from `rksys.dat` in Dolphin's Wii NAND. The app finds it on Linux (including Flatpak), Windows and macOS, and only ever reads it.
 
 **History** is a SQLite file, written only when a race or cup ends:
