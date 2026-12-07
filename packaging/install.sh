@@ -58,30 +58,28 @@ PY="$(command -v python3 || true)"
 
 # ---- system packages ----
 has() { "$PY" -c "$1" >/dev/null 2>&1; }
-need_tk=0; need_pil=0; need_web=0
+need_tk=0; need_web=0
 has 'import tkinter' || need_tk=1
-has 'import PIL.ImageTk' || need_pil=1
 has 'import gi; gi.require_version("Gtk", "4.0"); gi.require_version("WebKit", "6.0"); from gi.repository import WebKit' || need_web=1
 
-if [ $((need_tk + need_pil + need_web)) -gt 0 ]; then
+if [ $((need_tk + need_web)) -gt 0 ]; then
     pkgs=""; cmd=""
     if command -v pacman >/dev/null 2>&1; then
-        [ $need_tk = 1 ] && pkgs="$pkgs tk"; [ $need_pil = 1 ] && pkgs="$pkgs python-pillow"
+        [ $need_tk = 1 ] && pkgs="$pkgs tk";
         [ $need_web = 1 ] && pkgs="$pkgs webkitgtk-6.0 python-gobject"; cmd="sudo pacman -S --needed$pkgs"
     elif command -v apt-get >/dev/null 2>&1; then
-        [ $need_tk = 1 ] && pkgs="$pkgs python3-tk"; [ $need_pil = 1 ] && pkgs="$pkgs python3-pil python3-pil.imagetk"
+        [ $need_tk = 1 ] && pkgs="$pkgs python3-tk";
         [ $need_web = 1 ] && pkgs="$pkgs gir1.2-webkit-6.0 python3-gi"; cmd="sudo apt-get install -y$pkgs"
     elif command -v dnf >/dev/null 2>&1; then
-        [ $need_tk = 1 ] && pkgs="$pkgs python3-tkinter"; [ $need_pil = 1 ] && pkgs="$pkgs python3-pillow python3-pillow-tk"
+        [ $need_tk = 1 ] && pkgs="$pkgs python3-tkinter";
         [ $need_web = 1 ] && pkgs="$pkgs webkitgtk6.0 python3-gobject"; cmd="sudo dnf install -y$pkgs"
     elif command -v zypper >/dev/null 2>&1; then
-        [ $need_tk = 1 ] && pkgs="$pkgs python3-tk"; [ $need_pil = 1 ] && pkgs="$pkgs python3-Pillow python3-Pillow-tk"
+        [ $need_tk = 1 ] && pkgs="$pkgs python3-tk";
         [ $need_web = 1 ] && pkgs="$pkgs typelib-1_0-WebKit-6_0 python3-gobject"; cmd="sudo zypper install -y$pkgs"
     fi
     say ""
     say "A few system packages would make Star Tracker work best:"
     [ $need_tk = 1 ] && say "  - Tk: needed for the race overlay"
-    [ $need_pil = 1 ] && say "  - Pillow: smooth edges on the overlay (optional)"
     [ $need_web = 1 ] && say "  - WebKitGTK: shows the stats in their own window (optional; otherwise your browser is used)"
     if [ -n "$cmd" ]; then
         say "This installs them:"

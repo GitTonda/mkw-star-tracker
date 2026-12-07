@@ -165,6 +165,21 @@ class History:
                 continue
         return out
 
+    def outlines(self) -> dict[str, list]:
+        """"course" or "course m" (Mirror) -> that course's shape from your latest race on it."""
+        from .coursemap import outline
+        out = {}
+        for r in self.db.execute(
+                "SELECT course, mirror, path FROM race_traces t WHERE finished_at = "
+                "(SELECT MAX(finished_at) FROM race_traces u WHERE u.course = t.course AND u.mirror = t.mirror)"):
+            try:
+                pts = outline(json.loads(r["path"]))
+            except (ValueError, TypeError, IndexError):
+                continue
+            if pts:
+                out[f"{r['course']}{' m' if r['mirror'] else ''}"] = pts
+        return out
+
     def mapped_courses(self) -> dict[tuple[int, bool], int]:
         """(course, mirror) -> races with a map."""
         return {(r[0], bool(r[1])): r[2] for r in self.db.execute(

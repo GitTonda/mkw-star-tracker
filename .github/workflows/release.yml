@@ -33,7 +33,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python -m pip install --upgrade pip pyinstaller pillow
+      - run: python -m pip install --upgrade pip pyinstaller
       - run: pyinstaller packaging/star-tracker.spec --noconfirm
       - name: Smoke test
         run: |

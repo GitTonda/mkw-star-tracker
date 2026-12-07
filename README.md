@@ -8,7 +8,7 @@ To get 3 stars, Mario Kart Wii wants you to **win every race and score 250 on it
 - **Stats window**: your 3-star progress across all 32 cups (from your save file), recent cups and what cost you the stars, your weakest courses, and the next cup to aim for.
 - **Course maps**: click a course to see where on the track you hit walls, fall, go off-road or lose 1st, with the worst spots ranked.
 - **Updates itself** with one click, and can go back to the previous version.
-- Colours follow your desktop. Reads the game only; it never changes your save or the game.
+- Light on your PC: about 1–2% of one CPU core while you race, and the overlay only repaints when something changes. Reads the game only; it never changes your save or the game.
 
 Not affiliated with Nintendo. No game files are included: you need your own copy of Mario Kart Wii running in [Dolphin](https://dolphin-emu.org).
 
@@ -27,7 +27,7 @@ Paste this into a terminal:
 ```bash
 curl -fsSL https://github.com/GitTonda/mkw-star-tracker/releases/latest/download/install.sh | sh
 ```
-It checks what's missing (Python 3.10+ and Tk; Pillow and WebKitGTK are optional extras), shows you the one command that installs it, and asks before running it. Then **Star Tracker** is in your app menu. No root needed for the app itself.
+It checks what's missing (Python 3.10+ and Tk; WebKitGTK is an optional extra), shows you the one command that installs it, and asks before running it. Then **Star Tracker** is in your app menu. No root needed for the app itself.
 
 To remove it later (your history is kept):
 ```bash
@@ -40,9 +40,11 @@ curl -fsSL https://github.com/GitTonda/mkw-star-tracker/releases/latest/download
 3. Start any **Grand Prix**. The overlay appears at the top of the screen when the race begins.
 
 Reading the overlay:
-- **The big number** is this race's hidden score at your current pace. 250 or more (and finishing 1st) keeps 3 stars alive.
-- **The bar**: the line is the time limit for 250, the dot is where you're heading. Left of the line is good.
-- **The stars** on the right: one per race. Gold means that race is secured.
+- **The number** is how far this race's hidden score is above or below 250 at your current pace: **+34 spare** or **−22 short**. 250 or more (and finishing 1st) keeps 3 stars alive.
+- **The colour block** on the left says it at a glance: green is fine, amber is tight (one more mistake loses it), red is short.
+- **The four marks** on the right are the cup's races: gold is secured, red failed, the outlined one is this race.
+- **A flash** beside it for two seconds when a mistake costs points (*Wall −20*), and the result when the race ends.
+- When 3 stars can't happen any more, it shows the best rank still possible (*1★ 3★ gone*) so you know to restart.
 
 The overlay goes wherever the game is: the same screen and desktop, fullscreen or windowed. Drag it to move it, drag its bottom-right corner to resize it, right-click it for more.
 

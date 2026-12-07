@@ -212,6 +212,9 @@ class View:
     margin: int | None = None         # projected race score minus 250
     live: bool = False                # a race is running: poll fast
     course_id: int = -1
+    race: int = 0                     # 1-4
+    finished: bool = False            # this race is over (results screen)
+    gone: bool = False                # 3 stars can't happen any more this cup
 
     @property
     def banner(self) -> str:
@@ -230,6 +233,8 @@ def build_view(s: Snapshot, t: Tracker, source: str = "") -> View:
     v.course = course_name(s.course_id)
     v.course_id = s.course_id
     v.position = s.position
+    v.race = s.race_number + 1
+    v.finished = s.finished
     v.live = s.stage in (1, 2) and not s.finished
 
     # Cup strip: per-race hidden scores.
@@ -332,6 +337,7 @@ def build_view(s: Snapshot, t: Tracker, source: str = "") -> View:
                    + POINTS_FOR_WIN * remaining)
     v.best_rank = best
     fail = t.prior_failure(s)
+    v.gone = bool(fail) or (not s.finished and s.stage == 2 and latest_finish_frame(st, krt) is None)
     if fail:
         v.rank_line = f"{fail}, best now {RANK_NAMES[best]}"
     elif best:

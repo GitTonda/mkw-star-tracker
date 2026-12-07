@@ -6,6 +6,37 @@ from .krt import course_name
 from .trace import LABEL, describe, hotspots
 
 MAX_EVENTS = 800
+OUTLINE_POINTS = 64
+
+
+def outline(path: list, n: int = OUTLINE_POINTS) -> list:
+    """A course's shape for the page's track art: one lap of a recorded driving line,
+    resampled to n points evenly spaced along it, in whole numbers.
+    The line covers three laps; lap 1 ends where it first comes back close to the start."""
+    if len(path) < 8:
+        return []
+    xs, zs = [p[0] for p in path], [p[1] for p in path]
+    span = max(max(xs) - min(xs), max(zs) - min(zs)) or 1
+    sx, sz = path[0]
+    end = len(path)
+    for i in range(len(path) // 6, len(path)):  # skip the start itself
+        if (path[i][0] - sx) ** 2 + (path[i][1] - sz) ** 2 < (span * 0.04) ** 2:
+            end = i + 1
+            break
+    lap = path[:end]
+    seg = [((lap[i + 1][0] - lap[i][0]) ** 2 + (lap[i + 1][1] - lap[i][1]) ** 2) ** 0.5 for i in range(len(lap) - 1)]
+    total = sum(seg)
+    if total <= 0:
+        return []
+    out, i, run = [], 0, 0.0
+    for k in range(n):
+        target = total * k / n
+        while i < len(seg) - 1 and run + seg[i] < target:
+            run += seg[i]
+            i += 1
+        f = (target - run) / seg[i] if seg[i] else 0.0
+        out.append([round(lap[i][0] + (lap[i + 1][0] - lap[i][0]) * f), round(lap[i][1] + (lap[i + 1][1] - lap[i][1]) * f)])
+    return out
 
 
 def build(history, course: int, mirror: bool = False, races: int = 30) -> dict:

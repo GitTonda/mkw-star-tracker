@@ -23,7 +23,7 @@ import urllib.request
 import webbrowser
 from pathlib import Path
 
-from . import REPO, __version__, config, savefile, scheme, updater
+from . import REPO, __version__, config, savefile, updater
 from .history import History, Recorder
 from .krt import course_name
 from .overlay import Overlay, _import_tk, open_root
@@ -120,7 +120,6 @@ class App:
         self._hist_cache = (None, [], [])
         self.window: subprocess.Popen | None = None
         self.window_kind = ""
-        self.themes = scheme.ThemeWatcher()
         self.events: list[dict] = []      # recent results for toasts/celebrations (each has an id)
         self._event_id = 0
         self._course_best: dict = {}
@@ -128,6 +127,7 @@ class App:
         self.updater = updater.Updater(self.cfg)
         self.map_req: tuple | None = None   # (course, mirror, races) the page's map shows
         self._map_key = None
+        self._outlines_v = None
         self.handoff: tuple | None = None  # (kind, start this version, fall back to this one)
 
         self.root = open_root()
@@ -212,17 +212,19 @@ class App:
             self.overlay.hide()
 
         self._commands()
-        if now >= self._next_slow:  # once a second: save file, theme, window
+        if now >= self._next_slow:  # once a second: save file, updates, window
             self._next_slow = now + 1.0
             if int(now) % 5 == 0:
                 self.saves.refresh()
             if self.updater.due():
                 self.updater.check()
-            if int(now) % 2 == 0 and self.themes.refresh():
-                self.overlay.apply_theme(self.themes.theme)
+            self._publish_outlines()
             self._next_fast = 0.0
-        if now >= self._next_fast:  # the page: 4 Hz while racing, 1 Hz otherwise
-            self._next_fast = now + (0.25 if v.live else 1.0)
+        if now >= self._next_fast:
+            # The page's data: 4 Hz while racing, 1 Hz otherwise, and only every 5 s while no
+            # stats window is looking (building it reads the save, history and updater).
+            looking = now - self.bridge.page_seen < 5
+            self._next_fast = now + ((0.25 if v.live else 1.0) if looking else 5.0)
             self.bridge.publish(self._snapshot(v))
             if self.window is not None and self.window.poll() is not None and self._window_closed(now):
                 self.quit()  # the stats window was closed: quit, as a normal app does
@@ -265,6 +267,16 @@ class App:
                 self.map_req = (body["course"], bool(body.get("mirror")), rng)
                 self._publish_map()
             self._next_slow = 0.0  # publish the change right away
+
+    def _publish_outlines(self) -> None:
+        """Every course's shape (your latest driving line, one lap) for the page's track art."""
+        if self._outlines_v == self.history_version:
+            return
+        self._outlines_v = self.history_version
+        try:
+            self.bridge.publish_outlines(self.history.outlines())
+        except Exception:
+            log.exception("course outlines failed")
 
     def _publish_map(self) -> None:
         """Build the requested course map (Tk thread: it reads SQLite) for /api/map."""
@@ -404,8 +416,7 @@ class App:
         }
         hist, courses = self._history()
         state["history"], state["courses"] = hist, courses
-        t = self.themes.theme
-        state["theme"] = {"mode": t.mode, "source": t.source, "roles": t.roles}
+        state["outlines_v"] = self.history_version
         state["events"] = self.events[-20:]
         state["coach"], state["milestones"] = self._coach(lic, hist)
         state["update"] = self.updater.status()

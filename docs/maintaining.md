@@ -8,7 +8,7 @@ python3 -m mkw_star_tracker            # the app
 python3 -m mkw_star_tracker install    # add this checkout to your app menu
 python3 -m unittest                    # tests
 ```
-Python 3.10+ and Tk. Pillow (smoother overlay) and WebKitGTK (native stats window on Linux) are optional. A source checkout never updates itself: it shows that an update exists, and you `git pull`.
+Python 3.10+ and Tk. WebKitGTK (native stats window on Linux) is optional. No other dependencies. A source checkout never updates itself: it shows that an update exists, and you `git pull`.
 
 ## Make a release
 1. Write what changed under a new heading in `CHANGELOG.md`, for example `## 1.1.0`. Friends read this in the app's *What's new*, so write it for them.
