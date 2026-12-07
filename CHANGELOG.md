@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.1
+
+- The game no longer slows down because of the overlay. It was see-through, so some desktops (Hyprland, KDE) blurred the game behind it on every frame, and Windows re-blended it over the game. It's solid now, doesn't resize or fade, and stays up through the loading screens instead of popping in and out each race.
+- The overlay has a cleaner shape: a plate with the coloured bar inside, the number right next to it, and mistakes flashing over the word instead of beside it. No more clipped corners or empty gap.
+- Tip: if the game still stutters, turn on Dolphin's Config → General → Enable Dual Core.
+
 ## 1.3.0
 
 - A new look for the whole app, built for racing: dark plates, a colour block that tells you how the race is going, big condensed numbers. The same on every PC (it no longer follows your desktop colours).
