@@ -44,8 +44,10 @@ class ParseTest(unittest.TestCase):
         self.assertEqual(lic.three_star_count, 1)
 
     def test_time_trial_time(self):
-        lic = sf.parse(make_save(tt=[(0, (1, 9, 512)), (4, (1, 30, 0))])).licenses[0]
-        self.assertEqual([(t.course, t.ms) for t in lic.time_trials], [(8, 69512), (0, 90000)])   # Luigi, Mario Circuit
+        # save course ids (the game's own order): 0 Luigi Circuit, 4 Mario Circuit, 0x18 GCN Peach Beach
+        lic = sf.parse(make_save(tt=[(0, (1, 9, 512)), (4, (1, 30, 0)), (0x18, (1, 31, 456))])).licenses[0]
+        self.assertEqual([(t.course, t.ms) for t in lic.time_trials], [(8, 69512), (0, 90000), (16, 91456)])
+        self.assertEqual(sorted(sf.TT_SLOTS), list(range(32)))
 
     def test_rejects_other_files(self):
         with self.assertRaises(sf.SaveError):

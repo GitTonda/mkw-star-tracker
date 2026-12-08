@@ -26,12 +26,13 @@ L_VR, L_BR, L_RACES = 0xB0, 0xB2, 0xB4
 L_DISTANCE, L_ITEM_HITS, L_TRICKS, L_FIRSTS = 0xC4, 0xD0, 0xD8, 0xDC
 L_COURSE_RACES = 0x166                 # 32 x u16, retail course-id order
 L_CUPS, CUP_STRIDE = 0x1C0, 0x60       # 4 classes x 8 cups
-L_TT_BEST = 0xDC0                      # rank-1 time trial per course, 0x60 each, in cup order (TT_SLOTS)
-# Time Trial records and the staff ghost bits go by the course's place in the cups (Luigi Circuit
-# first), not by course id like the race counts. Checked on a real save: a Luigi Circuit record
-# lands in entry 0. Entry i -> course id:
-TT_SLOTS = (8, 1, 2, 4, 0, 5, 6, 7, 9, 15, 11, 3, 14, 10, 12, 13,
-            16, 20, 25, 26, 27, 31, 23, 18, 21, 30, 29, 17, 24, 22, 19, 28)
+L_TT_BEST = 0xDC0                      # rank-1 time trial per course, 0x60 each, by save course id (TT_SLOTS)
+# Time Trial records (and the staff ghost bits) are indexed by the game's own save course id,
+# not by course id like the race counts: Luigi Circuit 0, GCN Peach Beach 0x18 and so on (Pulsar's
+# SaveCourseId in Identifiers.hpp; checked on a real save with Luigi Circuit and Peach Beach records).
+# Save index -> course id:
+TT_SLOTS = (8, 1, 2, 4, 0, 5, 6, 7, 9, 15, 3, 11, 10, 14, 12, 13,
+            31, 25, 24, 30, 27, 26, 29, 28, 16, 17, 18, 19, 20, 21, 22, 23)
 
 CLASSES = ("50cc", "100cc", "150cc", "Mirror")
 CUPS = ("Mushroom", "Flower", "Star", "Special", "Shell", "Banana", "Leaf", "Lightning")

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Fix: Time Trial times on most courses still showed up on the wrong one (a GCN Peach Beach time appeared as DS Desert Hills, marked faster than the world record). The save uses the game's own course numbering for them; Star Tracker now reads it that way.
+
 ## 1.6.1
 
 - Fix: Time Trial times showed up on the wrong course (a Luigi Circuit time appeared as Mario Circuit). The save lists them in cup order, not by course id.
