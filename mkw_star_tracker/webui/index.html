@@ -228,39 +228,58 @@ section { display: flex; flex-direction: column; gap: 16px; min-width: 0 }
 
 /* garage: select screens */
 .gtabs { display: flex; gap: 2px; flex-wrap: wrap }
+.picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px }
+.picks .panel { display: flex; flex-direction: column; gap: 8px }
+.picks .cuphead { display: flex; align-items: center; gap: 10px }
+.picks .cuphead svg { width: 30px; height: 30px; flex: none }
+.picks .whole { background: var(--plate-2); padding: 8px 10px; font-size: 13px; color: var(--ink-2) }
+.picks table { width: 100%; border-collapse: collapse; font-size: 13px }
+.picks td { padding: 5px 0; vertical-align: top; border-top: 1px solid var(--line) }
+.picks td:first-child { color: var(--ink-2); padding-right: 10px; width: 44% }
+.pick b { font: italic 700 15px/1.1 var(--cond); text-transform: uppercase; letter-spacing: .02em; color: var(--ink) }
+.pick small { display: block; color: var(--ink-3); font-size: 12px; margin-top: 2px }
+.course .pick { font-size: 12px }
 .sel { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 18px; align-items: start }
 @media (max-width: 900px) { .sel { grid-template-columns: 1fr } .spec { scroll-margin-top: 130px } }
-.wcols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px }
-@media (max-width: 560px) { .wcols { grid-template-columns: 1fr } }
-.wcol h4 { margin: 0 0 8px; font: italic 700 13px/1 var(--cond); text-transform: uppercase; letter-spacing: .12em; color: var(--ink-3); display: flex; align-items: center; gap: 8px }
-.wcol h4 i { flex: 1; height: 1px; background: var(--line) }
-.tokens { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px }
-.tok { position: relative; aspect-ratio: 1; border: 0; cursor: pointer; background: var(--plate); color: var(--ink); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+.wcols { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 22px 18px }
+.wcol h4, .band h4 { margin: 0 0 10px; font: italic 700 13px/1 var(--cond); text-transform: uppercase; letter-spacing: .12em; color: var(--ink-3); display: flex; align-items: center; gap: 8px }
+.wcol h4 i, .band h4 i { flex: 1; height: 1px; background: var(--line) }
+.wcol h4 em, .band h4 em { font-style: italic; color: var(--ink-2); letter-spacing: .04em }
+.bands { display: flex; flex-direction: column; gap: 22px }
+.tokens { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px }
+.tok { position: relative; border: 0; cursor: pointer; background: var(--plate); color: var(--ink); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; padding: 10px 6px 10px;
   clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); transition: background var(--t1), transform var(--t2) var(--snap) }
-.tok .mono { font: italic 800 30px/1 var(--cond); letter-spacing: .02em }
-.tok .nm { font: italic 600 11px/1.05 var(--cond); text-transform: uppercase; letter-spacing: .05em; color: var(--ink-2); text-align: center; padding: 0 6px }
-.tok:hover { background: var(--plate-2); transform: translateY(-2px) }
+.tok .art { width: 64px; height: 64px; transition: transform var(--t2) var(--snap) }
+.tok .nm { font: italic 600 12px/1.05 var(--cond); text-transform: uppercase; letter-spacing: .04em; color: var(--ink-2); text-align: center; min-height: 2.1em; display: flex; align-items: center }
+.tok:hover { background: var(--plate-2) }
+@media (max-width: 560px) { .tokens { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px } .tok { padding: 8px 4px } .tok .art { width: 50px; height: 50px } .tok .nm { font-size: 11px } }
+.tok:hover .art { transform: translateY(-3px) rotate(-4deg) }
 .tok.locked { background: repeating-linear-gradient(135deg, var(--plate) 0 6px, #111419 6px 12px) }
-.tok.locked .mono { color: var(--ink-3) }
 .tok.locked .nm { color: var(--ink-3) }
-.tok .lk { position: absolute; top: 6px; right: 10px; width: 10px; height: 10px; color: var(--ink-3) }
-.tok[aria-pressed="true"] { background: var(--plate-2); box-shadow: inset 0 0 0 2px var(--gold); transform: translateY(-2px) }
-.tok[aria-pressed="true"] .mono { color: var(--gold) }
-.vlist { display: flex; flex-direction: column; gap: 3px }
-.vrow { border: 0; cursor: pointer; text-align: left; background: var(--plate); color: var(--ink); display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; align-items: center; padding: 9px 12px 9px 10px;
+.tok .lk { position: absolute; top: 7px; right: 11px; width: 11px; height: 11px; color: var(--ink-3) }
+.tok[aria-pressed="true"] { background: var(--plate-2); box-shadow: inset 0 0 0 2px var(--gold) }
+.tok[aria-pressed="true"] .nm { color: var(--gold) }
+.vlist { display: flex; flex-direction: column; gap: 4px }
+.vrow { border: 0; cursor: pointer; text-align: left; background: var(--plate); color: var(--ink-2); display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 12px; align-items: center; padding: 8px 14px 8px 10px; position: relative;
   clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); transition: background var(--t1), transform var(--t2) var(--out) }
+.vrow .art { width: 58px; height: 28px }
 .vrow:hover { background: var(--plate-2); transform: translateX(3px) }
-.vrow b { font: italic 700 15px/1.1 var(--cond); text-transform: uppercase; letter-spacing: .04em }
-.vrow .icon { color: var(--ink-3); width: 20px; height: 20px }
-.vrow .q { font: italic 700 12px/1 var(--cond); color: var(--ink-3) }
+.vrow b { font: italic 700 15px/1.1 var(--cond); text-transform: uppercase; letter-spacing: .04em; color: var(--ink) }
+.vrow span { display: flex; flex-direction: column; gap: 3px; min-width: 0 }
+.vrow .q { font: italic 600 11px/1 var(--cond); color: var(--ink-3); text-transform: uppercase; letter-spacing: .06em }
+.vrow .lk { position: absolute; top: 8px; right: 12px; width: 11px; height: 11px; color: var(--ink-3) }
 .vrow.locked b { color: var(--ink-3) }
-.vrow[aria-pressed="true"] { background: var(--plate-2); box-shadow: inset 3px 0 0 var(--gold) }
-.vrow[aria-pressed="true"] .icon { color: var(--gold) }
-.spec { position: sticky; top: 110px; background: var(--plate); padding: 18px 18px 20px; display: flex; flex-direction: column; gap: 14px; min-width: 0 }
+.vrow[aria-pressed="true"] { background: var(--plate-2); box-shadow: inset 3px 0 0 var(--gold); color: var(--gold) }
+.spec { position: sticky; top: 110px; background: var(--plate); padding: 20px 20px 22px; display: flex; flex-direction: column; gap: 18px; min-width: 0 }
 .spec .top { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center }
-.spec .big { width: 84px; height: 84px; display: grid; place-items: center; background: var(--plate-2); font: italic 800 44px/1 var(--cond); color: var(--gold);
+.spec .big { width: 96px; height: 84px; display: grid; place-items: center; background: var(--plate-2); color: var(--gold);
   clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%) }
-.spec .big .icon { width: 46px; height: 46px; color: var(--gold) }
+.spec .big .art { width: 84px; height: 72px }
+.spec details summary { cursor: pointer; font: italic 700 15px/1 var(--cond); text-transform: uppercase; letter-spacing: .04em; list-style: none; display: flex; justify-content: space-between; padding: 4px 0 }
+.spec details summary::after { content: "+"; color: var(--ink-3) }
+.spec details[open] summary::after { content: "−" }
+.spec details[open] summary { margin-bottom: 8px }
+.spec .rec { font-size: 13px; color: var(--ink-2); background: var(--plate-2); padding: 8px 10px; box-shadow: inset 3px 0 0 var(--gold) }
 .spec h2 { font-size: 28px }
 .spec .facts { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 6px }
 .bars { display: grid; grid-template-columns: auto 1fr auto; gap: 7px 10px; align-items: center }
@@ -406,7 +425,7 @@ dialog.side[open] { animation: sideIn 420ms var(--out) }
   </div>
   <div class="pg" data-page="progress"><section id="progress"></section><section id="tt"></section></div>
   <div class="pg" data-page="cups"><section id="cups"></section></div>
-  <div class="pg" data-page="courses"><section id="courses"></section></div>
+  <div class="pg" data-page="courses"><section id="courses"></section><section id="picks"></section></div>
   <div class="pg" data-page="garage"><section id="garage"></section></div>
   <div class="pg" data-page="run"><section id="run"></section></div>
 </main>
@@ -531,7 +550,7 @@ function renderStage() {
   const L = S.live, C = S.coach, lic = S.license;
   const mode = L ? "live" : C ? "coach" : "plain";
   const course = L ? L.course_id : C ? (C.course ?? CUP_COURSES[C.cup][0]) : null;
-  const key = [mode, course, L ? L.cup_name + L.race : C ? C.name : "", JSON.stringify(outlines[String(course)] ? 1 : 0)].join("|");
+  const key = [mode, course, L ? L.cup_name + L.race : C ? C.name + (cupPick(C.cup, C.cls) || "") : "", JSON.stringify(outlines[String(course)] ? 1 : 0)].join("|");
   if (key !== stageKey) {
     stageKey = key; liveStatus = null; liveLoss = {};
     $("stage").innerHTML = mode === "live" ? liveShell(L) : mode === "coach" ? coachCard(C) : plainCard(lic);
@@ -549,7 +568,7 @@ function coachCard(C) {
   const course = C.course ?? CUP_COURSES[C.cup][0];
   return `<div class="panel edge" style="--c:var(--gold)" data-in><div class="head"><h3>Next target</h3><span class="tag" style="--c:var(--gold)"><i></i>${esc(CUPS[C.cup])} Cup</span></div>
     <div class="target">${A.cupIcon(C.cup)}<div><h2>${esc(C.name)}</h2><p class="note">${esc(C.reason || "")}</p></div></div>
-    <p>${esc(C.tip || "")}</p></div>
+    <p>${esc(C.tip || "")}</p>${(w => w ? `<p class="note">Take <span class="pick"><b>${esc(w[1])}</b> with ${esc(w[0])}</span> for this cup.</p>` : "")(cupPick(C.cup, C.cls))}</div>
     <div class="trackbox" data-in style="--i:1">${trackFor(course, {kart: true, cup: C.cup})}</div>`;
 }
 function liveShell(L) {
@@ -677,7 +696,7 @@ function renderCups() {
 function renderCourses() {
   const cls = picked ? picked[0] : classFilter;
   const rows = (S.courses || []).filter(c => cls === null || c.cls === cls).slice(0, 12);
-  return section("courses", {rows, o: outlinesV, classFilter, picked}, ({rows}) => {
+  return section("courses", {rows, o: outlinesV, classFilter, picked, P: S.inventory && S.inventory.picks}, ({rows}) => {
     let html = `<div class="head"><div style="flex:1"><div class="eyebrow" style="--c:var(--bad)">Courses</div><h2 style="margin-top:8px">Where points go</h2></div>${classFilters()}</div>`;
     if (!rows.length) return html + `<div class="empty" data-in><b>Nothing yet</b><span>Your weakest courses show up here after a few races.</span></div>`;
     return html + `<div class="list">` + rows.map((k, i) => {
@@ -687,9 +706,37 @@ function renderCourses() {
         <div class="mini">${trackFor(k.course_id, {thin: 0.02, empty: "no map yet"})}</div>
         <div class="meta"><h3>${esc(k.course)} <span class="note" style="font-size:12px">${CLASSES[k.cls]}</span></h3>
           <span>${k.leak ? `${esc(k.leak)} −${Math.round(k.leak_pts)} avg` : "Clean so far"}</span>
+          ${pickFor(k.course_id, k.cls) ? `<span>Take ${pickHTML(pickFor(k.course_id, k.cls), true)}</span>` : ""}
           <div class="meter" style="--c:${col}" role="img" aria-label="Average ${avg} of 250"><b style="--w:${pct}%"></b><u></u></div></div>
         <div class="avg num" style="color:${col}">${avg}<small>avg / 250</small></div></button>`;
     }).join("") + `</div>`;
+  });
+}
+// ---------- which kart where ----------
+function pickFor(cid, cls) { const P = S.inventory && S.inventory.picks; return P && P[cid] ? P[cid][cls ?? 2] : null; }
+function cupPick(cup, cls) {   // one setup for the whole cup: the one most of its courses point to
+  const tally = {};
+  for (const cid of CUP_COURSES[cup]) { const p = pickFor(cid, cls); if (p) { const k = p.yours.join("|"); tally[k] = (tally[k] || 0) + 1; } }
+  const best = Object.entries(tally).sort((a, b) => b[1] - a[1])[0];
+  return best && best[0].split("|");
+}
+function pickHTML(p, short) {
+  if (!p) return "";
+  const [d, v] = p.yours, [rd, rv] = p.record;
+  return `<span class="pick"><b>${esc(v)}</b> with ${esc(d)}${p.same ? ` <span class="tag" style="--c:var(--gold);font-size:10px;padding:2px 6px"><i></i>Record setup</span>`
+    : short ? "" : `<small>The record uses ${v === rv ? esc(rd) : d === rd ? esc(rv) : `${esc(rv)} with ${esc(rd)}`}</small>`}</span>`;
+}
+function renderPicks() {
+  const cls = (picked ? picked[0] : classFilter) ?? 2;
+  section("picks", {P: S.inventory && S.inventory.picks, cls}, ({P, cls}) => {
+    if (!P) return "";
+    return `<div class="head" style="margin-top:22px"><div style="flex:1"><div class="eyebrow" style="--c:var(--gold)">Which kart where</div>
+        <h2 style="margin-top:8px">The best setup for every course</h2>
+        <p class="note">What the world record on each course uses (150cc Time Trials), or the closest one you own that ${CLASSES[cls]} allows${cls === 0 ? " (karts only)" : cls === 1 ? " (bikes only)" : ""}. In a Grand Prix you choose once, so each cup gets one setup.</p></div></div>
+      <div class="picks">${CUPS.map((name, cup) => { const w = cupPick(cup, cls);
+        return `<div class="panel" data-in style="--i:${cup}"><div class="cuphead">${A.cupIcon(cup)}<h3>${esc(name)} Cup</h3></div>
+          ${w ? `<div class="whole">Whole cup: <span class="pick"><b>${esc(w[1])}</b> with ${esc(w[0])}</span></div>` : ""}
+          <table>${CUP_COURSES[cup].map(cid => `<tr><td>${esc(courseName(cid))}</td><td>${pickHTML(pickFor(cid, cls))}</td></tr>`).join("")}</table></div>`; }).join("")}</div>`;
   });
 }
 function renderTT() {
@@ -711,35 +758,44 @@ function statMax(kind) {   // vehicles: the game's bars run to 80; drivers: the 
     for (const [k] of STATS) if (it.stats && it.stats[k] != null) out[k] = Math.max(out[k] || 1, it.stats[k]);
   return out;
 }
+const LOCK = '<svg class="lk" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v10H6zM8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>';
+const artFor = (it, cls) => it.kind === "character" ? A.helmet({...it, mono: mono(it.name)}, cls) : A.vehicle(it, cls);
 function tokenHTML(it) {
-  const on = garageSel === it.id;
-  return `<button class="tok ${it.unlocked ? "" : "locked"}" data-gsel="${esc(it.id)}" aria-pressed="${on}" aria-label="${esc(it.name)}${it.unlocked ? "" : ", locked"}">
-    ${it.unlocked ? "" : '<svg class="lk" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v10H6zM8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>'}
-    <span class="mono">${it.unlocked ? esc(mono(it.name)) : "?"}</span><span class="nm">${esc(it.name)}</span></button>`;
+  return `<button class="tok ${it.unlocked ? "" : "locked"}" data-gsel="${esc(it.id)}" aria-pressed="${garageSel === it.id}" aria-label="${esc(it.name)}${it.unlocked ? "" : ", locked"}">
+    ${it.unlocked ? "" : LOCK}${artFor(it)}<span class="nm">${esc(it.name)}</span></button>`;
 }
 function rowHTML(it) {
-  const on = garageSel === it.id;
-  return `<button class="vrow ${it.unlocked ? "" : "locked"}" data-gsel="${esc(it.id)}" aria-pressed="${on}">${A.kindIcon(it.kind)}<b>${esc(it.name)}</b><span class="q">${it.unlocked ? (it.kind === "bike" ? esc(it.drift) : "") : "?"}</span></button>`;
+  if (it.kind === "mode") return `<button class="vrow ${it.unlocked ? "" : "locked"}" data-gsel="${esc(it.id)}" aria-pressed="${garageSel === it.id}">${it.unlocked ? "" : LOCK}${A.kindIcon("mode", "art")}<span><b>${esc(it.name)}</b><span class="q">${it.unlocked ? "Open" : "Locked"}</span></span></button>`;
+  return `<button class="vrow ${it.unlocked ? "" : "locked"}" data-gsel="${esc(it.id)}" aria-pressed="${garageSel === it.id}" aria-label="${esc(it.name)}${it.unlocked ? "" : ", locked"}">${it.unlocked ? "" : LOCK}${artFor(it)}<span><b>${esc(it.name)}</b><span class="q">${esc(strength(it))}</span></span></button>`;
+}
+function strength(it) {   // what it's best at, by its bars (weight aside)
+  const st = it.stats || {}, k = STATS.filter(([k]) => k !== "weight").sort((a, b) => (st[b[0]] || 0) - (st[a[0]] || 0))[0];
+  return `${it.kind === "bike" ? it.drift + " drift, best" : "Best"} at ${k[1].toLowerCase()}`;
+}
+function recordCount(name) {   // courses whose world record uses it
+  const P = S.inventory && S.inventory.picks;
+  return P ? Object.values(P).filter(per => per[2] && per[2].record.includes(name)).length : 0;
 }
 function specHTML(it) {
   if (!it) return `<div class="spec"><p class="note">Pick a driver or vehicle to see its stats and how to get it.</p></div>`;
   const max = statMax(it.kind), isChar = it.kind === "character";
-  const bars = it.stats ? `<dl class="bars">${STATS.filter(([k]) => it.stats[k] != null).map(([k, label], i) => {
+  const bars = it.stats ? `<div><h3 style="font-size:15px;margin-bottom:10px">${isChar ? "What this driver adds" : "Stats"}</h3><dl class="bars">${STATS.filter(([k]) => it.stats[k] != null).map(([k, label], i) => {
       const v = it.stats[k], pct = Math.max(3, Math.min(100, (v / (max[k] || 1)) * 100));
-      return `<dt>${label}</dt><div class="seg" style="--i:${i}"><b style="--w:${pct}%"></b></div><dd class="num">${isChar && v > 0 ? "+" : ""}${v}</dd>`; }).join("")}</dl>`
-    : `<p class="note">No stats for this one.</p>`;
-  const hid = it.hidden && Object.keys(it.hidden).length ? `<div><h3 style="font-size:15px;margin-bottom:6px">Hidden stats</h3><dl class="hidden-stats">${Object.entries(it.hidden).map(([k, v]) =>
-      `<dt>${esc(k)}</dt><dd class="num">${esc(v)}</dd>`).join("")}</dl></div>` : "";
-  const how = it.unlocked ? `<p style="color:var(--good)">${it.starter ? "Yours from the start." : "Unlocked."}</p>`
+      return `<dt>${label}</dt><div class="seg" style="--i:${i}"><b style="--w:${pct}%"></b></div><dd class="num">${isChar && v > 0 ? "+" : ""}${v}</dd>`; }).join("")}</dl></div>` : "";
+  const hid = it.hidden && Object.keys(it.hidden).length ? `<details${it.unlocked ? " open" : ""}><summary>Hidden stats</summary><dl class="hidden-stats">${Object.entries(it.hidden).map(([k, v]) =>
+      `<dt>${esc(k)}</dt><dd class="num">${esc(v)}</dd>`).join("")}</dl></details>` : "";
+  const how = it.unlocked ? `<p style="color:var(--good);margin:0">${it.starter ? "Yours from the start." : "Unlocked."}</p>`
     : `<div class="how"><h3 style="font-size:15px">How to get it</h3>${it.conds.map((c, k) => `${k ? '<span class="or">or</span>' : ""}<div class="c ${c.done ? "done" : ""}">
         <span>${esc(c.text.replace(/^Or /, ""))}${c.approx ? " <span class=\"note\">(approx.)</span>" : ""}</span>
         ${c.need > 1 ? `<div class="meter" style="--c:var(--gold)"><b style="--w:${Math.round(c.have / c.need * 100)}%"></b></div><span class="note num">${c.have.toLocaleString()} of ${c.need.toLocaleString()}</span>` : ""}</div>`).join("")}</div>`;
-  const facts = [it.weight && it.weight !== "Mii" ? {S: "Small", M: "Medium", L: "Large"}[it.weight] : it.weight === "Mii" ? "Mii" : "",
+  const facts = [it.weight === "Mii" ? "Mii" : {S: "Small", M: "Medium", L: "Large"}[it.weight] || "",
     it.kind === "kart" ? "Kart" : it.kind === "bike" ? "Bike" : it.kind === "character" ? "Driver" : "", it.drift ? `${it.drift} drift` : ""].filter(Boolean)
     .map(f => `<span class="tag" style="--c:var(--ink-3)"><i></i>${esc(f)}</span>`).join("");
-  return `<div class="spec enter" id="spec"><div class="top"><div class="big">${isChar ? esc(it.unlocked ? mono(it.name) : "?") : A.kindIcon(it.kind)}</div>
+  const n = it.kind === "mode" ? 0 : recordCount(it.name);
+  const rec = n ? `<p class="rec">The world record on ${n} course${n === 1 ? "" : "s"} uses ${isChar ? "this driver" : "this vehicle"}. See Courses → Which kart where.</p>` : "";
+  return `<div class="spec enter" id="spec"><div class="top"><div class="big">${it.kind === "mode" ? A.kindIcon("mode") : artFor(it)}</div>
       <div><h2>${esc(it.name)}</h2><div class="facts">${facts}</div></div></div>
-    ${isChar && it.stats ? `<p class="note">What this driver adds to any vehicle.</p>` : ""}${bars}${hid}${how}</div>`;
+    ${how}${rec}${bars}${hid}</div>`;
 }
 function renderGarage() {
   const G = S.inventory;
@@ -751,7 +807,8 @@ function renderGarage() {
     const count = k => `${items.filter(i => i.kind === k && i.unlocked).length}/${items.filter(i => i.kind === k).length}`;
     const tabs = [["character", `Drivers ${count("character")}`], ["kart", `Karts ${count("kart")}`], ["bike", `Bikes ${count("bike")}`], ["mode", "Cups and modes"]]
       .map(([k, l]) => `<button data-gtab="${k}" aria-pressed="${garageTab === k}">${l}</button>`).join("");
-    const sel = items.find(i => i.id === garageSel && (i.kind === garageTab || garageTab === "mode")) || null;
+    let sel = items.find(i => i.id === garageSel && i.kind === garageTab) || null;
+    if (!sel) { const here = items.filter(i => i.kind === garageTab); sel = here.find(i => (G.next || []).includes(i.id)) || here.find(i => !i.unlocked) || here[0] || null; if (sel) garageSel = sel.id; }
     let grid;
     if (garageTab === "mode") {
       const modes = items.filter(i => i.kind === "mode");
@@ -761,12 +818,13 @@ function renderGarage() {
         ${G.cups.map(r => `<tr><td class="cond" style="font-style:italic;font-weight:700">${esc(r.cls)}</td>${r.cups.map(c => `<td>${c.open ? '<span class="open">Open</span>' : `<span class="shut">${esc(c.how)}</span>`}</td>`).join("")}</tr>`).join("")}</table></div></div>`;
     } else {
       const list = items.filter(i => i.kind === garageTab);
-      const cols = (garageTab === "character" ? [...WEIGHTS, ["Mii", "Mii"]] : WEIGHTS).map(([w, label]) => {
+      const isChar = garageTab === "character";
+      const cols = (isChar ? [...WEIGHTS, ["Mii", "Mii"]] : WEIGHTS).map(([w, label]) => {
         const here = list.filter(i => i.weight === w);
         if (!here.length) return "";
-        return `<div class="wcol"><h4>${label}<i></i></h4>${garageTab === "character" ? `<div class="tokens">${here.map(tokenHTML).join("")}</div>` : `<div class="vlist">${here.map(rowHTML).join("")}</div>`}</div>`;
+        return `<div class="${isChar ? "band" : "wcol"}"><h4>${label}<i></i><em class="num">${here.filter(i => i.unlocked).length}/${here.length}</em></h4>${isChar ? `<div class="tokens">${here.map(tokenHTML).join("")}</div>` : `<div class="vlist">${here.map(rowHTML).join("")}</div>`}</div>`;
       }).join("");
-      grid = `<div class="wcols"${garageTab === "character" ? ' style="grid-template-columns:repeat(auto-fill,minmax(240px,1fr))"' : ""}>${cols}</div>`;
+      grid = `<div class="${isChar ? "bands" : "wcols"}">${cols}</div>`;
     }
     const next = (G.next || []).map(id => items.find(i => i.id === id)).filter(Boolean);
     return html + `<div class="head"><h2 style="flex:1"><span class="num">${G.unlocked}</span> of ${G.total} unlocked</h2><div class="filters gtabs" role="group" aria-label="Show">${tabs}</div></div>
@@ -1085,7 +1143,7 @@ async function loadOutlines() {
 }
 function render() {
   renderTop(); renderUpdate(); renderSetup(); renderSettings(); renderHeroText(); renderStage(); renderBadges();
-  renderProgress(); renderCups(); renderCourses(); renderTT(); renderGarage(); renderRun(); renderMove(); handleEvents(); moveHl();
+  renderProgress(); renderCups(); renderCourses(); renderPicks(); renderTT(); renderGarage(); renderRun(); renderMove(); handleEvents(); moveHl();
   const hk = JSON.stringify((S.history || []).slice(0, 1).map(c => [c.id, c.races.length]));
   if (hk !== mapHistKey) { const first = !mapHistKey; mapHistKey = hk; if (!first && $("mapDlg").open) requestMap(); }
   loadOutlines();

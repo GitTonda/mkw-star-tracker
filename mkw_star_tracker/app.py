@@ -461,6 +461,8 @@ class App:
             self._push({"kind": "unlock", "name": name})
             log.info("unlocked: %s", name)
         self._inv_flags[flags_key] = lic.unlock_flags
+        from . import picks
+        inv["picks"] = picks.guide(inv)
         self._inv_cache = (key, inv)
         return inv
 
