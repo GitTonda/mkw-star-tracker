@@ -1,3 +1,3 @@
 """Star Tracker: the hidden Grand Prix star-rank score for Mario Kart Wii in Dolphin."""
-__version__ = "1.6.1"
+__version__ = "1.6.2"
 REPO = "GitTonda/mkw-star-tracker"
