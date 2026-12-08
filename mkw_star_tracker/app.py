@@ -17,6 +17,7 @@ import os
 import platform
 import shutil
 import subprocess
+import threading
 import sys
 import time
 import urllib.request
@@ -128,6 +129,10 @@ class App:
         self.map_req: tuple | None = None   # (course, mirror, races) the page's map shows
         self._map_key = None
         self._outlines_v = None
+        self._share = None              # transfer.Share while sending over Wi-Fi
+        self._incoming = None           # transfer.Bundle received or imported, waiting for a yes
+        self._xfer = {"note": "", "error": "", "busy": False}
+        self._dolphin_open = False
         self._inv_cache = (None, None)  # (save mtime, slot) -> inventory
         self._inv_flags: dict = {}      # (save path, slot) -> unlock flags last seen: spots new unlocks
         self._run_better: dict = {}     # speed, Dolphin's setup and what to change (rebuilt every few seconds)
@@ -226,6 +231,9 @@ class App:
             if self.updater.due():
                 self.updater.check()
             self._publish_outlines()
+            if int(now) % 3 == 0:
+                from .transfer import dolphin_running
+                self._dolphin_open = dolphin_running()
             if now >= self._next_rb:
                 self._next_rb = now + 5.0
                 self._build_run_better()
@@ -274,6 +282,8 @@ class App:
                 self._open(body.get("what"))
             elif cmd == "tweaks":
                 self._tweaks(body)
+            elif cmd == "transfer":
+                self._transfer(body)
             elif cmd == "map" and isinstance(body.get("course"), int):
                 rng = body.get("range") if body.get("range") in (1, 10, 30) else 30
                 self.map_req = (body["course"], bool(body.get("mirror")), rng)
@@ -359,6 +369,83 @@ class App:
             webbrowser.open(f"https://github.com/{REPO}/issues/new?{q}")
         elif what == "help":
             webbrowser.open(f"https://github.com/{REPO}#readme")
+
+    # ---------- move your save to another PC ----------
+    def _transfer_state(self) -> dict:
+        from . import transfer
+        sh = self._share.status if self._share else None
+        if sh and sh["closed"] and not sh["sent"] and sh["seconds_left"] == 0:
+            self._share = None
+        return {**self._xfer, "sending": sh, "incoming": self._incoming.preview() if self._incoming else None,
+                "can_undo": transfer.can_undo(), "dolphin_open": self._dolphin_open,
+                "have_save": bool(self.saves.path)}
+
+    def _transfer(self, body: dict) -> None:
+        from . import transfer
+        act = body.get("action")
+        self._xfer.update(note="", error="")
+        try:
+            if act == "send":
+                if not self.saves.path:
+                    raise transfer.TransferError("There's no save on this PC to send.")
+                if self._share:
+                    self._share.close()
+                self._share = transfer.Share(transfer.pack(self.saves.path, self.history.path))
+            elif act == "cancel":
+                if self._share:
+                    self._share.close()
+                self._share = None
+            elif act == "receive":
+                code = str(body.get("code", ""))
+                self._xfer["busy"] = True
+
+                def go():
+                    try:
+                        self._incoming = transfer.unpack(transfer.receive(code))
+                    except transfer.TransferError as e:
+                        self._xfer["error"] = str(e)
+                    finally:
+                        self._xfer["busy"] = False
+                threading.Thread(target=go, name="receive", daemon=True).start()
+            elif act == "export":
+                if not self.saves.path:
+                    raise transfer.TransferError("There's no save on this PC to export.")
+                from tkinter import filedialog
+                name = f"Mario Kart Wii save {time.strftime('%Y-%m-%d')}{transfer.SUFFIX}"
+                dest = filedialog.asksaveasfilename(title="Export your save", initialfile=name,
+                                                    initialdir=str(Path.home() / "Downloads"),
+                                                    defaultextension=transfer.SUFFIX,
+                                                    filetypes=[("Star Tracker save", "*" + transfer.SUFFIX)])
+                if dest:
+                    Path(dest).write_bytes(transfer.pack(self.saves.path, self.history.path))
+                    self._xfer["note"] = f"Saved to {dest}. Move that file to the other PC and import it there."
+            elif act == "import":
+                from tkinter import filedialog
+                src = filedialog.askopenfilename(title="Import a save", initialdir=str(Path.home() / "Downloads"),
+                                                 filetypes=[("Star Tracker save", "*" + transfer.SUFFIX), ("All files", "*")])
+                if src:
+                    self._incoming = transfer.unpack(Path(src).read_bytes())
+            elif act == "install" and self._incoming:
+                b = self._incoming
+                out = transfer.install(b, transfer.target_path(b.title_hex), history=self.history)
+                self._incoming = None
+                self.mark_history_changed()
+                self.saves = savefile.SaveWatcher(self.cfg.get("save_path"))
+                self.saves.refresh()
+                self._xfer["note"] = ("Done. Start Mario Kart Wii: it's your save from the other PC now"
+                                      + (f", and {out['races_merged']} races joined your history." if out["races_merged"] else "."))
+            elif act == "discard":
+                self._incoming = None
+            elif act == "undo":
+                if transfer.undo():
+                    self.saves = savefile.SaveWatcher(self.cfg.get("save_path"))
+                    self.saves.refresh()
+                    self._xfer["note"] = "Your previous save is back."
+        except transfer.TransferError as e:
+            self._xfer["error"] = str(e)
+        except OSError as e:
+            log.exception("transfer failed")
+            self._xfer["error"] = f"That didn't work: {e}"
 
     # ---------- garage: unlocks ----------
     def _inventory(self, lic) -> dict | None:
@@ -523,6 +610,7 @@ class App:
         state["history"], state["courses"] = hist, courses
         state["outlines_v"] = self.history_version
         state["inventory"] = self._inventory(lic)
+        state["transfer"] = self._transfer_state()
         state["run_better"] = self._run_better
         if state["live"] is not None and self.session.speed.samples:
             from .perf import measure

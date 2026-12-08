@@ -264,6 +264,12 @@ section { display: flex; flex-direction: column; gap: 16px; min-width: 0 }
 .snip { display: flex; gap: 6px; align-items: stretch; margin-top: 6px }
 .snip code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; background: var(--bg); border: 1px solid var(--line); padding: 7px 10px; font: 12.5px ui-monospace, Consolas, monospace; color: var(--ink-2) }
 
+/* move your save */
+.code { font: italic 800 64px/1 var(--cond); letter-spacing: .12em; color: var(--gold) }
+.codein { font: italic 800 34px/1 var(--cond); letter-spacing: .2em; width: 9.5em; max-width: 100%; text-align: center; background: var(--bg); color: var(--ink); border: 1px solid var(--line); padding: 8px }
+.moves { display: grid; grid-template-columns: 1fr 1fr; gap: 10px }
+@media (max-width: 640px) { .moves { grid-template-columns: 1fr } }
+
 /* banners, setup */
 .banner { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; background: var(--plate); padding: 12px 16px; --c: var(--gold) }
 .banner.error { --c: var(--bad) }
@@ -371,6 +377,7 @@ dialog.side[open] { animation: sideIn 420ms var(--out) }
 <dialog class="side" id="settings" aria-labelledby="settingsTitle"><div class="dlg" id="settingsBody"></div></dialog>
 <dialog id="mapDlg" aria-labelledby="mapTitle"><div class="dlg" id="mapBody"></div></dialog>
 <dialog id="notesDlg" aria-labelledby="notesTitle"><div class="dlg" id="notesBody"></div></dialog>
+<dialog id="moveDlg" aria-labelledby="moveTitle"><div class="dlg" id="moveBody"></div></dialog>
 <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
 <div class="flag" id="flag" aria-hidden="true"><div class="band"></div><div class="title" id="flagTitle"></div></div>
 
@@ -729,6 +736,46 @@ function renderRun() {
   });
 }
 
+// ---------- move your save ----------
+let moveKey = "";
+function renderMove(force) {
+  const d = $("moveDlg");
+  if (!d.open) return;
+  const X = S.transfer || {};
+  const key = JSON.stringify(X);
+  if (!force && key === moveKey) return;
+  moveKey = key;
+  const sh = X.sending, inc = X.incoming;
+  let body;
+  if (inc) {
+    body = `<div class="panel edge" style="--c:var(--gold)"><h3>Save from ${esc(inc.from)}</h3>
+        <p class="note">Made ${esc(inc.created || "")}${inc.region ? " · " + esc(inc.region) : ""}${inc.history ? " · with its Star Tracker history" : ""}</p>
+        ${inc.licenses.map(l => `<p><b class="cond" style="font-size:18px">${esc(l.name)}</b> <span class="note">${l.three_stars} of 32 cups at 3 stars · ${l.races} races</span></p>`).join("")}</div>
+      <p class="note">This replaces the save on this PC. Your current one is kept, and Undo brings it back. Races from both PCs stay in your history.</p>
+      ${X.dolphin_open ? `<p style="color:var(--tight)">Close Dolphin first: it keeps the save open.</p>` : ""}
+      <div class="acts"><button class="btn" data-move="install" ${X.dolphin_open ? "disabled" : ""}>Replace my save</button><button class="btn ghost" data-move="discard">Cancel</button></div>`;
+  } else if (sh && !sh.closed) {
+    body = `<div class="panel edge" style="--c:var(--gold)"><h3>Sending</h3><p class="note">On the other PC: Settings → Move your save → Receive, and type</p>
+        <div class="code num">${esc(sh.code.slice(0, 3))} ${esc(sh.code.slice(3))}</div><p class="note num">Valid for ${sh.seconds_left} s, once. Both PCs on the same Wi-Fi.</p></div>
+      <div class="acts"><button class="btn ghost" data-move="cancel">Stop</button></div>`;
+  } else {
+    body = `${sh && sh.sent ? `<p style="color:var(--good)">Sent. The other PC has it now.</p>` : ""}
+      <div class="moves">
+        <div class="panel"><h3>Over Wi-Fi</h3><p class="note">Both PCs running Star Tracker on the same network.</p>
+          <div class="acts"><button class="btn" data-move="send" ${X.have_save ? "" : "disabled"}>Send from this PC</button></div>
+          <form id="recvForm" class="acts" style="align-items:center"><input class="codein num" id="recvCode" inputmode="numeric" maxlength="7" placeholder="000000" aria-label="Code from the other PC">
+            <button class="btn ghost" ${X.busy ? "disabled" : ""}>${X.busy ? "Looking…" : "Receive"}</button></form></div>
+        <div class="panel"><h3>As a file</h3><p class="note">Put it on a USB stick, Drive, a chat: anywhere.</p>
+          <div class="acts"><button class="btn ghost" data-move="export" ${X.have_save ? "" : "disabled"}>Export</button><button class="btn ghost" data-move="import">Import</button></div></div>
+      </div>
+      ${X.can_undo ? `<div class="acts"><button class="btn ghost" data-move="undo" ${X.dolphin_open ? "disabled" : ""}>Undo the last import</button></div>` : ""}`;
+  }
+  const typed = $("recvCode") ? $("recvCode").value : "";
+  $("moveBody").innerHTML = `<div class="head"><h2 id="moveTitle">Move your save</h2>${CLOSE}</div>${body}
+    ${X.note ? `<p style="color:var(--good)">${esc(X.note)}</p>` : ""}${X.error ? `<p style="color:var(--bad)">${esc(X.error)}</p>` : ""}`;
+  if (typed && $("recvCode")) $("recvCode").value = typed;
+}
+
 // ---------- toasts, finish ----------
 let seenEvents = null, seenBadges = null;
 function toast(text, color = "var(--good)") {
@@ -859,6 +906,8 @@ function settingsHTML() {
       <p class="note" aria-live="polite">${updLine}</p>
       <div class="acts"><button class="btn ghost" data-upd="check">Check now</button>${u.state === "available" ? `<button class="btn ghost" data-notes>What's new</button>` : ""}${u.previous ? `<button class="btn ghost" data-upd="rollback">Go back to ${esc(u.previous)}</button>` : ""}</div>
       <p class="note">Checking asks GitHub for the latest version number. Nothing about you or your games is sent.</p></div>
+    <div class="group"><h3>Your save</h3><p class="note">Move your Mario Kart Wii save (and Star Tracker's history) to another PC, over Wi-Fi or as a file.</p>
+      <div class="acts"><button class="btn ghost" data-move-open>Move your save</button></div></div>
     <div class="group"><h3>Help</h3><p class="note">Star Tracker ${esc(a.version || u.version || "")}${u.kind === "source" ? " (running from source)" : ""}</p>
       <div class="acts"><button class="btn ghost" data-copy-diag>Copy diagnostics</button><button class="btn ghost" data-open="issue">Report a problem</button><button class="btn ghost" data-open="data">Open data folder</button></div>
       <p class="note">Diagnostics are the app and system versions and what Star Tracker can see of Dolphin. No names, friend codes or file paths.</p></div>`;
@@ -958,7 +1007,7 @@ async function loadOutlines() {
 }
 function render() {
   renderTop(); renderUpdate(); renderSetup(); renderSettings(); renderHeroText(); renderStage(); renderBadges();
-  renderProgress(); renderCups(); renderCourses(); renderTT(); renderGarage(); renderRun(); handleEvents(); moveHl();
+  renderProgress(); renderCups(); renderCourses(); renderTT(); renderGarage(); renderRun(); renderMove(); handleEvents(); moveHl();
   const hk = JSON.stringify((S.history || []).slice(0, 1).map(c => [c.id, c.races.length]));
   if (hk !== mapHistKey) { const first = !mapHistKey; mapHistKey = hk; if (!first && $("mapDlg").open) requestMap(); }
   loadOutlines();
@@ -984,6 +1033,8 @@ document.addEventListener("click", e => {
   if (t.dataset.class !== undefined) { const c = Number(t.dataset.class); classFilter = c < 0 ? null : c; if (picked && classFilter !== null && picked[0] !== classFilter) picked = null; render(); return; }
   if (t.dataset.cell) { const [c, k] = t.dataset.cell.split(",").map(Number); picked = picked && picked[0] === c && picked[1] === k ? null : [c, k]; render(); if (picked) showPage("cups"); return; }
   if (t.dataset.slot !== undefined) { post("license", {slot: Number(t.dataset.slot)}); return; }
+  if (t.dataset.moveOpen !== undefined) { $("settings").close(); $("moveDlg").showModal(); renderMove(true); return; }
+  if (t.dataset.move) { post("transfer", {action: t.dataset.move}); return; }
   if (t.dataset.unpick !== undefined) { picked = null; render(); return; }
   if (t.dataset.gfilter) { garageFilter = t.dataset.gfilter; render(); return; }
   if (t.dataset.tweaks) {
@@ -996,7 +1047,10 @@ document.addEventListener("click", e => {
   }
 });
 document.querySelectorAll("dialog").forEach(d => d.addEventListener("click", e => { if (e.target === d) d.close(); }));
-document.addEventListener("submit", e => { if (e.target.id === "saveForm") { e.preventDefault(); post("save_path", {path: e.target.path.value.trim()}); } });
+document.addEventListener("submit", e => {
+  if (e.target.id === "saveForm") { e.preventDefault(); post("save_path", {path: e.target.path.value.trim()}); }
+  if (e.target.id === "recvForm") { e.preventDefault(); post("transfer", {action: "receive", code: $("recvCode").value}); }
+});
 
 // ---------- polling: 4 Hz while racing, 1 Hz otherwise, every 3 s while hidden ----------
 let version = -1, failures = 0, timer = null;

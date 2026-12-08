@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.0
+
+- **Move your save** to another PC (Settings → Move your save). Over Wi-Fi: press Send on one PC, type the 6-digit code on the other, done. Or export it as a file and import it anywhere.
+- Your Star Tracker history comes along and is merged: races from both PCs end up together.
+- Safe by design: it only replaces the save with Dolphin closed, shows you what you're getting first, keeps your old save, and Undo brings it back.
+
 ## 1.5.1
 
 - The stats window is tidier: every tab is its own page now (Now, Progress, Cups, Courses, Garage, Run better) instead of one long scroll. It remembers the page you were on, and the Now tab blinks while you race.
