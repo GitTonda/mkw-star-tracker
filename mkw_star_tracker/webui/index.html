@@ -228,6 +228,17 @@ section { display: flex; flex-direction: column; gap: 16px; min-width: 0 }
 
 /* garage: select screens */
 .gtabs { display: flex; gap: 2px; flex-wrap: wrap }
+.picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px }
+.picks .panel { display: flex; flex-direction: column; gap: 8px }
+.picks .cuphead { display: flex; align-items: center; gap: 10px }
+.picks .cuphead svg { width: 30px; height: 30px; flex: none }
+.picks .whole { background: var(--plate-2); padding: 8px 10px; font-size: 13px; color: var(--ink-2) }
+.picks table { width: 100%; border-collapse: collapse; font-size: 13px }
+.picks td { padding: 5px 0; vertical-align: top; border-top: 1px solid var(--line) }
+.picks td:first-child { color: var(--ink-2); padding-right: 10px; width: 44% }
+.pick b { font: italic 700 15px/1.1 var(--cond); text-transform: uppercase; letter-spacing: .02em; color: var(--ink) }
+.pick small { display: block; color: var(--ink-3); font-size: 12px; margin-top: 2px }
+.course .pick { font-size: 12px }
 .sel { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 18px; align-items: start }
 @media (max-width: 900px) { .sel { grid-template-columns: 1fr } .spec { scroll-margin-top: 130px } }
 .wcols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px }
@@ -406,7 +417,7 @@ dialog.side[open] { animation: sideIn 420ms var(--out) }
   </div>
   <div class="pg" data-page="progress"><section id="progress"></section><section id="tt"></section></div>
   <div class="pg" data-page="cups"><section id="cups"></section></div>
-  <div class="pg" data-page="courses"><section id="courses"></section></div>
+  <div class="pg" data-page="courses"><section id="courses"></section><section id="picks"></section></div>
   <div class="pg" data-page="garage"><section id="garage"></section></div>
   <div class="pg" data-page="run"><section id="run"></section></div>
 </main>
@@ -531,7 +542,7 @@ function renderStage() {
   const L = S.live, C = S.coach, lic = S.license;
   const mode = L ? "live" : C ? "coach" : "plain";
   const course = L ? L.course_id : C ? (C.course ?? CUP_COURSES[C.cup][0]) : null;
-  const key = [mode, course, L ? L.cup_name + L.race : C ? C.name : "", JSON.stringify(outlines[String(course)] ? 1 : 0)].join("|");
+  const key = [mode, course, L ? L.cup_name + L.race : C ? C.name + (cupPick(C.cup, C.cls) || "") : "", JSON.stringify(outlines[String(course)] ? 1 : 0)].join("|");
   if (key !== stageKey) {
     stageKey = key; liveStatus = null; liveLoss = {};
     $("stage").innerHTML = mode === "live" ? liveShell(L) : mode === "coach" ? coachCard(C) : plainCard(lic);
@@ -549,7 +560,7 @@ function coachCard(C) {
   const course = C.course ?? CUP_COURSES[C.cup][0];
   return `<div class="panel edge" style="--c:var(--gold)" data-in><div class="head"><h3>Next target</h3><span class="tag" style="--c:var(--gold)"><i></i>${esc(CUPS[C.cup])} Cup</span></div>
     <div class="target">${A.cupIcon(C.cup)}<div><h2>${esc(C.name)}</h2><p class="note">${esc(C.reason || "")}</p></div></div>
-    <p>${esc(C.tip || "")}</p></div>
+    <p>${esc(C.tip || "")}</p>${(w => w ? `<p class="note">Take <span class="pick"><b>${esc(w[1])}</b> with ${esc(w[0])}</span> for this cup.</p>` : "")(cupPick(C.cup, C.cls))}</div>
     <div class="trackbox" data-in style="--i:1">${trackFor(course, {kart: true, cup: C.cup})}</div>`;
 }
 function liveShell(L) {
@@ -677,7 +688,7 @@ function renderCups() {
 function renderCourses() {
   const cls = picked ? picked[0] : classFilter;
   const rows = (S.courses || []).filter(c => cls === null || c.cls === cls).slice(0, 12);
-  return section("courses", {rows, o: outlinesV, classFilter, picked}, ({rows}) => {
+  return section("courses", {rows, o: outlinesV, classFilter, picked, P: S.inventory && S.inventory.picks}, ({rows}) => {
     let html = `<div class="head"><div style="flex:1"><div class="eyebrow" style="--c:var(--bad)">Courses</div><h2 style="margin-top:8px">Where points go</h2></div>${classFilters()}</div>`;
     if (!rows.length) return html + `<div class="empty" data-in><b>Nothing yet</b><span>Your weakest courses show up here after a few races.</span></div>`;
     return html + `<div class="list">` + rows.map((k, i) => {
@@ -687,9 +698,37 @@ function renderCourses() {
         <div class="mini">${trackFor(k.course_id, {thin: 0.02, empty: "no map yet"})}</div>
         <div class="meta"><h3>${esc(k.course)} <span class="note" style="font-size:12px">${CLASSES[k.cls]}</span></h3>
           <span>${k.leak ? `${esc(k.leak)} −${Math.round(k.leak_pts)} avg` : "Clean so far"}</span>
+          ${pickFor(k.course_id, k.cls) ? `<span>Take ${pickHTML(pickFor(k.course_id, k.cls), true)}</span>` : ""}
           <div class="meter" style="--c:${col}" role="img" aria-label="Average ${avg} of 250"><b style="--w:${pct}%"></b><u></u></div></div>
         <div class="avg num" style="color:${col}">${avg}<small>avg / 250</small></div></button>`;
     }).join("") + `</div>`;
+  });
+}
+// ---------- which kart where ----------
+function pickFor(cid, cls) { const P = S.inventory && S.inventory.picks; return P && P[cid] ? P[cid][cls ?? 2] : null; }
+function cupPick(cup, cls) {   // one setup for the whole cup: the one most of its courses point to
+  const tally = {};
+  for (const cid of CUP_COURSES[cup]) { const p = pickFor(cid, cls); if (p) { const k = p.yours.join("|"); tally[k] = (tally[k] || 0) + 1; } }
+  const best = Object.entries(tally).sort((a, b) => b[1] - a[1])[0];
+  return best && best[0].split("|");
+}
+function pickHTML(p, short) {
+  if (!p) return "";
+  const [d, v] = p.yours, [rd, rv] = p.record;
+  return `<span class="pick"><b>${esc(v)}</b> with ${esc(d)}${p.same ? ` <span class="tag" style="--c:var(--gold);font-size:10px;padding:2px 6px"><i></i>Record setup</span>`
+    : short ? "" : `<small>The record uses ${v === rv ? esc(rd) : d === rd ? esc(rv) : `${esc(rv)} with ${esc(rd)}`}</small>`}</span>`;
+}
+function renderPicks() {
+  const cls = (picked ? picked[0] : classFilter) ?? 2;
+  section("picks", {P: S.inventory && S.inventory.picks, cls}, ({P, cls}) => {
+    if (!P) return "";
+    return `<div class="head" style="margin-top:22px"><div style="flex:1"><div class="eyebrow" style="--c:var(--gold)">Which kart where</div>
+        <h2 style="margin-top:8px">The best setup for every course</h2>
+        <p class="note">What the world record on each course uses (150cc Time Trials), or the closest one you own that ${CLASSES[cls]} allows${cls === 0 ? " (karts only)" : cls === 1 ? " (bikes only)" : ""}. In a Grand Prix you choose once, so each cup gets one setup.</p></div></div>
+      <div class="picks">${CUPS.map((name, cup) => { const w = cupPick(cup, cls);
+        return `<div class="panel" data-in style="--i:${cup}"><div class="cuphead">${A.cupIcon(cup)}<h3>${esc(name)} Cup</h3></div>
+          ${w ? `<div class="whole">Whole cup: <span class="pick"><b>${esc(w[1])}</b> with ${esc(w[0])}</span></div>` : ""}
+          <table>${CUP_COURSES[cup].map(cid => `<tr><td>${esc(courseName(cid))}</td><td>${pickHTML(pickFor(cid, cls))}</td></tr>`).join("")}</table></div>`; }).join("")}</div>`;
   });
 }
 function renderTT() {
@@ -1085,7 +1124,7 @@ async function loadOutlines() {
 }
 function render() {
   renderTop(); renderUpdate(); renderSetup(); renderSettings(); renderHeroText(); renderStage(); renderBadges();
-  renderProgress(); renderCups(); renderCourses(); renderTT(); renderGarage(); renderRun(); renderMove(); handleEvents(); moveHl();
+  renderProgress(); renderCups(); renderCourses(); renderPicks(); renderTT(); renderGarage(); renderRun(); renderMove(); handleEvents(); moveHl();
   const hk = JSON.stringify((S.history || []).slice(0, 1).map(c => [c.id, c.races.length]));
   if (hk !== mapHistKey) { const first = !mapHistKey; mapHistKey = hk; if (!first && $("mapDlg").open) requestMap(); }
   loadOutlines();

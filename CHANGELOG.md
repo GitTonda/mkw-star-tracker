@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Which kart where:** the Courses page has a guide for all 32 courses: the driver and vehicle the world record uses (from mkwrs.com), or the closest setup you own when that's still locked. It follows the class rules (karts in 50cc, bikes in 100cc) and gives one setup per cup, since a Grand Prix makes you pick once.
+- Your weakest-courses list and the Next target card on Now tell you what to take, too.
+
 ## 1.5.4
 
 - The Garage looks like the game's select screens now: drivers as a grid by weight class, karts and bikes as lists by size. Every driver and vehicle is there, including the ones you start with.
