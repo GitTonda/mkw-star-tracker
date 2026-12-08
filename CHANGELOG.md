@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.5.4
 
 - The Garage looks like the game's select screens now: drivers as a grid by weight class, karts and bikes as lists by size. Every driver and vehicle is there, including the ones you start with.
 - Pick one to see its stat bars, its hidden stats (top speed, mini-turbo length, off-road speed, acceleration curve and more) and, if it's locked, how to unlock it with your progress.
