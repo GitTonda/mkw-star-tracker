@@ -35,10 +35,15 @@ class Base(unittest.TestCase):
         self.save_path.parent.mkdir(parents=True)
         self.save_path.write_bytes(fake_save())
 
+    def history(self, name):
+        h = History(self.root / name)
+        self.addCleanup(h.close)   # Windows can't delete a folder with an open database in it
+        return h
+
 
 class Bundles(Base):
     def test_round_trip(self):
-        h = History(self.root / "a.db")
+        h = self.history("a.db")
         b = transfer.unpack(transfer.pack(self.save_path, h.path))
         self.assertEqual(b.save, fake_save())
         self.assertEqual(b.title_hex, "524d4345")
@@ -107,7 +112,7 @@ class History_(Base):
         h.db.commit()
 
     def test_merge_adds_without_duplicates(self):
-        mine, theirs = History(self.root / "mine.db"), History(self.root / "theirs.db")
+        mine, theirs = self.history("mine.db"), self.history("theirs.db")
         self.cup(mine, 100.0, 4)
         self.cup(theirs, 100.0, 4)       # the same cup on both
         self.cup(theirs, 200.0, 2)       # only on the other PC

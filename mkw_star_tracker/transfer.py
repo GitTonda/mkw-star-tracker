@@ -218,47 +218,52 @@ def merge_history(history, incoming: bytes) -> int:
         p = Path(t) / "in.db"
         p.write_bytes(incoming)
         src = sqlite3.connect(p)
-        src.row_factory = sqlite3.Row
-        db = history.db
-        tables = {r[0] for r in src.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-        added = 0
-        ids = {}
-        for c in src.execute("SELECT * FROM cups ORDER BY id") if "cups" in tables else []:
-            same = db.execute("SELECT id FROM cups WHERE started_at = ? AND cup = ? AND engine_class = ? AND mirror = ?",
-                              (c["started_at"], c["cup"], c["engine_class"], c["mirror"])).fetchone()
-            if same:
-                ids[c["id"]] = None  # already here: skip its races too
-                continue
-            cur = db.execute("INSERT INTO cups (started_at, ended_at, game_id, license_name, cup, engine_class, mirror, "
-                             "status, hidden_total, points_total, final_rank) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-                             (c["started_at"], c["ended_at"], c["game_id"], c["license_name"], c["cup"],
-                              c["engine_class"], c["mirror"], c["status"], c["hidden_total"], c["points_total"],
-                              c["final_rank"]))
-            ids[c["id"]] = cur.lastrowid
-        cols = ("race_number", "course", "finished_at", "position", "points", "hidden_calc", "hidden_game",
-                "race_frames", "frames_in_first", "walls", "hits", "falls", "offroad_frames", "mini_turbos",
-                "item_hits", "rocket", "ai_bonus")
-        for r in src.execute("SELECT * FROM races") if "races" in tables else []:
-            new = ids.get(r["cup_id"])
-            if new is None:
-                continue
-            db.execute(f"INSERT OR IGNORE INTO races (cup_id, {', '.join(cols)}) VALUES (?{', ?' * len(cols)})",
-                       (new, *(r[c] for c in cols)))
-            added += 1
-        for r in src.execute("SELECT * FROM race_traces") if "race_traces" in tables else []:
-            new = ids.get(r["cup_id"])
-            if new is not None:
-                db.execute("INSERT OR IGNORE INTO race_traces (cup_id, race_number, course, engine_class, mirror, "
-                           "finished_at, path, events) VALUES (?,?,?,?,?,?,?,?)",
-                           (new, r["race_number"], r["course"], r["engine_class"], r["mirror"], r["finished_at"],
-                            r["path"], r["events"]))
-        if "race_speed" in tables:
-            for r in src.execute("SELECT * FROM race_speed"):
-                if not db.execute("SELECT 1 FROM race_speed WHERE finished_at = ?", (r["finished_at"],)).fetchone():
-                    db.execute("INSERT INTO race_speed VALUES (?,?,?,?,?,?,?,?)", tuple(r))
-        db.commit()
-        src.close()
-        return added
+        try:
+            return _merge(src, history.db)
+        finally:
+            src.close()  # before the temporary folder goes (Windows keeps open files locked)
+
+
+def _merge(src, db) -> int:
+    src.row_factory = sqlite3.Row
+    tables = {r[0] for r in src.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    added = 0
+    ids = {}
+    for c in src.execute("SELECT * FROM cups ORDER BY id") if "cups" in tables else []:
+        same = db.execute("SELECT id FROM cups WHERE started_at = ? AND cup = ? AND engine_class = ? AND mirror = ?",
+                          (c["started_at"], c["cup"], c["engine_class"], c["mirror"])).fetchone()
+        if same:
+            ids[c["id"]] = None  # already here: skip its races too
+            continue
+        cur = db.execute("INSERT INTO cups (started_at, ended_at, game_id, license_name, cup, engine_class, mirror, "
+                         "status, hidden_total, points_total, final_rank) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                         (c["started_at"], c["ended_at"], c["game_id"], c["license_name"], c["cup"],
+                          c["engine_class"], c["mirror"], c["status"], c["hidden_total"], c["points_total"],
+                          c["final_rank"]))
+        ids[c["id"]] = cur.lastrowid
+    cols = ("race_number", "course", "finished_at", "position", "points", "hidden_calc", "hidden_game",
+            "race_frames", "frames_in_first", "walls", "hits", "falls", "offroad_frames", "mini_turbos",
+            "item_hits", "rocket", "ai_bonus")
+    for r in src.execute("SELECT * FROM races") if "races" in tables else []:
+        new = ids.get(r["cup_id"])
+        if new is None:
+            continue
+        db.execute(f"INSERT OR IGNORE INTO races (cup_id, {', '.join(cols)}) VALUES (?{', ?' * len(cols)})",
+                   (new, *(r[c] for c in cols)))
+        added += 1
+    for r in src.execute("SELECT * FROM race_traces") if "race_traces" in tables else []:
+        new = ids.get(r["cup_id"])
+        if new is not None:
+            db.execute("INSERT OR IGNORE INTO race_traces (cup_id, race_number, course, engine_class, mirror, "
+                       "finished_at, path, events) VALUES (?,?,?,?,?,?,?,?)",
+                       (new, r["race_number"], r["course"], r["engine_class"], r["mirror"], r["finished_at"],
+                        r["path"], r["events"]))
+    if "race_speed" in tables:
+        for r in src.execute("SELECT * FROM race_speed"):
+            if not db.execute("SELECT 1 FROM race_speed WHERE finished_at = ?", (r["finished_at"],)).fetchone():
+                db.execute("INSERT INTO race_speed VALUES (?,?,?,?,?,?,?,?)", tuple(r))
+    db.commit()
+    return added
 
 
 # ---------- over the network ----------
