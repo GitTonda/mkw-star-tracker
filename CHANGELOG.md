@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.6.1
 
 - Fix: Time Trial times showed up on the wrong course (a Luigi Circuit time appeared as Mario Circuit). The save lists them in cup order, not by course id.
 
