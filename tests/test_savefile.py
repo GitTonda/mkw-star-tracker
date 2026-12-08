@@ -44,8 +44,8 @@ class ParseTest(unittest.TestCase):
         self.assertEqual(lic.three_star_count, 1)
 
     def test_time_trial_time(self):
-        lic = sf.parse(make_save(tt=[(8, (1, 9, 512))])).licenses[0]
-        self.assertEqual([(t.course, t.ms) for t in lic.time_trials], [(8, 69512)])
+        lic = sf.parse(make_save(tt=[(0, (1, 9, 512)), (4, (1, 30, 0))])).licenses[0]
+        self.assertEqual([(t.course, t.ms) for t in lic.time_trials], [(8, 69512), (0, 90000)])   # Luigi, Mario Circuit
 
     def test_rejects_other_files(self):
         with self.assertRaises(sf.SaveError):

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.1
+
+- Fix: Time Trial times showed up on the wrong course (a Luigi Circuit time appeared as Mario Circuit). The save lists them in cup order, not by course id.
+
 ## 1.6.0
 
 - **Time trials page:** your best time on all 32 courses against four targets: the staff ghost, the time that unlocks the expert ghost, the expert ghost and the world record. It shows the closest next targets, how many expert ghosts you've unlocked and what the next ones give you (Funky Kong at 4, and so on), plus the setup to take on each course.
