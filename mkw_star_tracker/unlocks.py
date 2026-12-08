@@ -47,8 +47,9 @@ class Cond:
         if k == "time_trials":
             return len(lic.time_trials), self.n, f"Time Trials on {self.n} courses" if self.n < 32 else "Time Trials on all 32 courses"
         if k == "expert_ghosts":
-            return lic.staff_beaten, self.n, (f"Unlock {self.n} Expert Staff Ghost{'s' if self.n > 1 else ''} "
-                                             "(beat that course's staff ghost in Time Trials)")
+            from .timetrials import expert_unlocked
+            return expert_unlocked(lic), self.n, (f"Unlock {self.n} Expert Staff Ghost{'s' if self.n > 1 else ''} "
+                                             "(beat the unlock time of that course's staff ghost in Time Trials)")
         if k == "races":
             return lic.races, self.n, f"Or play {self.n:,} races"
         if k == "online_races":
