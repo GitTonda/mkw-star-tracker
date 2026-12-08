@@ -1,7 +1,7 @@
 import struct
 import unittest
 
-from mkw_star_tracker import savefile, unlocks
+from mkw_star_tracker import gamedata, savefile, unlocks
 from mkw_star_tracker.savefile import CupRecord, License, TimeTrial
 
 
@@ -31,7 +31,7 @@ class Flags(unittest.TestCase):
         struct.pack_into(">I", data, b + 0x0C, 0b1011)                    # three staff ghosts beaten
         L = savefile.parse(bytes(data)).licenses[0]
         inv = unlocks.inventory(L)
-        self.assertEqual([i["name"] for i in inv["items"] if i["unlocked"]], ["Quacker"])
+        self.assertEqual([i["name"] for i in inv["items"] if i["unlocked"] and not i["starter"]], ["Quacker"])
         self.assertEqual(L.staff_beaten, 3)
         open_ = {(r["cls"], c["cup"]) for r in inv["cups"] for c in r["cups"] if c["open"]}
         self.assertEqual(open_, {("50cc", "Star"), ("50cc", "Leaf"), ("150cc", "Star"), ("150cc", "Special")})
@@ -40,6 +40,37 @@ class Flags(unittest.TestCase):
         inv = unlocks.inventory(lic(flags=(0xFFFFFFFF, 0x031FFFFC)))
         self.assertEqual(inv["unlocked"], inv["total"])
         self.assertEqual(inv["next"], [])
+
+
+class Roster(unittest.TestCase):
+    def test_every_driver_and_vehicle(self):
+        inv = unlocks.inventory(lic())
+        kinds = [i["kind"] for i in inv["items"]]
+        self.assertEqual((kinds.count("character"), kinds.count("kart"), kinds.count("bike")), (26, 18, 18))
+        self.assertEqual(inv["total"], len(unlocks.UNLOCKS))   # starters don't count toward unlocks
+        self.assertEqual(len({i["id"] for i in inv["items"]}), len(inv["items"]))
+
+    def test_starters_are_yours(self):
+        inv = unlocks.inventory(lic())
+        mario, kart = by(inv, "mario"), by(inv, "standard_kart_m")
+        self.assertTrue(mario["unlocked"] and mario["starter"] and not mario["conds"])
+        self.assertEqual(kart["drift"], "Outside")
+        self.assertEqual(by(inv, "bullet_bike")["drift"], "Inside")
+
+    def test_stats_attached(self):
+        inv = unlocks.inventory(lic())
+        for i in inv["items"]:
+            if i["kind"] != "mode":
+                self.assertEqual(len(i["stats"]), 7, i["name"])
+                self.assertTrue(i["hidden"], i["name"])
+        self.assertEqual(by(inv, "funky")["stats"]["speed"], 4)
+        self.assertEqual(by(inv, "jetsetter")["hidden"]["Top speed"], "85.07 km/h")
+
+    def test_weight_classes_agree(self):
+        for _, name, kind, weight, _, _ in unlocks.UNLOCKS:
+            d = gamedata.CHARACTERS.get(name) or gamedata.VEHICLES.get(name)
+            if kind != "mode":
+                self.assertEqual(d["weight"], weight, name)
 
 
 class Conditions(unittest.TestCase):
