@@ -1,7 +1,9 @@
 # Changelog
 
-## Unreleased
+## 1.5.6
 
+- **A cleaner Garage with pictures.** Drivers get a racing helmet in their colour, in rows by weight class; karts and bikes get a drawing shaped by their stats (faster ones are longer, heavier ones have bigger wheels), and each says what it's best at.
+- Locked ones show how to get them first; hidden stats fold away. Each driver and vehicle also says on how many courses the world record uses it.
 - **Which kart where:** the Courses page has a guide for all 32 courses: the driver and vehicle the world record uses (from mkwrs.com), or the closest setup you own when that's still locked. It follows the class rules (karts in 50cc, bikes in 100cc) and gives one setup per cup, since a Grand Prix makes you pick once.
 - Your weakest-courses list and the Next target card on Now tell you what to take, too.
 

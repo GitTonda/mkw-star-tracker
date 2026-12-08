@@ -81,5 +81,54 @@
   }
   document.addEventListener("visibilitychange", () => { if (!document.hidden && karts.size && !raf) raf = requestAnimationFrame(frame); });
 
-  window.StarArt = {COURSES, track, cupIcon, kindIcon, kart};
+
+  // Garage art, drawn here (no game art). Drivers: a racing helmet in the driver's colour.
+  // Vehicles: a side view built from the stats: speed stretches the body, weight grows the
+  // wheels, and bikes come as a sport bike (inside drift) or an upright one (outside drift).
+  const TINT = {"Mario": "#E5413B", "Luigi": "#3FB24F", "Peach": "#F48FB1", "Daisy": "#F5A524", "Yoshi": "#7BD148",
+    "Toad": "#4A8CF0", "Toadette": "#F06BA8", "Koopa Troopa": "#9CCB3B", "Baby Mario": "#E5413B", "Baby Luigi": "#3FB24F",
+    "Baby Peach": "#F48FB1", "Baby Daisy": "#F5A524", "Dry Bones": "#D9D2BE", "Birdo": "#F26D9B", "Diddy Kong": "#C9473A",
+    "Bowser Jr.": "#E0B43A", "Wario": "#F2D64B", "Waluigi": "#8E5BD6", "Donkey Kong": "#9A6235", "Bowser": "#4E9B3E",
+    "King Boo": "#E8E6F2", "Rosalina": "#5CC9D6", "Funky Kong": "#4B7BD9", "Dry Bowser": "#A9A39A",
+    "Mii Outfit A": "#B9C0CC", "Mii Outfit B": "#7E8AA0"};
+  const SCALE = {S: 0.8, M: 0.9, L: 1, Mii: 0.9};
+  function helmet(it, cls = "art") {
+    const c = it.unlocked ? (TINT[it.name] || "#B9C0CC") : "#3A404B", k = SCALE[it.weight] || 1;
+    const t = `translate(32 34) scale(${k}) translate(-32 -34)`;
+    const label = it.unlocked ? esc(it.mono || "") : "?";
+    return `<svg class="${cls}" viewBox="0 0 64 64" aria-hidden="true"><g transform="${t}">
+      <path d="M8 40C8 21 20 9 35 9c14 0 22 11 22 25v9c0 3-2 5-5 5H20c-7 0-12-3-12-8z" fill="${c}"/>
+      <path d="M8 40c3 4 7 6 12 6h37" fill="none" stroke="rgba(0,0,0,.28)" stroke-width="3"/>
+      <path d="M31 22h26v13H37c-4 0-6-2-6-6z" fill="#0E1116"/>
+      <path d="M35 25h18" stroke="rgba(255,255,255,.35)" stroke-width="2" stroke-linecap="round"/>
+      <text x="20" y="36" text-anchor="middle" font-family="Barlow Condensed, sans-serif" font-style="italic" font-weight="800" font-size="15"
+        fill="${it.unlocked ? "rgba(0,0,0,.55)" : "#6B7280"}">${label}</text></g></svg>`;
+  }
+  function vehicle(it, cls = "art") {
+    const s = it.stats || {speed: 40, weight: 40, handling: 40};
+    const L = 30 + s.speed * 0.42, r = 5 + s.weight * 0.07, H = 6 + s.handling * 0.06;
+    const x0 = (80 - L) / 2, x1 = x0 + L, y = 34;
+    const c = it.unlocked ? "currentColor" : "#3A404B";
+    let body;
+    if (it.kind === "kart") {
+      const rf = r * 0.78, rb = y - r, fb = y - rf, low = y - r * 0.55, top = y - r - H * 0.55;
+      body = `<path d="M${x0 - 1} ${low} L${x0 + L * 0.06} ${fb - rf * 0.9} L${x0 + L * 0.3} ${top} L${x0 + L * 0.52} ${top}
+          L${x0 + L * 0.58} ${top - H * 1.1} L${x0 + L * 0.7} ${top - H * 1.1} L${x0 + L * 0.72} ${top} L${x1 - 3} ${top}
+          L${x1 - 1} ${top - H * 0.9} L${x1 + 2} ${top - H * 0.9} L${x1 + 1} ${low} Z" fill="${c}"/>
+        <path d="M${x0 + L * 0.38} ${top} l${-L * 0.04} ${-H * 0.9}" stroke="${c}" stroke-width="2.4" stroke-linecap="round"/>
+        <circle cx="${x0 + rf + 1}" cy="${fb}" r="${rf}" fill="#0E1116" stroke="${c}" stroke-width="2.6"/>
+        <circle cx="${x1 - r}" cy="${rb}" r="${r}" fill="#0E1116" stroke="${c}" stroke-width="2.8"/>`;
+    } else {
+      const fw = x0 + r, bw = x1 - r, cy = y - r + 1, top = cy - r - H;
+      body = it.drift === "Inside"
+        ? `<path d="M${fw - 1} ${cy - r * 0.3} L${fw + L * 0.1} ${top - H * 0.2} L${fw + L * 0.22} ${top - H * 0.9} L${fw + L * 0.3} ${top - H * 0.3}
+             L${fw + L * 0.5} ${top} L${fw + L * 0.62} ${top - H * 0.5} L${bw + 2} ${top - H * 0.2} L${bw - L * 0.1} ${top + H * 0.6} L${fw + L * 0.55} ${cy} L${fw + L * 0.2} ${cy} Z" fill="${c}"/>`
+        : `<path d="M${fw} ${cy} L${fw + L * 0.14} ${top - H * 0.5} M${fw + L * 0.06} ${top - H * 0.5} h${L * 0.16}" stroke="${c}" stroke-width="3" fill="none" stroke-linecap="round"/>
+           <path d="M${fw + L * 0.18} ${cy - r * 0.5} L${fw + L * 0.35} ${top + H * 0.4} L${bw - L * 0.08} ${top + H * 0.3} L${bw} ${cy - r * 0.3} Z" fill="${c}"/>`;
+      body += `<circle cx="${fw}" cy="${cy}" r="${r}" fill="#0E1116" stroke="${c}" stroke-width="2.6"/><circle cx="${bw}" cy="${cy}" r="${r}" fill="#0E1116" stroke="${c}" stroke-width="2.6"/>`;
+    }
+    return `<svg class="${cls}" viewBox="0 0 80 38" aria-hidden="true">${body}</svg>`;
+  }
+
+  window.StarArt = {COURSES, track, cupIcon, kindIcon, kart, helmet, vehicle};
 })();
