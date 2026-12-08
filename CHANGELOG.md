@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.6.2
 
 - Fix: Time Trial times on most courses still showed up on the wrong one (a GCN Peach Beach time appeared as DS Desert Hills, marked faster than the world record). The save uses the game's own course numbering for them; Star Tracker now reads it that way.
 
