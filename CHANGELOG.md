@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.6.0
+## 1.5.2
 
 - **Move your save** to another PC (Settings → Move your save). Over Wi-Fi: press Send on one PC, type the 6-digit code on the other, done. Or export it as a file and import it anywhere.
 - Your Star Tracker history comes along and is merged: races from both PCs end up together.
