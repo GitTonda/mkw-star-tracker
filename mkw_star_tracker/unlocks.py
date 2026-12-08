@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from .gamedata import CHARACTERS, VEHICLES
+
 CLASSES = ("50cc", "100cc", "150cc", "Mirror")
 CUPS = ("Mushroom", "Flower", "Star", "Special", "Shell", "Banana", "Leaf", "Lightning")
 WII, RETRO = (0, 1, 2, 3), (4, 5, 6, 7)
@@ -133,8 +135,20 @@ def steps(c: Cond, have: int, need: int, flags) -> float:
     return left
 
 
+def _slug(name: str) -> str:
+    return "".join(c if c.isalnum() else "_" for c in name.lower()).strip("_").replace("__", "_")
+
+
+def _game(name: str, kind: str) -> dict:
+    """Stats, drift type and weight class from the game data."""
+    d = CHARACTERS.get(name) if kind == "character" else VEHICLES.get(name)
+    if not d:
+        return {}
+    return {"stats": d["stats"], "hidden": d["hidden"], "drift": d.get("drift"), "weight": d["weight"]}
+
+
 def inventory(lic) -> dict:
-    items = []
+    locked_by = {}
     for id_, name, kind, weight, bit, conds in UNLOCKS:
         got = has(lic.unlock_flags, bit)
         cs = []
@@ -144,9 +158,16 @@ def inventory(lic) -> dict:
                        "kind": c.kind, "approx": c.kind in ("online_races", "ghost_races", "expert_ghosts"),
                        "steps": steps(c, have, need, lic.unlock_flags)})
         best = min(cs, key=lambda c: (c["steps"], CHEAPNESS[c["kind"]]))
-        items.append({"id": id_, "name": name, "kind": kind, "weight": weight, "unlocked": got,
-                      "conds": cs, "best": cs.index(best), "steps": best["steps"],
-                      "closeness": round(best["have"] / best["need"], 3)})
+        locked_by[name] = {"id": id_, "name": name, "kind": kind, "weight": weight, "unlocked": got, "starter": False,
+                           "conds": cs, "best": cs.index(best), "steps": best["steps"],
+                           "closeness": round(best["have"] / best["need"], 3)} | _game(name, kind)
+    # every driver and vehicle in the game's roster order; the ones nobody has to unlock are starters
+    items = []
+    for name, d in [*((n, "character") for n in CHARACTERS), *((n, VEHICLES[n]["kind"]) for n in VEHICLES)]:
+        items.append(locked_by.pop(name, None) or {
+            "id": _slug(name), "name": name, "kind": d, "unlocked": True, "starter": True,
+            "conds": [], "best": None, "steps": 0, "closeness": 1.0} | _game(name, d))
+    items += locked_by.values()  # modes
     locked = [i for i in items if not i["unlocked"]]
     nxt = sorted(locked, key=lambda i: (i["steps"], -i["closeness"]))[:3]
     cups = []
@@ -156,7 +177,8 @@ def inventory(lic) -> dict:
             row.append({"cup": CUPS[cup], "open": has(lic.unlock_flags, base + cls),
                         "how": f"Win the {CLASSES[cls]} {CUPS[opener]} Cup"})
         cups.append({"cls": CLASSES[cls], "cups": row})
-    return {"unlocked": sum(i["unlocked"] for i in items), "total": len(items),
+    unlockable = [i for i in items if not i["starter"]]
+    return {"unlocked": sum(i["unlocked"] for i in unlockable), "total": len(unlockable),
             "items": items, "next": [i["id"] for i in nxt], "cups": cups}
 
 

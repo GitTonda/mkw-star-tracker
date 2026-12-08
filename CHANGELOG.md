@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The Garage looks like the game's select screens now: drivers as a grid by weight class, karts and bikes as lists by size. Every driver and vehicle is there, including the ones you start with.
+- Pick one to see its stat bars, its hidden stats (top speed, mini-turbo length, off-road speed, acceleration curve and more) and, if it's locked, how to unlock it with your progress.
+
 ## 1.5.3
 
 - The overlay keeps showing your score when 3 stars can't happen any more: the race still counts, so you see +12 spare or −30 short, with the best rank you can still get written small underneath.
