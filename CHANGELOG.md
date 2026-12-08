@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.0
+
+- **Time trials page:** your best time on all 32 courses against four targets: the staff ghost, the time that unlocks the expert ghost, the expert ghost and the world record. It shows the closest next targets, how many expert ghosts you've unlocked and what the next ones give you (Funky Kong at 4, and so on), plus the setup to take on each course.
+- Expert ghosts in the Garage now count courses where you beat the unlock time, matching the game.
+
 ## 1.5.6
 
 - **A cleaner Garage with pictures.** Drivers get a racing helmet in their colour, in rows by weight class; karts and bikes get a drawing shaped by their stats (faster ones are longer, heavier ones have bigger wheels), and each says what it's best at.

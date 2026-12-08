@@ -226,12 +226,34 @@ section { display: flex; flex-direction: column; gap: 16px; min-width: 0 }
 .tt div { background: var(--plate); padding: 9px 14px; display: flex; justify-content: space-between; gap: 10px; font-size: 14px }
 .tt b { font: italic 700 17px/1 var(--cond) }
 
+/* time trials */
+.ttgoals { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px }
+.ttgoals .panel { display: flex; flex-direction: column; gap: 8px }
+.ttgoals .big { font-size: 44px }
+.ttcups { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 10px }
+.ttcups .panel { display: flex; flex-direction: column; gap: 4px }
+.ttrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 10px 0; border-top: 1px solid var(--line) }
+.ttrow:first-of-type { border-top: 0 }
+.ttrow h4 { margin: 0; font: italic 700 15px/1.1 var(--cond); text-transform: uppercase; letter-spacing: .03em }
+.ttrow .tm { font: italic 800 22px/1 var(--cond); text-align: right }
+.ttrow .tm.none { font-size: 13px; font-weight: 600; color: var(--ink-3) }
+.ttrow .sub { grid-column: 1 / -1; font-size: 12.5px; color: var(--ink-2) }
+.ttrow .sub b { color: var(--ink); font-weight: 600 }
+.ladder { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px }
+.ladder i { height: 6px; background: var(--plate-2); transform: skewX(-14deg); position: relative }
+.ladder i.on { background: var(--gold) }
+.ladder i.wr.on { background: var(--good) }
+.ladder-key { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; font: italic 600 11px/1.2 var(--cond); text-transform: uppercase; letter-spacing: .05em; color: var(--ink-3) }
+.ladder-key span:last-child { text-align: left }
+.legendbar { margin-top: 10px; max-width: 420px; display: flex; flex-direction: column; gap: 6px }
+.ttnext { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px }
+
 /* garage: select screens */
 .gtabs { display: flex; gap: 2px; flex-wrap: wrap }
 .picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px }
 .picks .panel { display: flex; flex-direction: column; gap: 8px }
 .picks .cuphead { display: flex; align-items: center; gap: 10px }
-.picks .cuphead svg { width: 30px; height: 30px; flex: none }
+.ttcups .cuphead svg, .picks .cuphead svg { width: 30px; height: 30px; flex: none }
 .picks .whole { background: var(--plate-2); padding: 8px 10px; font-size: 13px; color: var(--ink-2) }
 .picks table { width: 100%; border-collapse: collapse; font-size: 13px }
 .picks td { padding: 5px 0; vertical-align: top; border-top: 1px solid var(--line) }
@@ -413,7 +435,7 @@ dialog.side[open] { animation: sideIn 420ms var(--out) }
     <button class="iconbtn" id="settingsBtn" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.4 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.4-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.2-.8.2-1.2Z"/></svg><span class="dot" id="settingsBadge" hidden></span></button>
   </div>
   <nav class="tabs" id="tabs" aria-label="Sections"><span class="hl" id="tabHl" aria-hidden="true"></span>
-    <a href="#now" class="on">Now</a><a href="#progress">Progress</a><a href="#cups">Cups</a><a href="#courses">Courses</a><a href="#garage">Garage</a><a href="#run">Run better</a></nav>
+    <a href="#now" class="on">Now</a><a href="#progress">Progress</a><a href="#cups">Cups</a><a href="#courses">Courses</a><a href="#tt">Time trials</a><a href="#garage">Garage</a><a href="#run">Run better</a></nav>
 </header>
 
 <main id="main">
@@ -423,9 +445,10 @@ dialog.side[open] { animation: sideIn 420ms var(--out) }
     <section id="now"><div class="hero"><div class="hero-text" id="heroText"></div><div class="stage" id="stage"></div></div></section>
     <section id="badges"></section>
   </div>
-  <div class="pg" data-page="progress"><section id="progress"></section><section id="tt"></section></div>
+  <div class="pg" data-page="progress"><section id="progress"></section></div>
   <div class="pg" data-page="cups"><section id="cups"></section></div>
   <div class="pg" data-page="courses"><section id="courses"></section><section id="picks"></section></div>
+  <div class="pg" data-page="tt"><section id="tt"></section></div>
   <div class="pg" data-page="garage"><section id="garage"></section></div>
   <div class="pg" data-page="run"><section id="run"></section></div>
 </main>
@@ -740,9 +763,36 @@ function renderPicks() {
   });
 }
 function renderTT() {
-  const lic = S.license;
-  section("tt", lic && lic.tt, tt => !tt || !tt.length ? "" :
-    `<div class="eyebrow" style="--c:var(--ink)">Time trials</div><h2>Your best times</h2><div class="tt">${tt.map((t, i) => `<div data-in style="--i:${i % 12}"><span>${esc(t.course)}</span><b class="num">${esc(t.time)}</b></div>`).join("")}</div>`);
+  const T = S.inventory && S.inventory.tt;
+  section("tt", T, T => {
+    let html = `<div class="eyebrow" style="--c:var(--good)">Time trials</div>`;
+    if (!T) return html + `<h2>Your times</h2><p class="note">Star Tracker reads them from your save file. Play once so the game creates it.</p>`;
+    const secs = ms => (ms / 1000).toFixed(3);
+    const goal = (n, total, label, nx, i) => `<div class="panel edge" data-in style="--c:var(--gold);--i:${i}"><h3>${label}</h3>
+      <div><span class="big num">${n}</span><span class="bigw"> of 32</span></div>
+      ${nx ? `<div class="meter" style="--c:var(--gold)"><b style="--w:${Math.round(nx.have / nx.need * 100)}%"></b></div><p class="note">${nx.need - nx.have} more for <b style="color:var(--ink)">${esc(nx.name)}</b> (at ${nx.need}).</p>` : `<p class="note">Everything this unlocks is yours.</p>`}</div>`;
+    const raced = T.rows.filter(r => r.ms && r.next).sort((a, b) => a.next.gap_ms - b.next.gap_ms).slice(0, 3);
+    const next = raced.length ? `<h3 style="margin-top:4px">Closest next targets</h3><div class="ttnext">${raced.map((r, i) => `<div class="panel" data-in style="--i:${i + 2}">
+        <h4 style="margin:0;font:italic 700 16px/1.1 var(--cond);text-transform:uppercase">${esc(r.course)}</h4>
+        <p class="note" style="margin:6px 0 0">${esc(r.next.name)} at <b style="color:var(--ink)" class="num">${esc(r.next.time)}</b>: <b style="color:var(--gold)" class="num">${secs(r.next.gap_ms)} s</b> to find.</p></div>`).join("")}</div>` : "";
+    const row = r => {
+      const p = pickFor(r.course_id, 2);
+      const sub = !r.ms ? `No time yet. The staff ghost does <b class="num">${esc(r.marks[0].time)}</b>.`
+        : r.next ? `Next: ${esc(r.next.name.toLowerCase())} <b class="num">${esc(r.next.time)}</b>, <span class="num" style="color:var(--gold)">${secs(r.next.gap_ms)} s</span> to go.`
+        : `Faster than the world record.`;
+      return `<div class="ttrow"><h4>${esc(r.course)}</h4><div class="tm num ${r.ms ? "" : "none"}">${r.ms ? esc(r.time) : "No time"}</div>
+        <div class="ladder" role="img" aria-label="${r.level} of 4 targets beaten">${r.marks.map((m, k) => `<i class="${k === 3 ? "wr " : ""}${k < r.level ? "on" : ""}" title="${esc(m.name)} ${esc(m.time)}"></i>`).join("")}</div>
+        <div class="sub">${sub}${p ? `<br>Setup: ${pickHTML(p, true)}` : ""}</div></div>`;
+    };
+    return html + `<h2 style="margin-top:8px"><span class="num">${T.courses}</span> of 32 courses with a time</h2>
+      <p class="note">Each course has four targets: the staff ghost, the time that unlocks its expert ghost, the expert ghost, and the world record.</p>
+      <div class="ttgoals">${goal(T.experts, 32, "Expert ghosts unlocked", T.next_expert, 0)}${goal(T.courses, 32, "Courses with a time", T.next_courses, 1)}</div>
+      ${next}
+      <div class="legendbar" aria-hidden="true"><div class="ladder"><i class="on"></i><i class="on"></i><i class="on"></i><i class="wr on"></i></div>
+        <div class="ladder-key"><span>Staff ghost</span><span>Expert unlocked</span><span>Expert ghost</span><span>World record</span></div></div>
+      <div class="ttcups">${CUPS.map((name, cup) => `<div class="panel" data-in style="--i:${cup}"><div class="cuphead" style="display:flex;gap:10px;align-items:center">${A.cupIcon(cup)}<h3>${esc(name)} Cup</h3></div>
+        ${CUP_COURSES[cup].map(cid => row(T.rows[cid])).join("")}</div>`).join("")}</div>`;
+  });
 }
 
 // ---------- garage: select screens like the game's ----------
