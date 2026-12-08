@@ -13,7 +13,7 @@ class Board(unittest.TestCase):
 
     def test_levels_and_next_target(self):
         L = lic()
-        L.time_trials.append(type("T", (), {"course": 0, "ms": 88675})())   # Mario Circuit 1:28.675
+        L.time_trials.append(type("T", (), {"course": 0, "ms": 88675})())   # Mario Circuit (course id 0) 1:28.675
         b = timetrials.board(L)
         r = b["rows"][0]
         self.assertEqual((r["level"], r["next"]["name"], r["next"]["gap_ms"]), (3, "World record", 88675 - 80357))

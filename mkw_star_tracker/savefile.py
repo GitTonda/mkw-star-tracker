@@ -26,7 +26,12 @@ L_VR, L_BR, L_RACES = 0xB0, 0xB2, 0xB4
 L_DISTANCE, L_ITEM_HITS, L_TRICKS, L_FIRSTS = 0xC4, 0xD0, 0xD8, 0xDC
 L_COURSE_RACES = 0x166                 # 32 x u16, retail course-id order
 L_CUPS, CUP_STRIDE = 0x1C0, 0x60       # 4 classes x 8 cups
-L_TT_BEST = 0xDC0                      # rank-1 time trial per course, 0x60 each
+L_TT_BEST = 0xDC0                      # rank-1 time trial per course, 0x60 each, in cup order (TT_SLOTS)
+# Time Trial records and the staff ghost bits go by the course's place in the cups (Luigi Circuit
+# first), not by course id like the race counts. Checked on a real save: a Luigi Circuit record
+# lands in entry 0. Entry i -> course id:
+TT_SLOTS = (8, 1, 2, 4, 0, 5, 6, 7, 9, 15, 11, 3, 14, 10, 12, 13,
+            16, 20, 25, 26, 27, 31, 23, 18, 21, 30, 29, 17, 24, 22, 19, 28)
 
 CLASSES = ("50cc", "100cc", "150cc", "Mirror")
 CUPS = ("Mushroom", "Flower", "Star", "Special", "Shell", "Banana", "Leaf", "Lightning")
@@ -133,7 +138,7 @@ def parse(data: bytes, path: str = "", region: str = "") -> Save:
         for c in range(32):
             ms = _time24(data, b + L_TT_BEST + c * 0x60 + 0x4C)
             if ms:
-                tts.append(TimeTrial(c, ms))
+                tts.append(TimeTrial(TT_SLOTS[c], ms))
         licenses.append(License(
             slot=slot, name=name or "(no name)",
             friend_code=friend_code(struct.unpack_from(">I", data, b + L_PID)[0]),
