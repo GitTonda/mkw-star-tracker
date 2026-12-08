@@ -2,7 +2,9 @@
 
 ## 1.5.3
 
-- Windows: the star in the overlay (1★, 3★) is drawn properly now instead of a blurry stand-in character, and the race result reads "race 2 secured" / "race 2 missed" instead of tick marks.
+- The overlay keeps showing your score when 3 stars can't happen any more: the race still counts, so you see +12 spare or −30 short, with the best rank you can still get written small underneath.
+- Tighter, more even overlay: a narrower plate with a small two-line label next to the number (SECURED / race 2, SPARE / best 1 star).
+- Windows: the star in the overlay is drawn properly now instead of a blurry stand-in character.
 
 ## 1.5.2
 

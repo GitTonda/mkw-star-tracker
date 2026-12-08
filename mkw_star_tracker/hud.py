@@ -9,7 +9,7 @@ from .view import BEHIND, DONE, OK, WARN, View
 
 GOOD, TIGHT, BAD, GOLD = "good", "tight", "bad", "gold"
 HIDDEN, RACE, RESULT = "hidden", "race", "result"
-SHORT_RANK = ("3★", "2★", "1★", "A", "B", "C", "D", "E")
+BEST = ("3 stars", "2 stars", "1 star", "rank A", "rank B", "rank C", "rank D", "rank E")
 FLASH_NAME = {"Walls": "Wall", "Hits": "Hit", "Falls": "Fall", "Off-road": "Off-road"}
 CUP_MARK = {"ok": "ok", "fail": "x", "current": "now"}
 
@@ -23,6 +23,8 @@ class Hud:
     cup: tuple = ("", "", "", "")
     flash: str = ""
     flash_state: str = BAD
+    sub: str = ""            # a small second line under the word: "race 2", "best 1 star"
+    sub_bad: bool = False    # the second line is bad news (3 stars are gone)
 
 
 def signed(n: int) -> str:
@@ -84,17 +86,21 @@ class HudModel:
         cup = tuple(CUP_MARK.get(s, "") for s, _ in v.cup[:4])
         flash = self._flash if now < self._flash_until else ""
         fstate = self._flash_state
+        # When 3 stars can't happen any more the race still counts: keep its score, and say
+        # underneath what the cup can still end at.
+        sub, sub_bad = (f"best {BEST[min(v.best_rank, 7)]}", True) if v.gone else ("", False)
         if v.status == DONE:
-            return Hud(RESULT, "3★", "cup", GOLD, cup, flash, fstate)
+            return Hud(RESULT, "3★", "cup", GOLD, cup, flash, fstate, "3 stars")
         if v.finished:
             ok = v.status == OK
-            return Hud(RESULT, v.headline, f"race {v.race} {'secured' if ok else 'missed'}", GOOD if ok else BAD, cup, flash, fstate)
-        if v.gone:
-            return Hud(RACE, SHORT_RANK[min(v.best_rank, 7)], "3 stars gone", BAD, cup, flash, fstate)
+            return Hud(RESULT, v.headline, "secured" if ok else "missed", GOOD if ok else BAD, cup, flash, fstate,
+                       sub or f"race {v.race}", sub_bad)
         if v.margin is None:  # start of the race, before there's a pace
-            return Hud(RACE, v.finish_by or v.headline, "finish by" if v.finish_by else "", GOOD, cup, flash, fstate)
+            return Hud(RACE, v.finish_by or v.headline, "finish by" if v.finish_by else "", GOOD, cup, flash, fstate,
+                       sub, sub_bad)
         state = {OK: GOOD, WARN: TIGHT, BEHIND: BAD}.get(v.status, GOOD)
-        return Hud(RACE, signed(v.margin), "spare" if v.margin >= 0 else "short", state, cup, flash, fstate)
+        return Hud(RACE, signed(v.margin), "spare" if v.margin >= 0 else "short", state, cup, flash, fstate,
+                   sub, sub_bad)
 
     def _watch_losses(self, v: View, now: float) -> None:
         cur = dict(v.losses)

@@ -29,7 +29,8 @@ from .view import Session, View
 
 log = logging.getLogger(__name__)
 STATE_COLOR = {GOOD: style.GOOD, TIGHT: style.TIGHT, BAD: style.BAD, GOLD: style.GOLD}
-WORDS = ("spare", "short", "finish by", "3 stars gone", "race 4 secured", "race 4 missed", "cup", "waiting")  # widest sets the plate width
+WORDS = ("spare", "short", "finish by", "secured", "missed", "cup", "waiting")   # the label's top line
+SUBS = ("race 4", "best 2 stars", "best rank E", "3 stars")                         # its small second line  # widest sets the plate width
 # Base sizes in pixels at scale 1 (u() scales them)
 H, SLANT, INSET, BLOCK, PAD, GAP, CUP_W, CUP_H, CUP_GAP = 40, 4, 7, 6, 12, 6, 7, 15, 4
 
@@ -81,6 +82,7 @@ class Overlay:
         self.f_num = tkfont.Font(root, family=cond, weight="bold", slant="italic")
         self.f_word = tkfont.Font(root, family=cond, slant="italic")
         self.f_flash = tkfont.Font(root, family=cond, weight="bold", slant="italic")
+        self.f_sub = tkfont.Font(root, family=cond, slant="italic")
         self.f_small = tkfont.Font(root, family=sans)
         self._apply_scale()
 
@@ -149,7 +151,7 @@ class Overlay:
 
     def _apply_scale(self) -> None:
         s = self.cfg["scale"]
-        for f, size in ((self.f_num, 22), (self.f_word, 10), (self.f_flash, 12), (self.f_small, 9)):
+        for f, size in ((self.f_num, 22), (self.f_word, 10), (self.f_flash, 12), (self.f_small, 9), (self.f_sub, 8)):
             f.configure(size=max(6, round(size * s)))
 
     def set_scale(self, scale: float, save: bool = True) -> None:
@@ -415,11 +417,12 @@ class Overlay:
         c.delete("all")
         h, k = u(H), u(SLANT)
         self._num_w = max(self.f_num.measure("−888"), self._num_need)
-        word_w = max(self.f_word.measure(w.upper()) for w in WORDS)
+        label_w = max(max(self.f_word.measure(w.upper()) for w in WORDS),
+                      max(self.f_sub.measure(w.upper()) for w in SUBS))
         x_bar = u(INSET)
-        x_num = x_bar + u(BLOCK) + k + u(10) + self._num_w   # the number's right edge
-        x_word = x_num + u(8)
-        x_cup = x_word + word_w + u(10)
+        x_num = x_bar + u(BLOCK) + k + u(8) + self._num_w    # the number's right edge
+        x_word = x_num + u(7)
+        x_cup = x_word + label_w + u(12)
         w = x_cup + 4 * u(CUP_W) + 3 * u(CUP_GAP) + k + u(PAD)
         # a flash covers the word and cup marks for two seconds: make sure the longest fits
         w = max(w, x_word - u(4) + self._flash_need + 2 * u(10) + k + u(INSET))
@@ -434,6 +437,7 @@ class Overlay:
         c.create_text(x_num, h // 2, anchor="e", font=self.f_num, fill=style.INK, tags=("row", "num"))
         c.create_polygon(0, 0, 0, 0, fill=style.GOLD, outline="", state="hidden", tags=("row", "numstar"))
         c.create_text(x_word, h // 2 + u(1), anchor="w", font=self.f_word, fill=style.INK_2, tags=("row", "word"))
+        c.create_text(x_word, h // 2 + u(8), anchor="w", font=self.f_sub, fill=style.INK_3, state="hidden", tags=("row", "sub"))
         cy, t, s3 = h // 2, u(CUP_H) // 2, u(3)
         for i in range(4):
             x0 = x_cup + i * (u(CUP_W) + u(CUP_GAP))
@@ -483,6 +487,14 @@ class Overlay:
             c.itemconfigure("num", text=hud.number, fill=num_fill)
             c.coords("num", x, y)
         c.itemconfigure("word", text=hud.word.upper())
+        wx = c.coords("word")[0]
+        if hud.sub:  # two lines: the word, and a small line under it
+            c.coords("word", wx, self._row_h // 2 - self.u(5))
+            c.coords("sub", wx, self._row_h // 2 + self.u(8))
+            c.itemconfigure("sub", text=hud.sub.upper(), state="normal", fill=style.BAD if hud.sub_bad else style.INK_3)
+        else:
+            c.coords("word", wx, self._row_h // 2 + self.u(1))
+            c.itemconfigure("sub", state="hidden")
         if prev is None or prev.state != hud.state:
             if prev is not None and prev.mode == hud.mode == RACE:
                 self._wipe(color)
