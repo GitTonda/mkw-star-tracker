@@ -27,7 +27,7 @@ class HudStates(unittest.TestCase):
 
     def test_out_of_reach_shows_the_best_rank_left(self):
         h = HudModel().update(racing(-60, BEHIND, gone=True, best_rank=2), 0)
-        self.assertEqual((h.number, h.word, h.state), ("1★", "3★ gone", BAD))
+        self.assertEqual((h.number, h.word, h.state), ("1★", "3 stars gone", BAD))
 
     def test_race_result_and_secured_flash(self):
         m = HudModel()
@@ -35,7 +35,7 @@ class HudStates(unittest.TestCase):
         done = racing(None, OK, finished=True, headline="262")
         done.cup = [("ok", "262"), ("ok", "262"), ("pending", ""), ("pending", "")]
         h = m.update(done, 1)
-        self.assertEqual((h.mode, h.number, h.word, h.flash), (RESULT, "262", "race 2 ✓", "Secured"))
+        self.assertEqual((h.mode, h.number, h.word, h.flash), (RESULT, "262", "race 2 secured", "Secured"))
         self.assertEqual(m.update(done, 4).flash, "")  # gone after two seconds
 
     def test_cup_complete(self):

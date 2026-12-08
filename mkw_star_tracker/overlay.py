@@ -29,7 +29,7 @@ from .view import Session, View
 
 log = logging.getLogger(__name__)
 STATE_COLOR = {GOOD: style.GOOD, TIGHT: style.TIGHT, BAD: style.BAD, GOLD: style.GOLD}
-WORDS = ("spare", "short", "finish by", "3★ gone", "race 4 ✓", "cup", "waiting")  # widest sets the plate width
+WORDS = ("spare", "short", "finish by", "3 stars gone", "race 4 secured", "race 4 missed", "cup", "waiting")  # widest sets the plate width
 # Base sizes in pixels at scale 1 (u() scales them)
 H, SLANT, INSET, BLOCK, PAD, GAP, CUP_W, CUP_H, CUP_GAP = 40, 4, 7, 6, 12, 6, 7, 15, 4
 
@@ -125,6 +125,7 @@ class Overlay:
         self._row_w = self._row_h = 0
         self._flash_shown = ""
         self._num_w = self._num_need = 0
+        self._x_num = 0      # the number's right edge (a drawn star sits there, the digits move left)
         self._flash_need = 0
         self._wipe_job = None
         self._draw_job = None
@@ -429,7 +430,9 @@ class Overlay:
         c.create_polygon(x_bar + k, top, x_bar + k + u(BLOCK), top, x_bar + u(BLOCK), bot, x_bar, bot,
                          fill=style.GOOD, outline="", tags=("row", "block"))
         c.create_rectangle(0, 0, 0, 0, fill=style.GOOD, outline="", state="hidden", tags=("row", "wipe"))
+        self._x_num = x_num
         c.create_text(x_num, h // 2, anchor="e", font=self.f_num, fill=style.INK, tags=("row", "num"))
+        c.create_polygon(0, 0, 0, 0, fill=style.GOLD, outline="", state="hidden", tags=("row", "numstar"))
         c.create_text(x_word, h // 2 + u(1), anchor="w", font=self.f_word, fill=style.INK_2, tags=("row", "word"))
         cy, t, s3 = h // 2, u(CUP_H) // 2, u(3)
         for i in range(4):
@@ -455,7 +458,8 @@ class Overlay:
         if key == self._last:
             return
         prev = self._last[0] if self._last else None
-        need = self.f_num.measure(hud.number) if hud.number else 0
+        digits, star = _split_star(hud.number)
+        need = (self.f_num.measure(digits) if digits else 0) + (self._star_w() if star else 0)
         if need > self._num_w:
             self._num_need, self._last = need, None
         if self._last is None or self._last[2] != self.cfg["scale"]:
@@ -465,7 +469,19 @@ class Overlay:
         self._redraws += 1
         c = self.canvas
         color = STATE_COLOR.get(hud.state, style.GOOD)
-        c.itemconfigure("num", text=hud.number, fill=style.INK if hud.mode == RESULT and hud.state != GOLD else color)
+        num_fill = style.INK if hud.mode == RESULT and hud.state != GOLD else color
+        x, y = self._x_num, c.coords("num")[1]
+        if star:  # "1★": the digit, then a drawn star in the same colour
+            sw = self._star_w()
+            r = sw * 0.42
+            c.coords("numstar", *_star_points(x - r - self.u(1), self._row_h / 2 + self.u(1), r))
+            c.itemconfigure("numstar", fill=num_fill, state="normal")
+            c.itemconfigure("num", text=digits, fill=num_fill)
+            c.coords("num", x - sw, y)
+        else:
+            c.itemconfigure("numstar", state="hidden")
+            c.itemconfigure("num", text=hud.number, fill=num_fill)
+            c.coords("num", x, y)
         c.itemconfigure("word", text=hud.word.upper())
         if prev is None or prev.state != hud.state:
             if prev is not None and prev.mode == hud.mode == RACE:
@@ -487,6 +503,10 @@ class Overlay:
         if hud.flash != self._flash_shown:
             self._show_flash(hud.flash, hud.flash_state)
         self._resize_window(dh)
+
+    def _star_w(self) -> int:
+        """Room for a drawn star the height of the number's digits."""
+        return round(self.f_num.metrics("ascent") * 0.85)
 
     def _details(self, v: View) -> str:
         lines = [x for x in (v.header, v.course, v.sub, v.cup_line, v.rank_line) if x] + v.details
@@ -608,6 +628,20 @@ class Overlay:
     def run(self) -> None:
         self.tick()
         self.root.mainloop()
+
+
+def _split_star(text: str) -> tuple[str, bool]:
+    return (text[:-1], True) if text.endswith("★") else (text, False)
+
+
+def _star_points(cx: float, cy: float, r: float, inner: float = 0.45) -> list[float]:
+    import math
+    pts = []
+    for i in range(10):
+        a = -math.pi / 2 + i * math.pi / 5
+        rr = r if i % 2 == 0 else r * inner
+        pts += [cx + rr * math.cos(a), cy + rr * math.sin(a)]
+    return pts
 
 
 def _family(have, wanted: tuple[str, ...]) -> str:

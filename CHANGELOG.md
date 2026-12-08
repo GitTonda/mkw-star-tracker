@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.3
+
+- Windows: the star in the overlay (1★, 3★) is drawn properly now instead of a blurry stand-in character, and the race result reads "race 2 secured" / "race 2 missed" instead of tick marks.
+
 ## 1.5.2
 
 - **Move your save** to another PC (Settings → Move your save). Over Wi-Fi: press Send on one PC, type the 6-digit code on the other, done. Or export it as a file and import it anywhere.

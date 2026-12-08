@@ -88,9 +88,9 @@ class HudModel:
             return Hud(RESULT, "3★", "cup", GOLD, cup, flash, fstate)
         if v.finished:
             ok = v.status == OK
-            return Hud(RESULT, v.headline, f"race {v.race} {'✓' if ok else '✗'}", GOOD if ok else BAD, cup, flash, fstate)
+            return Hud(RESULT, v.headline, f"race {v.race} {'secured' if ok else 'missed'}", GOOD if ok else BAD, cup, flash, fstate)
         if v.gone:
-            return Hud(RACE, SHORT_RANK[min(v.best_rank, 7)], "3★ gone", BAD, cup, flash, fstate)
+            return Hud(RACE, SHORT_RANK[min(v.best_rank, 7)], "3 stars gone", BAD, cup, flash, fstate)
         if v.margin is None:  # start of the race, before there's a pace
             return Hud(RACE, v.finish_by or v.headline, "finish by" if v.finish_by else "", GOOD, cup, flash, fstate)
         state = {OK: GOOD, WARN: TIGHT, BEHIND: BAD}.get(v.status, GOOD)
