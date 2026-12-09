@@ -73,13 +73,12 @@ class RunTest(unittest.TestCase):
 
     def test_lap_flash(self):
         t = TTTracker()
-        drive(t, STAFF - 900, {}, until=2.1)   # each lap 0.3 s under the staff pace
+        drive(t, STAFF - 900, {}, until=2.1)   # on pace for 0.9 s under the staff ghost
         seq, text, status = t.flash
         self.assertEqual(seq, 1)
         self.assertTrue(text.startswith("Lap 1 0:"), text)
-        self.assertAlmostEqual(float(text.split()[-1].replace("−", "-")), -0.30, delta=0.02)
+        self.assertAlmostEqual(float(text.split()[-1].replace("−", "+").replace("+", "", 1)), 0.90, delta=0.06)
         self.assertEqual(status, OK)
-        self.assertEqual(build(snap(race_completion=2.1, race_timer=1), t).cup[0][0], "ok")
 
     def test_finish(self):
         t, hud = TTTracker(), HudModel()
@@ -99,7 +98,7 @@ class RunTest(unittest.TestCase):
         v = build(s, t)
         from mkw_star_tracker.timetrials import fmt
         self.assertEqual((v.headline, v.sub), (fmt(STAFF - 500), "beat staff"))
-        self.assertEqual([c[0] for c in v.cup[:3]], ["ok", "ok", "ok"])
+        self.assertEqual(len(t.laps), 3)
         t.update(snap(stage=3, race_timer=0, race_completion=4.0, finished=True), {})
         self.assertEqual(t.final_ms, STAFF - 500)   # the result stays on the results screen
 
@@ -115,7 +114,7 @@ class RunTest(unittest.TestCase):
         hud = HudModel()
         v = drive(TTTracker(), STAFF - 1000, {}, until=1.6, hud=hud)
         h = hud.update(v, 100.0)
-        self.assertEqual((h.mode, h.word, h.state), (RACE, "spare", GOOD))
+        self.assertEqual((h.mode, h.word, h.state, h.cup), (RACE, "spare", GOOD, ()))
         self.assertAlmostEqual(float(h.number), 1.0, delta=0.05)
 
     def test_restart_resets(self):

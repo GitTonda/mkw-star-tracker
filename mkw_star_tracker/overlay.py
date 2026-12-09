@@ -500,10 +500,11 @@ class Overlay:
                 self._wipe(color)
             else:
                 c.itemconfigure("block", fill=color)
-        for i, mark in enumerate(hud.cup):
+        for i in range(4):  # no marks at all (a Time Trial): hide them
+            mark = hud.cup[i] if i < len(hud.cup) else None
             fill = style.GOLD if mark == "ok" else style.BAD if mark == "x" else ""
             outline = style.GOLD if mark == "now" else ("" if fill else style.INK_3)
-            c.itemconfigure(f"cup{i}", fill=fill, outline=outline)
+            c.itemconfigure(f"cup{i}", fill=fill, outline=outline, state="hidden" if mark is None else "normal")
         # details under the row (double-click)
         c.itemconfigure("details", text=details, state="normal" if details else "hidden")
         dh = 0

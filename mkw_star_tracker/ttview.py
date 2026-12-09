@@ -53,7 +53,6 @@ class TTTracker:
         self.pace = PaceTracker()
         self.best_ms: int | None = None   # the save's best when this run started
         self.laps: list[float] = []       # frame at each lap line crossed (interpolated)
-        self.lap_ok: list[bool] = []      # each lap faster than the pace the target needs
         self.flash = (0, "", "")          # (sequence, text, status): a new sequence is a new flash
         self._seq = 0
         self._prev: tuple[int, float] | None = None
@@ -62,7 +61,7 @@ class TTTracker:
     def _reset(self, key, best_ms) -> None:
         self.key, self.best_ms = key, best_ms
         self.pace.reset()
-        self.laps, self.lap_ok, self._prev, self.final_ms = [], [], None, 0
+        self.laps, self._prev, self.final_ms = [], None, 0
 
     def _flash(self, text: str, status: str) -> None:
         self._seq += 1
@@ -106,16 +105,22 @@ class TTTracker:
             self._flash(flash, status)
 
     def _lap(self, frame: float, laps: int) -> None:
+        """A lap line crossed: flash the lap time and, like the big number, the seconds to spare
+        against the target at that point (lap 1 alone would look slow: it has the standing start)."""
         n = len(self.laps)
         start = self.laps[-1] if self.laps else 0.0
         self.laps.append(frame)
+        if n + 1 >= laps:  # the last lap is told by the finish
+            return
         lap_ms = round((frame - start) / FPS * 1000)
         _, goal_ms, _ = target(self.key, self.best_ms)
-        need_ms = (goal_ms - start / FPS * 1000) / (laps - n) if goal_ms else 0
-        delta = (lap_ms - need_ms) / 1000
-        self.lap_ok.append(delta <= 0)
-        if n + 1 < laps:  # the last lap is told by the finish
-            self._flash(f"Lap {n + 1} {fmt(lap_ms)} {signed_s(delta)}", OK if delta <= 0 else BEHIND)
+        proj = self.pace.project(round(frame), n + 2.0, laps) if goal_ms else None
+        if proj is None:
+            self._flash(f"Lap {n + 1} {fmt(lap_ms)}", OK)
+            return
+        slack = (goal_ms - round(proj / FPS * 1000)) / 1000
+        self._flash(f"Lap {n + 1} {fmt(lap_ms)} {signed_s(slack)}",
+                    OK if slack >= TIGHT_S else WARN if slack > -TIGHT_S else BEHIND)
 
 
 def build(s: Snapshot, t: TTTracker, source: str = "") -> View:
@@ -126,12 +131,6 @@ def build(s: Snapshot, t: TTTracker, source: str = "") -> View:
     v.finished = s.finished
     v.live = s.stage in (1, 2) and not s.finished
     v.tt_flash = t.flash
-    laps = max(1, min(s.lap_count, 4))
-    marks = [("ok" if ok else "fail", "") for ok in t.lap_ok[:laps]]
-    if len(marks) < laps and not s.finished:
-        marks.append(("current", ""))
-    v.cup = (marks + [("pending", "")] * 4)[:4]
-
     tname, goal_ms, _ = target(s.course_id, t.best_ms)
     v.tt_target = f"{tname} {fmt(goal_ms)}" if goal_ms else ""
     if s.finished and t.final_ms:

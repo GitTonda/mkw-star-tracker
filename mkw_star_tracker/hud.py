@@ -115,7 +115,7 @@ class HudModel:
             if text:
                 self._set_flash(text, "tt", 0, STATE.get(status, GOOD), now)
         self._finished = v.finished
-        cup = tuple(CUP_MARK.get(s, "") for s, _ in v.cup[:4])
+        cup = ()   # no cup in a Time Trial: the marks stay hidden
         flash = self._flash if now < self._flash_until else ""
         state = STATE.get(v.status, GOOD)
         if v.finished and v.headline:
