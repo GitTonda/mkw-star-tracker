@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.3
+
+- **Overlay in Time Trials.** While you race, it shows how many seconds you're ahead of or behind your next target on that course (staff ghost, the time that unlocks the expert ghost, the expert ghost, then the world record), from your projected finish. Each lap flashes its time and how it compares with the pace you need, and how far ahead or behind the target you are at that point. At the finish it shows your time and what it achieved: new best, staff beaten, expert unlocked and so on.
+
 ## 1.6.2
 
 - Fix: Time Trial times on most courses still showed up on the wrong one (a GCN Peach Beach time appeared as DS Desert Hills, marked faster than the world record). The save uses the game's own course numbering for them; Star Tracker now reads it that way.

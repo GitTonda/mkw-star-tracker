@@ -12,6 +12,7 @@ HIDDEN, RACE, RESULT = "hidden", "race", "result"
 BEST = ("3 stars", "2 stars", "1 star", "rank A", "rank B", "rank C", "rank D", "rank E")
 FLASH_NAME = {"Walls": "Wall", "Hits": "Hit", "Falls": "Fall", "Off-road": "Off-road"}
 CUP_MARK = {"ok": "ok", "fail": "x", "current": "now"}
+STATE = {OK: GOOD, WARN: TIGHT, BEHIND: BAD, DONE: GOLD}
 
 
 @dataclass(frozen=True)
@@ -49,6 +50,7 @@ class HudModel:
         self._shown = Hud()          # the last race hud: kept through loading screens
         self._state = None           # the colour on screen, and one waiting to be confirmed
         self._next_state, self._next_since = None, 0.0
+        self._tt_seq = 0             # the Time Trial flash already shown
 
     def update(self, v: View, now: float) -> Hud:
         if not v.header:  # loading screens, menus: keep what was there (the app hides it in menus)
@@ -77,6 +79,9 @@ class HudModel:
         race = (v.header, v.course_id)
         if race != self._race:  # a new race: nothing to compare with yet
             self._race, self._losses, self._finished, self._flash_until = race, dict(v.losses), v.finished, 0.0
+            self._tt_seq = v.tt_flash[0]
+        if v.tt:
+            return self._tt(v, now)
         else:
             self._watch_losses(v, now)
             if v.finished and not self._finished:
@@ -101,6 +106,21 @@ class HudModel:
         state = {OK: GOOD, WARN: TIGHT, BEHIND: BAD}.get(v.status, GOOD)
         return Hud(RACE, signed(v.margin), "spare" if v.margin >= 0 else "short", state, cup, flash, fstate,
                    sub, sub_bad)
+
+    def _tt(self, v: View, now: float) -> Hud:
+        """A Time Trial: seconds to spare against the next target, a flash per lap, the result."""
+        seq, text, status = v.tt_flash
+        if seq != self._tt_seq:
+            self._tt_seq = seq
+            if text:
+                self._set_flash(text, "tt", 0, STATE.get(status, GOOD), now)
+        self._finished = v.finished
+        cup = ()   # no cup in a Time Trial: the marks stay hidden
+        flash = self._flash if now < self._flash_until else ""
+        state = STATE.get(v.status, GOOD)
+        if v.finished and v.headline:
+            return Hud(RESULT, v.headline, v.headline_label, state, cup, flash, self._flash_state, v.sub, state == BAD)
+        return Hud(RACE, v.headline, v.headline_label, state, cup, flash, self._flash_state, v.sub)
 
     def _watch_losses(self, v: View, now: float) -> None:
         cur = dict(v.losses)
