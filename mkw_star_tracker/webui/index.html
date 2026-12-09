@@ -1096,7 +1096,9 @@ function settingsHTML() {
       <div class="acts"><button class="btn ghost" data-move-open>Move your save</button></div></div>
     <div class="group"><h3>Help</h3><p class="note">Star Tracker ${esc(a.version || u.version || "")}${u.kind === "source" ? " (running from source)" : ""}</p>
       <div class="acts"><button class="btn ghost" data-copy-diag>Copy diagnostics</button><button class="btn ghost" data-open="issue">Report a problem</button><button class="btn ghost" data-open="data">Open data folder</button></div>
-      <p class="note">Diagnostics are the app and system versions and what Star Tracker can see of Dolphin. No names, friend codes or file paths.</p></div>`;
+      <p class="note">Diagnostics are the app and system versions and what Star Tracker can see of Dolphin. No names, friend codes or file paths.</p></div>
+    <div class="group"><h3>Support Star Tracker</h3><p class="note">Star Tracker is free and stays free. If it helped you get those stars, you can buy me a coffee on Ko-fi.</p>
+      <div class="acts"><button class="btn ghost" data-open="support">Support on Ko-fi</button></div></div>`;
 }
 function renderSettings() {
   const d = $("settings");
