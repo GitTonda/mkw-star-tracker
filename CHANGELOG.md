@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.6.3
 
 - **Overlay in Time Trials.** While you race, it shows how many seconds you're ahead of or behind your next target on that course (staff ghost, the time that unlocks the expert ghost, the expert ghost, then the world record), from your projected finish. Each lap flashes its time and how it compares with the pace you need, and how far ahead or behind the target you are at that point. At the finish it shows your time and what it achieved: new best, staff beaten, expert unlocked and so on.
 
