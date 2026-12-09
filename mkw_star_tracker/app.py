@@ -24,7 +24,7 @@ import urllib.request
 import webbrowser
 from pathlib import Path
 
-from . import REPO, __version__, config, savefile, updater
+from . import KOFI, REPO, __version__, config, savefile, updater
 from .history import History, Recorder
 from .krt import course_name
 from .overlay import Overlay, _import_tk, open_root
@@ -369,6 +369,8 @@ class App:
             webbrowser.open(f"https://github.com/{REPO}/issues/new?{q}")
         elif what == "help":
             webbrowser.open(f"https://github.com/{REPO}#readme")
+        elif what == "support":
+            webbrowser.open(KOFI)
 
     # ---------- move your save to another PC ----------
     def _transfer_state(self) -> dict:

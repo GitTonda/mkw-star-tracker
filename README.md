@@ -73,6 +73,9 @@ No. It reads the game's memory about 10 times a second without pausing it, at lo
 **Something's wrong.**
 Open **Settings → Report a problem**. It opens a GitHub issue with your app and system versions filled in (no names, friend codes or file paths). Or press **Copy diagnostics** and send that to whoever gave you the app.
 
+## Support
+Star Tracker is free. If you like it, you can [buy me a coffee on Ko-fi](https://ko-fi.com/tonders), also from **Settings → Support on Ko-fi**.
+
 ## More
 - [How it works](docs/how-it-works.md): how the game scores a cup, what every part of the overlay means, window manager rules, the command line.
 - [Maintaining](docs/maintaining.md): running from source and making a release.
