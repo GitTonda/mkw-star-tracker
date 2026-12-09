@@ -216,6 +216,9 @@ class View:
     race: int = 0                     # 1-4
     finished: bool = False            # this race is over (results screen)
     gone: bool = False                # 3 stars can't happen any more this cup
+    tt: bool = False                  # a Time Trial (ttview): slack_s against tt_target
+    tt_target: str = ""               # "expert 1:33.702"
+    tt_flash: tuple = (0, "", "")     # (sequence, text, status): a new sequence flashes once
 
     @property
     def banner(self) -> str:
@@ -367,6 +370,9 @@ class Session:
         self.game_id = ""
         self.speed = SpeedMeter()  # how fast the game really runs, race by race
         self.speeds: list[tuple] = []  # finished races: (course_id, race_number, Speed), drained by the app
+        from . import ttview
+        self.tt = ttview.TTTracker()
+        self.tt_best: dict[int, int] = {}  # course id -> best Time Trial ms from the save, set by the app
 
     def poll(self) -> View:
         d = self.dolphin
@@ -382,6 +388,11 @@ class Session:
             if not self.game_id.strip():  # the ID is blank until the game has booted
                 self._read_game_id()
             snap = self.game.snapshot()
+            region = REGION_NAMES.get(snap.game_id, snap.game_id)
+            if snap.in_tt:  # Time Trials leave the Grand Prix cup alone
+                from . import ttview
+                self.tt.update(snap, self.tt_best)
+                return ttview.build(snap, self.tt, f"{region}, pid {d.pid}, {d.method}")
             self.tracker.update(snap)
             self._measure(snap)
             events = self.tracker.drain_events()
@@ -393,7 +404,6 @@ class Session:
                     _log.exception("could not save race history")
             if self.tracker.input_bonus is not None and not self._manual_input:
                 self.game.wii_wheel, self.game.auto_drift = INPUT_BONUSES[self.tracker.input_bonus]
-            region = REGION_NAMES.get(snap.game_id, snap.game_id)
             return build_view(snap, self.tracker, f"{region}, pid {d.pid}, {d.method}")
         except InvalidPointer:
             self.game.invalidate()

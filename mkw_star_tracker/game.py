@@ -30,7 +30,7 @@ P_GP_SCORE = 0xDA        # GP points so far
 P_STAR_RANK_SCORE = 0xDE # hidden score so far (s16)
 # RaceConfig::Settings
 S_COURSE, S_CLASS, S_MODE, S_CUP, S_RACE_NUM, S_LAPS, S_FLAGS = 0x00, 0x04, 0x08, 0x20, 0x24, 0x25, 0x28
-MODE_GP = 0
+MODE_GP, MODE_TT, MODE_GHOST = 0, 2, 5   # RaceConfig mode: Grand Prix, Time Trial, ghost race (Pulsar Identifiers.hpp)
 FLAG_MIRROR = 1
 
 # RaceManager
@@ -39,6 +39,9 @@ STAGE_NAMES = ("intro", "countdown", "race", "finished")
 # RaceManagerPlayer
 RMP_COMPLETION, RMP_POSITION, RMP_FRAMES, RMP_FIRST, RMP_FLAGS = 0x0C, 0x20, 0x2C, 0x30, 0x38
 RMP_FLAG_FINISHED = 0x2
+RMP_FINISH_TIME = 0x40   # Timer* (Pulsar RaceInfo.hpp)
+# Timer: vtable, u16 minutes @0x4, u8 seconds @0x6, u16 milliseconds @0x8, bool active @0xA
+T_MIN, T_SEC, T_MS, T_ACTIVE = 0x4, 0x6, 0x8, 0xA
 
 # KartObjectManager -> KartObject -> KartSettings -> GpStats / RaceStats
 KOM_OBJECTS = 0x20
@@ -55,6 +58,7 @@ KO_POINTERS, KP_BODY, KB_DYNAMICS, VD_POSITION = 0x1C, 0x08, 0x90, 0x18
 class Snapshot:
     game_id: str
     in_gp: bool = False
+    in_tt: bool = False     # a Time Trial (no cup, no points; in_gp stays False)
     player_idx: int = 0
     course_id: int = -1
     engine_class: int = -1
@@ -71,6 +75,7 @@ class Snapshot:
     gp_rank_score: int = 0  # cumulative hidden score, from the game
     stats: RaceStats = field(default_factory=RaceStats)
     pos: tuple[float, float, float] | None = None  # the kart in course space (x, y up, z), when readable
+    finish_ms: int = 0      # the game's own finish time, once finished (Time Trials)
 
 
 class Game:
@@ -109,15 +114,30 @@ class Game:
         rm = d.ptr(RACE_MANAGER[gid])
         rmp = d.ptr(d.ptr(rm + RM_PLAYERS) + idx * 4)
         ko = d.ptr(d.ptr(d.ptr(KART_OBJ_MGR[gid]) + KOM_OBJECTS) + idx * 4)
-        ks = d.ptr(ko + KO_SETTINGS)
-        gp = d.ptr(ks + KS_GP_STATS)
-        rs = d.ptr(ks + KS_RACE_STATS)
+        try:  # race counters: the GP needs them, a Time Trial does without
+            ks = d.ptr(ko + KO_SETTINGS)
+            gp, rs = d.ptr(ks + KS_GP_STATS), d.ptr(ks + KS_RACE_STATS)
+        except InvalidPointer:
+            gp = rs = None
         mp = rc + RC_MENU_SCENARIO + SCN_PLAYERS + idx * SCN_PLAYER_SIZE
         try:  # the kart's position is extra: a race is still tracked without it
             dyn = d.ptr(d.ptr(ko + KO_POINTERS + KP_BODY) + KB_DYNAMICS) + VD_POSITION
         except InvalidPointer:
             dyn = None
         return idx, rm, rmp, gp, rs, mp, dyn
+
+    def _timer_ms(self, addr: int) -> int:
+        """A game Timer as milliseconds, or 0 if it isn't readable or not set."""
+        if not addr:
+            return 0
+        try:
+            t = self.d.read(addr, 0xC)
+        except InvalidPointer:
+            return 0
+        m, s, ms = struct.unpack_from(">H", t, T_MIN)[0], t[T_SEC], struct.unpack_from(">H", t, T_MS)[0]
+        if not t[T_ACTIVE] or s >= 60 or ms >= 1000 or m >= 10:
+            return 0
+        return (m * 60 + s) * 1000 + ms
 
     def snapshot(self) -> Snapshot:
         d = self.d
@@ -133,10 +153,11 @@ class Game:
         rc = d.ptr(RACE_CONFIG[gid])
         st = d.read(rc + RC_RACE_SCENARIO + SCN_SETTINGS, 0x2C)
         course, eclass, mode = struct.unpack_from(">III", st, S_COURSE)
-        if mode != MODE_GP:
+        if mode not in (MODE_GP, MODE_TT, MODE_GHOST):
             self.invalidate()
             return snap
-        snap.in_gp = True
+        tt = mode != MODE_GP   # a ghost race is a Time Trial against someone's ghost
+        snap.in_gp, snap.in_tt = not tt, tt
         snap.course_id, snap.engine_class = course, eclass
         snap.cup_id = struct.unpack_from(">I", st, S_CUP)[0]
         snap.race_number, laps = st[S_RACE_NUM], st[S_LAPS]
@@ -154,20 +175,28 @@ class Game:
         idx, rm, rmp, gp, rs, mp, dyn = self._chain
         snap.player_idx = idx
 
-        menu = d.read(mp + P_GP_SCORE, 6)          # 0xDA..0xDF
-        snap.gp_points = struct.unpack_from(">H", menu, 0)[0]
-        snap.gp_rank_score = struct.unpack_from(">h", menu, P_STAR_RANK_SCORE - P_GP_SCORE)[0]
+        if not tt:
+            menu = d.read(mp + P_GP_SCORE, 6)          # 0xDA..0xDF
+            snap.gp_points = struct.unpack_from(">H", menu, 0)[0]
+            snap.gp_rank_score = struct.unpack_from(">h", menu, P_STAR_RANK_SCORE - P_GP_SCORE)[0]
 
         rmb = d.read(rm + RM_TIMER, 0xC)            # timer .. stage
         snap.race_timer = struct.unpack_from(">I", rmb, 0)[0]
         snap.stage = struct.unpack_from(">I", rmb, RM_STAGE - RM_TIMER)[0]
 
-        p = d.read(rmp, 0x3C)
+        p = d.read(rmp, 0x44)
         snap.race_completion = struct.unpack_from(">f", p, RMP_COMPLETION)[0]
         snap.position = p[RMP_POSITION]
         frames, first = struct.unpack_from(">II", p, RMP_FRAMES)
         snap.finished = bool(struct.unpack_from(">I", p, RMP_FLAGS)[0] & RMP_FLAG_FINISHED)
+        if tt and snap.finished:
+            snap.finish_ms = self._timer_ms(struct.unpack_from(">I", p, RMP_FINISH_TIME)[0])
 
+        if gp is None:
+            if not tt:
+                raise InvalidPointer(0)
+            snap.stats = RaceStats(frames=frames)
+            return self._position(snap, dyn)
         g = d.read(gp, 0x1A)
         mts, offroad, walls, objs, oob = struct.unpack_from(">IIIII", g, GP_MTS)
         item_hits = struct.unpack_from(">I", d.read(rs + RS_ITEM_HITS, 4), 0)[0]
@@ -185,8 +214,11 @@ class Game:
             wii_wheel=self.wii_wheel,
             auto_drift=self.auto_drift,
         )
+        return self._position(snap, dyn)
+
+    def _position(self, snap: Snapshot, dyn) -> Snapshot:
         if dyn is not None:
-            x, y, z = struct.unpack(">fff", d.read(dyn, 12))
+            x, y, z = struct.unpack(">fff", self.d.read(dyn, 12))
             if all(abs(v) < 1e6 for v in (x, y, z)) and (x or z):  # NaN fails this too
                 snap.pos = (x, y, z)
         return snap

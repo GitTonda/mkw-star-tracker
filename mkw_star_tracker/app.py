@@ -598,8 +598,10 @@ class App:
         if save and save.licenses:
             self.license_slot = max(0, min(self.license_slot, len(save.licenses) - 1))
             lic = save.licenses[self.license_slot]
+            self.session.tt_best = {t.course: t.ms for t in lic.time_trials}  # what a Time Trial run has to beat
+        gp = bool(v.header) and not v.tt
         state = {
-            "dolphin": "racing" if v.header else ("connected" if d.hooked else "waiting"),
+            "dolphin": "racing" if gp else ("connected" if d.hooked else "waiting"),
             "window": self.window_kind,
             "settings": {"auto_overlay": bool(self.cfg.get("auto_overlay", True)),
                          "update_checks": bool(self.cfg.get("update_checks", True))},
@@ -607,7 +609,10 @@ class App:
             "licenses": [{"slot": i, "name": l.name} for i, l in enumerate(save.licenses)] if save else [],
             "slot": self.license_slot,
             "license": self._license(lic) if lic else None,
-            "live": self._live(v) if v.header else None,
+            "live": self._live(v) if gp else None,
+            "tt_live": {"course": v.course, "course_id": v.course_id, "headline": v.headline, "label": v.headline_label,
+                        "sub": v.sub, "status": v.status, "slack": v.slack_s, "pace": v.pace, "target": v.tt_target,
+                        "finished": v.finished} if v.tt else None,
         }
         hist, courses = self._history()
         state["history"], state["courses"] = hist, courses

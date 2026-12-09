@@ -29,8 +29,8 @@ from .view import Session, View
 
 log = logging.getLogger(__name__)
 STATE_COLOR = {GOOD: style.GOOD, TIGHT: style.TIGHT, BAD: style.BAD, GOLD: style.GOLD}
-WORDS = ("spare", "short", "finish by", "secured", "missed", "cup", "waiting")   # the label's top line
-SUBS = ("race 4", "best 2 stars", "best rank E", "3 stars")                         # its small second line  # widest sets the plate width
+WORDS = ("spare", "short", "finish by", "secured", "missed", "cup", "waiting", "target", "new best", "slower")   # the label's top line
+SUBS = ("race 4", "best 2 stars", "best rank E", "3 stars", "vs expert unlock", "unlocked expert")                         # its small second line  # widest sets the plate width
 # Base sizes in pixels at scale 1 (u() scales them)
 H, SLANT, INSET, BLOCK, PAD, GAP, CUP_W, CUP_H, CUP_GAP = 40, 4, 7, 6, 12, 6, 7, 15, 4
 
