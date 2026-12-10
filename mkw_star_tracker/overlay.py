@@ -21,15 +21,14 @@ import subprocess
 import sys
 import time
 
-from . import config, gamewin, style
+from . import config, gamewin, overlaycfg, style
 from .hud import BAD, GOLD, GOOD, HIDDEN, RACE, RESULT, TIGHT, Hud, HudModel
 from .overlay_win import (APP_ID, HYPRLAND, _import_tk, _win_hwnd, _win_user32, adopt_old_position,  # noqa: F401
                           anchor_on, open_root, position, win_map_quietly, win_raise)
 from .view import Session, View
 
 log = logging.getLogger(__name__)
-STATE_COLOR = {GOOD: style.GOOD, TIGHT: style.TIGHT, BAD: style.BAD, GOLD: style.GOLD}
-WORDS = ("spare", "short", "finish by", "secured", "missed", "cup", "waiting", "target", "new best", "slower")   # the label's top line
+WORDS = ("pace", "spare", "short", "finish by", "secured", "missed", "cup", "waiting", "target", "new best", "slower")   # the label's top line
 SUBS = ("race 4", "best 2 stars", "best rank E", "3 stars", "vs expert unlock", "unlocked expert")                         # its small second line  # widest sets the plate width
 # Base sizes in pixels at scale 1 (u() scales them)
 H, SLANT, INSET, BLOCK, PAD, GAP, CUP_W, CUP_H, CUP_GAP = 40, 4, 7, 6, 12, 6, 7, 15, 4
@@ -60,7 +59,9 @@ class Overlay:
             root.attributes("-topmost", True)
         except tk.TclError:
             pass
-        self.bg = style.PLATE  # a solid window everywhere: see _layout
+        self.opts = overlaycfg.resolve(self.cfg)
+        self.C = Colors(self.opts["palette"])
+        self.bg = self.C.PLATE  # a solid window everywhere: see _layout
         root.configure(bg=self.bg)
         self.dpi = 1.0
         if sys.platform == "win32":  # fonts grow with DPI on their own; pixel sizes follow them
@@ -77,13 +78,14 @@ class Overlay:
         if self.cfg.get("manual_pos") and not self.cfg.get("anchor"):
             root.geometry(f"+{int(self.cfg['x'])}+{int(self.cfg['y'])}")
 
-        cond = _family(tkfont.families(root), style.COND)
-        sans = _family(tkfont.families(root), style.SANS)
+        self._cond = cond = _family(tkfont.families(root), style.COND)
+        self._sans = sans = _family(tkfont.families(root), style.SANS)
         self.f_num = tkfont.Font(root, family=cond, weight="bold", slant="italic")
         self.f_word = tkfont.Font(root, family=cond, slant="italic")
         self.f_flash = tkfont.Font(root, family=cond, weight="bold", slant="italic")
         self.f_sub = tkfont.Font(root, family=cond, slant="italic")
         self.f_small = tkfont.Font(root, family=sans)
+        self._apply_fonts()
         self._apply_scale()
 
         self.canvas = c = tk.Canvas(root, bg=self.bg, highlightthickness=0, bd=0)
@@ -119,7 +121,7 @@ class Overlay:
         if managed:
             root.bind("<Configure>", self._wm_resized)
 
-        self.model = HudModel()
+        self.model = HudModel(self.opts)
         self.hud = Hud()
         self._view = View()
         self._last = None          # what's drawn: (hud, details); None forces a full layout
@@ -172,6 +174,27 @@ class Overlay:
         self.cfg["alpha"] = max(0.3, min(1.0, self.cfg["alpha"] + d))
         self._set_alpha()
         config.save(self.cfg)
+
+    def apply_options(self, opts: dict | None = None) -> None:
+        """New overlay options (overlaycfg): colours, fonts, shape, what to show. Redraws."""
+        self.opts = opts or overlaycfg.resolve(self.cfg)
+        self.C = Colors(self.opts["palette"])
+        self.bg = self.C.PLATE
+        self.root.configure(bg=self.bg)
+        self.canvas.configure(bg=self.bg)
+        self.model.configure(self.opts)
+        self._apply_fonts()
+        self._apply_scale()
+        self._set_alpha()
+        self._num_need = self._flash_need = 0
+        self._last = self._size = None
+        self.draw(self.hud, self._view)
+
+    def _apply_fonts(self) -> None:
+        fam = self._sans if self.opts["font"] == "sans" else self._cond
+        slant = "roman" if self.opts["font"] == "sans" else "italic"
+        for f in (self.f_num, self.f_word, self.f_flash, self.f_sub):
+            f.configure(family=fam, slant=slant)
 
     def toggle_expanded(self) -> None:
         self.cfg["expanded"] = not self.cfg["expanded"]
@@ -412,46 +435,73 @@ class Overlay:
         The plate is a rectangle on purpose: Tk can't make part of a window see-through on
         Linux, and on Windows the see-through colour trick makes it a layered window that's
         composited over the game on every frame. The slant lives inside: the state bar, the
-        cup marks and the flash, inset so rounded window corners never clip them."""
-        c, u = self.canvas, self.u
+        cup marks and the flash, inset so rounded window corners never clip them.
+        Three shapes (overlay options): standard [▮ +34 SPARE ▮▮▯▯], compact [▮ +34] and
+        stacked (the word under the number). All make the same shapes, so draw() is shared."""
+        c, u, o, C = self.canvas, self.u, self.opts, self.C
         c.delete("all")
-        h, k = u(H), u(SLANT)
+        shape = o["shape"]
+        k, block = u(o["slant"]), u(o["block_w"])
         self._num_w = max(self.f_num.measure("−888"), self._num_need)
         label_w = max(max(self.f_word.measure(w.upper()) for w in WORDS),
                       max(self.f_sub.measure(w.upper()) for w in SUBS))
         x_bar = u(INSET)
-        x_num = x_bar + u(BLOCK) + k + u(8) + self._num_w    # the number's right edge
-        x_word = x_num + u(7)
-        x_cup = x_word + label_w + u(12)
-        w = x_cup + 4 * u(CUP_W) + 3 * u(CUP_GAP) + k + u(PAD)
+        x_num = x_bar + block + k + u(8) + self._num_w    # the number's right edge
+        cups_w = 4 * u(CUP_W) + 3 * u(CUP_GAP)
+        show_cup = o["show_cup"] and shape != "compact"
+        show_label = (o["show_word"] or o["show_sub"]) and shape != "compact"
+        h = u(H)
+        num_y = h // 2
+        if shape == "stacked":
+            x_word = x_bar + block + k + u(8)
+            x_cup = x_num + u(10)
+            h = u(H) + (u(28) if show_label else 0)
+            num_y = u(H) // 2 + u(1)
+            self._wy = u(H) + u(6)
+            w = max(x_cup + (cups_w if show_cup else 0), x_word + (label_w if show_label else 0)) + k + u(PAD)
+            flash_a = x_bar + block + k + u(2)
+        else:
+            x_word = x_num + u(7)
+            x_cup = x_word + (label_w + u(12) if show_label else 0)
+            self._wy = h // 2
+            w = (x_cup + cups_w if show_cup else x_cup) + k + u(PAD)
+            flash_a = x_word - u(4) if shape == "standard" else x_bar + block + k + u(2)
         # a flash covers the word and cup marks for two seconds: make sure the longest fits
-        w = max(w, x_word - u(4) + self._flash_need + 2 * u(10) + k + u(INSET))
+        w = max(w, flash_a + self._flash_need + 2 * u(10) + k + u(INSET))
         self._row_w, self._row_h = w, h
-        self._flash_area = (x_word - u(4), w - u(INSET))
+        self._flash_area = (flash_a, w - u(INSET))
         top, bot = u(INSET), h - u(INSET)
-        c.create_rectangle(0, 0, w - 1, h - 1, fill=style.PLATE, outline=style.LINE, tags=("row", "plate"))
-        c.create_polygon(x_bar + k, top, x_bar + k + u(BLOCK), top, x_bar + u(BLOCK), bot, x_bar, bot,
-                         fill=style.GOOD, outline="", tags=("row", "block"))
-        c.create_rectangle(0, 0, 0, 0, fill=style.GOOD, outline="", state="hidden", tags=("row", "wipe"))
+        c.create_rectangle(0, 0, w - 1, h - 1, fill=C.PLATE, outline=C.LINE if o["border"] else C.PLATE,
+                           tags=("row", "plate"))
+        c.create_polygon(x_bar + k, top, x_bar + k + block, top, x_bar + block, bot, x_bar, bot,
+                         fill=C.GOOD, outline="", tags=("row", "block"))
+        c.create_rectangle(0, 0, 0, 0, fill=C.GOOD, outline="", state="hidden", tags=("row", "wipe"))
         self._x_num = x_num
-        c.create_text(x_num, h // 2, anchor="e", font=self.f_num, fill=style.INK, tags=("row", "num"))
-        c.create_polygon(0, 0, 0, 0, fill=style.GOLD, outline="", state="hidden", tags=("row", "numstar"))
-        c.create_text(x_word, h // 2 + u(1), anchor="w", font=self.f_word, fill=style.INK_2, tags=("row", "word"))
-        c.create_text(x_word, h // 2 + u(8), anchor="w", font=self.f_sub, fill=style.INK_3, state="hidden", tags=("row", "sub"))
-        cy, t, s3 = h // 2, u(CUP_H) // 2, u(3)
+        c.create_text(x_num, num_y, anchor="e", font=self.f_num, fill=C.INK, tags=("row", "num"))
+        c.create_polygon(0, 0, 0, 0, fill=C.GOLD, outline="", state="hidden", tags=("row", "numstar"))
+        self._num_y = num_y
+        label_state = "normal" if show_label else "hidden"
+        c.create_text(x_word, self._wy + u(1), anchor="w", font=self.f_word, fill=C.INK_2, state=label_state,
+                      tags=("row", "word"))
+        c.create_text(x_word, self._wy + u(8), anchor="w", font=self.f_sub, fill=C.INK_3, state="hidden",
+                      tags=("row", "sub"))
+        self._show_label = show_label
+        cy, t, s3 = num_y, u(CUP_H) // 2, u(3) if o["slant"] else 0
         for i in range(4):
             x0 = x_cup + i * (u(CUP_W) + u(CUP_GAP))
             c.create_polygon(x0 + s3, cy - t, x0 + s3 + u(CUP_W), cy - t, x0 + u(CUP_W), cy + t, x0, cy + t,
-                             fill="", outline=style.INK_3, width=max(1, u(1.4)), tags=("row", f"cup{i}"))
-        c.create_polygon(0, 0, 0, 0, 0, 0, 0, 0, fill=style.BAD, outline="", state="hidden", tags=("row", "flashbg"))
+                             fill="", outline=C.INK_3, width=max(1, u(1.4)),
+                             state="normal" if show_cup else "hidden", tags=("row", f"cup{i}"))
+        self._show_cup = show_cup
+        c.create_polygon(0, 0, 0, 0, 0, 0, 0, 0, fill=C.BAD, outline="", state="hidden", tags=("row", "flashbg"))
         c.create_text(0, h // 2, anchor="w", font=self.f_flash, fill="#FFFFFF", state="hidden", tags=("row", "flash"))
-        c.create_rectangle(0, h, w, h, fill=style.PLATE, outline=style.LINE, state="hidden", tags=("detailsbg",))
-        c.create_text(u(12), h + u(8), anchor="nw", font=self.f_small, fill=style.INK_2, width=w - u(24),
+        c.create_rectangle(0, h, w, h, fill=C.PLATE, outline=C.LINE, state="hidden", tags=("detailsbg",))
+        c.create_text(u(12), h + u(8), anchor="nw", font=self.f_small, fill=C.INK_2, width=w - u(24),
                       state="hidden", tags=("details",))
         g = u(12)
         for i in range(3):
             d = u(3) + i * u(3)
-            c.create_line(w - u(5) - d, h - u(4), w - u(5), h - u(4) - d, fill=style.INK_3,
+            c.create_line(w - u(5) - d, h - u(4), w - u(5), h - u(4) - d, fill=C.INK_3,
                           width=max(1, u(1.2)), state="normal" if self._hover else "hidden", tags=("row", "grip"))
         self._grip_box = (w - g - u(6), h - g, w, h)
         self._flash_shown = ""
@@ -472,13 +522,13 @@ class Overlay:
         self._last = key
         self._redraws += 1
         c = self.canvas
-        color = STATE_COLOR.get(hud.state, style.GOOD)
-        num_fill = style.INK if hud.mode == RESULT and hud.state != GOLD else color
+        color = self.C.state.get(hud.state, self.C.GOOD)
+        num_fill = self.C.INK if hud.mode == RESULT and hud.state != GOLD else color
         x, y = self._x_num, c.coords("num")[1]
         if star:  # "1★": the digit, then a drawn star in the same colour
             sw = self._star_w()
             r = sw * 0.42
-            c.coords("numstar", *_star_points(x - r - self.u(1), self._row_h / 2 + self.u(1), r))
+            c.coords("numstar", *_star_points(x - r - self.u(1), self._num_y + self.u(1), r))
             c.itemconfigure("numstar", fill=num_fill, state="normal")
             c.itemconfigure("num", text=digits, fill=num_fill)
             c.coords("num", x - sw, y)
@@ -488,12 +538,12 @@ class Overlay:
             c.coords("num", x, y)
         c.itemconfigure("word", text=hud.word.upper())
         wx = c.coords("word")[0]
-        if hud.sub:  # two lines: the word, and a small line under it
-            c.coords("word", wx, self._row_h // 2 - self.u(5))
-            c.coords("sub", wx, self._row_h // 2 + self.u(8))
-            c.itemconfigure("sub", text=hud.sub.upper(), state="normal", fill=style.BAD if hud.sub_bad else style.INK_3)
+        if hud.sub and self._show_label:  # two lines: the word, and a small line under it
+            c.coords("word", wx, self._wy - self.u(5))
+            c.coords("sub", wx, self._wy + self.u(8))
+            c.itemconfigure("sub", text=hud.sub.upper(), state="normal", fill=self.C.BAD if hud.sub_bad else self.C.INK_3)
         else:
-            c.coords("word", wx, self._row_h // 2 + self.u(1))
+            c.coords("word", wx, self._wy + self.u(1))
             c.itemconfigure("sub", state="hidden")
         if prev is None or prev.state != hud.state:
             if prev is not None and prev.mode == hud.mode == RACE:
@@ -502,9 +552,10 @@ class Overlay:
                 c.itemconfigure("block", fill=color)
         for i in range(4):  # no marks at all (a Time Trial): hide them
             mark = hud.cup[i] if i < len(hud.cup) else None
-            fill = style.GOLD if mark == "ok" else style.BAD if mark == "x" else ""
-            outline = style.GOLD if mark == "now" else ("" if fill else style.INK_3)
-            c.itemconfigure(f"cup{i}", fill=fill, outline=outline, state="hidden" if mark is None else "normal")
+            fill = self.C.GOLD if mark == "ok" else self.C.BAD if mark == "x" else ""
+            outline = self.C.GOLD if mark == "now" else ("" if fill else self.C.INK_3)
+            c.itemconfigure(f"cup{i}", fill=fill, outline=outline,
+                            state="hidden" if mark is None or not self._show_cup else "normal")
         # details under the row (double-click)
         c.itemconfigure("details", text=details, state="normal" if details else "hidden")
         dh = 0
@@ -553,11 +604,12 @@ class Overlay:
         h, k, ins = self._row_h, u(SLANT), u(INSET)
         c.coords("flashbg", a + k, ins, b, ins, b - k, h - ins, a, h - ins)
         c.coords("flash", a + k + u(10), h // 2)
-        dark = state in (GOOD, GOLD)
-        c.itemconfigure("flashbg", fill=style.INK if state == GOOD else style.GOLD if state == GOLD else style.BAD, state="normal")
-        c.itemconfigure("flash", text=text.upper(), fill=style.BG if dark else "#FFFFFF", state="normal")
+        dark = state in (GOOD, GOLD, TIGHT)
+        fill = {GOOD: self.C.INK, GOLD: self.C.GOLD, TIGHT: self.C.TIGHT}.get(state, self.C.BAD)
+        c.itemconfigure("flashbg", fill=fill, state="normal")
+        c.itemconfigure("flash", text=text.upper(), fill=self.C.BG if dark else "#FFFFFF", state="normal")
         c.tag_raise("flashbg"), c.tag_raise("flash")
-        if was:  # already showing (off-road adding up): just the new text, no new slide
+        if was or not self.opts["animations"]:  # already showing (off-road adding up): no new slide
             return
         steps, off = 5, u(18)
         c.move("flashbg", off, 0)
@@ -577,6 +629,10 @@ class Overlay:
         c, u = self.canvas, self.u
         if self._wipe_job:
             self.root.after_cancel(self._wipe_job)
+            self._wipe_job = None
+        if not self.opts["animations"]:
+            c.itemconfigure("block", fill=color)
+            return
         h, w = self._row_h, self._row_w
         steps = 8
 
@@ -641,6 +697,27 @@ class Overlay:
     def run(self) -> None:
         self.tick()
         self.root.mainloop()
+
+
+class Colors:
+    """The palette the overlay draws with (overlaycfg.resolve's "palette"). The two dimmer inks
+    are mixed from ink and plate, so a theme only names seven colours."""
+    def __init__(self, p: dict):
+        self.PLATE, self.LINE, self.INK = p["plate"], p["line"], p["ink"]
+        self.GOOD, self.TIGHT, self.BAD, self.GOLD = p["good"], p["tight"], p["bad"], p["gold"]
+        if (self.INK, self.PLATE) == (style.INK, style.PLATE):  # Delta's own greys
+            self.INK_2, self.INK_3, self.BG = style.INK_2, style.INK_3, style.BG
+        else:
+            self.INK_2, self.INK_3 = _mix(self.INK, self.PLATE, 0.66), _mix(self.INK, self.PLATE, 0.4)
+            self.BG = _mix("#000000", self.PLATE, 0.3)
+        self.state = {GOOD: self.GOOD, TIGHT: self.TIGHT, BAD: self.BAD, GOLD: self.GOLD}
+
+
+def _mix(a: str, b: str, f: float) -> str:
+    """f of colour a over colour b."""
+    ca = [int(a[i:i + 2], 16) for i in (1, 3, 5)]
+    cb = [int(b[i:i + 2], 16) for i in (1, 3, 5)]
+    return "#" + "".join(f"{round(x * f + y * (1 - f)):02X}" for x, y in zip(ca, cb))
 
 
 def _split_star(text: str) -> tuple[str, bool]:

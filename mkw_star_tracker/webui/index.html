@@ -248,6 +248,39 @@ section { display: flex; flex-direction: column; gap: 16px; min-width: 0 }
 .legendbar { margin-top: 10px; max-width: 420px; display: flex; flex-direction: column; gap: 6px }
 .ttnext { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px }
 
+/* overlay: customise, with a live preview of the plate */
+.ovl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 440px); gap: 14px; align-items: start; margin-top: 14px }
+.ovl .stagebox { position: sticky; top: 130px; display: flex; flex-direction: column; gap: 12px }
+.ovstage { background: repeating-linear-gradient(135deg, #1a2030 0 18px, #182030 18px 36px), #1a2030; min-height: 240px; position: relative; overflow: hidden; display: flex; padding: 18px }
+.ovstage.pl-top, .ovstage.pl-custom { justify-content: center; align-items: flex-start }
+.ovstage.pl-top-left { justify-content: flex-start; align-items: flex-start }
+.ovstage.pl-top-right { justify-content: flex-end; align-items: flex-start }
+.ovstage.pl-bottom { justify-content: center; align-items: flex-end }
+.ovp { position: relative; display: flex; align-items: center; flex: none; box-sizing: border-box; overflow: hidden }
+.ovp .blk { align-self: stretch; flex: none }
+.ovp .num { font-weight: 700; line-height: 1; text-align: right; flex: none; white-space: nowrap }
+.ovp .lab { display: flex; flex-direction: column; justify-content: center; line-height: 1.05; text-transform: uppercase; white-space: nowrap }
+.ovp .cups { display: flex; flex: none }
+.ovp .fl { position: absolute; top: 0; bottom: 0; right: 0; display: flex; align-items: center; font-weight: 700; text-transform: uppercase; white-space: nowrap }
+.ovp.anim .fl { animation: ovfl var(--t2) var(--out) }
+@keyframes ovfl { from { transform: translateX(18px); opacity: .3 } }
+.ovctl { display: flex; flex-direction: column; gap: 0 }
+.ovctl .group:first-child { border-top: 0; padding-top: 0 }
+.ovctl .group { padding-bottom: 12px }
+.ovctl label.rng { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; font-size: 14px }
+.ovctl label.rng input { grid-column: 1 / -1; width: 100%; accent-color: var(--gold) }
+.ovctl label.rng output { font: italic 700 14px/1 var(--cond); color: var(--ink-2) }
+.ovctl select, .ovctl input[type=text] { background: var(--plate-2); color: var(--ink); border: 1px solid var(--line); padding: 7px 10px; font: inherit; min-width: 0 }
+.swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px }
+.swatches label { display: flex; align-items: center; gap: 8px; background: var(--plate-2); padding: 5px 8px; font-size: 13px; color: var(--ink-2) }
+.swatches input[type=color] { width: 26px; height: 22px; border: 0; padding: 0; background: none; cursor: pointer; flex: none }
+.swatches button { margin-left: auto; background: none; border: 0; color: var(--ink-3); cursor: pointer; font-size: 12px; padding: 2px }
+.themes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px }
+.themes button { display: flex; align-items: center; gap: 8px; border: 1px solid transparent; background: var(--plate-2); color: var(--ink-2); padding: 8px 10px; cursor: pointer; font: italic 700 13px/1 var(--cond); text-transform: uppercase; letter-spacing: .08em }
+.themes button[aria-pressed="true"] { border-color: var(--ink); color: var(--ink) }
+.themes i { display: flex; gap: 2px } .themes i b { width: 8px; height: 14px; transform: skewX(-15deg) }
+.warn-note { color: var(--tight) }
+@media (max-width: 900px) { .ovl { grid-template-columns: 1fr } .ovl .stagebox { position: static } }
 /* garage: select screens */
 .gtabs { display: flex; gap: 2px; flex-wrap: wrap }
 .picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px }
@@ -435,7 +468,7 @@ dialog.side[open] { animation: sideIn 420ms var(--out) }
     <button class="iconbtn" id="settingsBtn" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.4 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.4-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.2-.8.2-1.2Z"/></svg><span class="dot" id="settingsBadge" hidden></span></button>
   </div>
   <nav class="tabs" id="tabs" aria-label="Sections"><span class="hl" id="tabHl" aria-hidden="true"></span>
-    <a href="#now" class="on">Now</a><a href="#progress">Progress</a><a href="#cups">Cups</a><a href="#courses">Courses</a><a href="#tt">Time trials</a><a href="#garage">Garage</a><a href="#run">Run better</a></nav>
+    <a href="#now" class="on">Now</a><a href="#progress">Progress</a><a href="#cups">Cups</a><a href="#courses">Courses</a><a href="#tt">Time trials</a><a href="#garage">Garage</a><a href="#overlay">Overlay</a><a href="#run">Run better</a></nav>
 </header>
 
 <main id="main">
@@ -450,6 +483,7 @@ dialog.side[open] { animation: sideIn 420ms var(--out) }
   <div class="pg" data-page="courses"><section id="courses"></section><section id="picks"></section></div>
   <div class="pg" data-page="tt"><section id="tt"></section></div>
   <div class="pg" data-page="garage"><section id="garage"></section></div>
+  <div class="pg" data-page="overlay"><section id="overlay"></section></div>
   <div class="pg" data-page="run"><section id="run"></section></div>
 </main>
 <dialog class="side" id="settings" aria-labelledby="settingsTitle"><div class="dlg" id="settingsBody"></div></dialog>
@@ -795,6 +829,193 @@ function renderTT() {
   });
 }
 
+// ---------- overlay: customise it, with a preview drawn like the real one ----------
+// The controls keep their own copy of the options (OV) and send changes after a short pause;
+// the page is redrawn from the app's copy only when that differs (a profile loaded, the other window).
+let OV = null, ovTimer = null, ovSample = "spare", ovPending = {};
+const OV_SAMPLES = [["spare", "Spare"], ["tight", "Tight"], ["short", "Short"], ["flash", "Wall"], ["result", "3 stars"], ["tt", "Time Trial"], ["lap", "Lap"]];
+const OV_COLORS = [["good", "Ahead"], ["tight", "Tight"], ["bad", "Short"], ["gold", "Gold"], ["plate", "Plate"], ["ink", "Text"], ["line", "Border"]];
+const OV_FLASH = [["wall", "Wall"], ["hit", "Hit"], ["fall", "Fall"], ["offroad", "Off-road"], ["result", "Race result"], ["lap", "Time Trial lap"], ["tt_result", "Time Trial result"]];
+function mix(a, b, f) {
+  const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const x = p(a), y = p(b);
+  return "#" + x.map((v, i) => Math.round(v * f + y[i] * (1 - f)).toString(16).padStart(2, "0")).join("");
+}
+function ovPalette(o) {
+  const th = (S.overlay.themes.find(t => t.id === o.theme) || S.overlay.themes[0]).palette;
+  const p = {...th};
+  for (const [k, v] of Object.entries(o.colors || {})) if (v) p[k] = v;
+  const delta = p.ink.toUpperCase() === "#F4F5F7" && p.plate.toUpperCase() === "#14171C";
+  p.ink2 = delta ? "#A7ADB8" : mix(p.ink, p.plate, .66); p.ink3 = delta ? "#6C7380" : mix(p.ink, p.plate, .4);
+  p.dark = delta ? "#0B0D10" : mix("#000000", p.plate, .3);
+  return p;
+}
+function ovSampleHud(o, k) {
+  const gp = (n, sec, word, st) => o.gp_number === "seconds" ? [sec, word, st] : o.gp_number === "projected" ? ["1:40.37", "pace", st] : [n, word, st];
+  const cup = ["ok", "now", "", ""];
+  if (k === "spare") { const [n, w, st] = gp("+34", "+1.73", "spare", "good"); return {n, w, st, cup}; }
+  if (k === "tight") { const [n, w, st] = gp("+9", "+0.41", "spare", "tight"); return {n, w, st, cup}; }
+  if (k === "short") { const [n, w, st] = gp("−12", "−0.55", "short", "bad"); return {n, w, st, cup, sub: "best 2 stars", subBad: true}; }
+  if (k === "flash") { const [n, w, st] = gp("+9", "+0.41", "spare", "tight"); return {n, w, st, cup, flash: o.flash.wall ? "Wall −25" : "", fst: "bad"}; }
+  if (k === "result") return {n: "3★", w: "cup", st: "gold", cup: ["ok", "ok", "ok", "ok"], sub: "3 stars", result: true, flash: o.flash.result ? "3 stars" : "", fst: "gold"};
+  if (k === "tt") return o.tt_number === "projected" ? {n: "1:24.241", w: "pace", st: "good", sub: "vs expert"} : {n: "+0.42", w: "spare", st: "good", sub: "vs expert"};
+  return {n: o.tt_number === "projected" ? "1:24.541" : "+0.12", w: o.tt_number === "projected" ? "pace" : "spare", st: "tight", sub: "vs expert", flash: o.flash.lap ? "Lap 2 0:28.104 +0.12" : "", fst: "tight"};
+}
+// Pixel sizes as the overlay's (overlay.py: H 40, inset 7, cup marks 7x15; fonts in points)
+function ovPlate(o, k) {
+  const p = ovPalette(o), h = ovSampleHud(o, k), s = o.scale, u = n => Math.round(n * s), pt = n => Math.max(8, n * s * 1.333);
+  const col = {good: p.good, tight: p.tight, bad: p.bad, gold: p.gold}[h.st];
+  const numC = h.result && h.st !== "gold" ? p.ink : col;
+  const fam = o.font === "sans" ? "var(--text)" : "var(--cond)", sl = o.font === "sans" ? "normal" : "italic";
+  const k_ = u(o.slant), bw = u(o.block_w), ins = u(7);
+  const shape = o.shape, label = shape !== "compact" && (o.show_word || o.show_sub), cups = shape !== "compact" && o.show_cup && h.cup;
+  const word = o.show_word ? h.w : "", sub = o.show_sub ? (h.sub || "") : "";
+  const blk = `<span class="blk" style="width:${bw + k_}px;margin:${ins}px ${u(8)}px ${ins}px ${ins}px;background:${col};clip-path:polygon(${k_}px 0,100% 0,calc(100% - ${k_}px) 100%,0 100%)"></span>`;
+  const num = `<span class="num" style="font:${sl} 700 ${pt(22)}px/1 ${fam};color:${numC};min-width:${u(52)}px">${esc(h.n)}</span>`;
+  const lab = label ? `<span class="lab" style="font-family:${fam};font-style:${sl}"><span style="font-size:${pt(10)}px;color:${p.ink2}">${esc(word)}</span>${sub ? `<span style="font-size:${pt(8)}px;color:${h.subBad ? p.bad : p.ink3}">${esc(sub)}</span>` : ""}</span>` : "";
+  const marks = cups ? `<span class="cups" style="gap:${u(4)}px">${h.cup.map(m => {
+    const fill = m === "ok" ? p.gold : m === "x" ? p.bad : "transparent", line = m === "now" ? p.gold : fill !== "transparent" ? fill : p.ink3;
+    return `<i style="width:${u(7)}px;height:${u(15)}px;background:${fill};box-shadow:inset 0 0 0 ${Math.max(1, u(1.4))}px ${line};transform:skewX(${o.slant ? -11 : 0}deg)"></i>`;
+  }).join("")}</span>` : "";
+  const fbg = h.fst === "good" ? p.ink : h.fst === "gold" ? p.gold : h.fst === "tight" ? p.tight : p.bad;
+  const ftx = h.fst === "gold" || h.fst === "good" || h.fst === "tight" ? p.dark : "#FFFFFF";
+  const flash = h.flash ? `<span class="fl" style="left:${shape === "standard" ? "calc(" + (u(7) + bw + k_ + u(8) + u(52) + u(3)) + "px)" : (ins + bw + k_ + u(2)) + "px"};margin:${ins}px ${ins}px;padding:0 ${u(10) + k_}px;background:${fbg};color:${ftx};font:${sl} 700 ${pt(12)}px/1 ${fam};clip-path:polygon(${k_}px 0,100% 0,calc(100% - ${k_}px) 100%,0 100%)">${esc(h.flash)}</span>` : "";
+  const box = `background:${p.plate};border:1px solid ${o.border ? p.line : p.plate};opacity:${o.alpha}`;
+  if (shape === "stacked") {
+    return `<div class="ovp ${o.animations ? "anim" : ""}" style="${box};flex-direction:row;align-items:stretch">${blk}
+      <span style="display:flex;flex-direction:column;justify-content:center;padding:${u(6)}px ${u(12)}px ${u(6)}px 0;gap:${u(4)}px">
+        <span style="display:flex;align-items:center;gap:${u(10)}px">${num}${marks}</span>${lab}</span>${flash}</div>`;
+  }
+  return `<div class="ovp ${o.animations ? "anim" : ""}" style="${box};height:${u(40)}px;padding-right:${u(12) + k_}px">${blk}${num}
+    ${label ? `<span style="width:${u(7)}px"></span>${lab}<span style="width:${u(12)}px"></span>` : ""}${marks}${flash}</div>`;
+}
+const ovsw = (key, on, label, sub = "") => `<div class="row"><span>${label}</span><button class="toggle" data-ovt="${key}"${sub ? ` data-ovsub="${sub}"` : ""} role="switch" aria-checked="${!!on}" aria-label="${esc(label)}"><span class="knob"></span><span>On</span><span>Off</span></button></div>`;
+const ovseg = (key, val, opts, label) => `<div class="row" style="flex-wrap:wrap"><span>${label}</span><div class="filters" role="group" aria-label="${esc(label)}">${opts.map(([v, l]) => `<button data-ovset="${key}" data-val="${v}" aria-pressed="${val === v}">${l}</button>`).join("")}</div></div>`;
+const ovrng = (key, val, min, max, step, label, fmt = v => v) => `<label class="rng"><span>${label}</span><output data-ovout="${key}">${fmt(val)}</output><input type="range" data-ov="${key}" min="${min}" max="${max}" step="${step}" value="${val}" data-fmt="${key}"></label>`;
+const OV_FMT = {scale: v => Math.round(v * 100) + "%", alpha: v => Math.round(v * 100) + "%", flash_s: v => (+v).toFixed(1) + " s", hold_s: v => (+v).toFixed(1) + " s",
+  tight_pts: v => v + " pts", tight_s: v => (+v).toFixed(2) + " s", hide_after_s: v => v + " s", slant: v => v + " px", block_w: v => v + " px"};
+function ovPreview() {
+  if (!OV || !$("ovStage")) return;
+  $("ovStage").className = "ovstage pl-" + OV.place;
+  $("ovStage").innerHTML = ovPlate(OV, ovSample);
+}
+function ovChange(patch) {
+  for (const [k, v] of Object.entries(patch)) {
+    if (k === "colors" || k === "flash") { OV[k] = {...OV[k], ...v}; ovPending[k] = {...(ovPending[k] || {}), ...v}; }
+    else { OV[k] = v; ovPending[k] = v; }
+  }
+  ovPreview();
+  clearTimeout(ovTimer);
+  ovTimer = setTimeout(() => { const b = ovPending; ovPending = {}; post("overlay_cfg", b); }, 150);
+}
+function ovCanon(o) {
+  const srt = x => Object.fromEntries(Object.entries(x || {}).filter(([, v]) => v !== null && v !== "").sort());
+  const {palette, colors, flash, ...rest} = o;
+  return JSON.stringify([srt(rest), srt(colors), srt(flash)]);
+}
+function renderOverlay() {
+  const O = S.overlay;
+  if (!O) return;
+  const meta = JSON.stringify([O.profiles, O.demo]);
+  if (ovTimer && Object.keys(ovPending).length) return;  // a change on its way: the page's copy is newer
+  if (OV && ovCanon(O.opts) === ovCanon(OV) && last.overlayMeta === meta) return;
+  last.overlayMeta = meta;
+  OV = JSON.parse(JSON.stringify(O.opts));
+  drawOverlayPage();
+}
+function drawOverlayPage() {
+  const O = S.overlay;
+  const o = OV, el = $("overlay");
+  const prof = `<select id="ovProfile" aria-label="Profile"><optgroup label="Built in">${O.presets.map(n => `<option>${esc(n)}</option>`).join("")}</optgroup>${O.profiles.length ? `<optgroup label="Yours">${O.profiles.map(n => `<option>${esc(n)}</option>`).join("")}</optgroup>` : ""}</select>`;
+  el.innerHTML = `<div class="eyebrow" style="--c:var(--gold)">Overlay</div><h2>Make the overlay yours</h2>
+    <p class="note">Changes apply to the overlay straight away. The preview shows it over a stand-in for the game.</p>
+    <div class="ovl">
+      <div class="stagebox">
+        <div class="ovstage" id="ovStage" aria-label="Preview of the overlay"></div>
+        <div class="filters" role="group" aria-label="Preview">${OV_SAMPLES.map(([k, l]) => `<button data-ovsample="${k}" aria-pressed="${ovSample === k}">${l}</button>`).join("")}</div>
+        <div class="acts"><button class="btn" data-ovdemo="${O.demo ? 0 : 1}">${O.demo ? "Stop the test" : "Try it on the game"}</button></div>
+        <p class="note">Try it on the game shows sample states on the real overlay for 20 seconds, where it sits on Dolphin. It stops when a race starts.</p>
+      </div>
+      <div class="panel ovctl">
+        <div class="group"><h3>Profiles</h3>
+          <div class="row" style="gap:6px;justify-content:flex-start">${prof}<button class="btn ghost" data-ovprof="load">Use</button><button class="btn ghost" data-ovprof="delete">Delete</button></div>
+          <div class="row" style="gap:6px;justify-content:flex-start"><input type="text" id="ovName" placeholder="Name" maxlength="32" aria-label="Profile name"><button class="btn ghost" data-ovprof="save">Save current as profile</button></div>
+          <p class="note">A profile keeps everything here except where the overlay sits.</p></div>
+        <div class="group"><h3>Look</h3>
+          <div class="themes" role="group" aria-label="Colours">${O.themes.map(t => `<button data-ovset="theme" data-val="${t.id}" aria-pressed="${o.theme === t.id}"><i>${["good", "tight", "bad", "gold"].map(c => `<b style="background:${t.palette[c]}"></b>`).join("")}</i>${esc(t.name)}</button>`).join("")}</div>
+          <div class="swatches">${OV_COLORS.map(([k, l]) => { const v = ovPalette(o)[k]; return `<label><input type="color" data-ovcolor="${k}" value="${v}" aria-label="${l} colour">${l}${o.colors[k] ? `<button data-ovreset="${k}" aria-label="Reset ${l}">reset</button>` : ""}</label>`; }).join("")}</div>
+          ${ovseg("font", o.font, [["condensed", "Condensed"], ["sans", "Plain"]], "Lettering")}
+          ${ovrng("slant", o.slant, 0, 12, 1, "Slant", OV_FMT.slant)}
+          ${ovrng("block_w", o.block_w, 2, 16, 1, "Colour bar", OV_FMT.block_w)}
+          ${ovsw("border", o.border, "Border")}
+          ${ovrng("scale", o.scale, .6, 2.5, .05, "Size", OV_FMT.scale)}
+          ${ovrng("alpha", o.alpha, .3, 1, .05, "Opacity", OV_FMT.alpha)}
+          <p class="note warn-note" id="ovAlphaNote" ${o.alpha < 1 ? "" : "hidden"}>A see-through overlay can make the game stutter (Windows, and Linux desktops that blur).</p></div>
+        <div class="group"><h3>What it shows</h3>
+          ${ovseg("gp_number", o.gp_number, [["points", "Points"], ["seconds", "Seconds"], ["projected", "Finish time"]], "Grand Prix number")}
+          ${ovseg("tt_number", o.tt_number, [["slack", "Margin"], ["projected", "Finish time"]], "Time Trial number")}
+          ${ovsw("show_word", o.show_word, "Word beside the number")}
+          ${ovsw("show_sub", o.show_sub, "Second line")}
+          ${ovsw("show_cup", o.show_cup, "The cup's four races")}
+          <h3 style="margin-top:6px">Flashes</h3>
+          ${OV_FLASH.map(([k, l]) => ovsw("flash", o.flash[k], l, k)).join("")}</div>
+        <div class="group"><h3>When</h3>
+          ${ovsw("show_gp", o.show_gp, "In Grand Prix")}
+          ${ovsw("show_tt", o.show_tt, "In Time Trials")}
+          ${ovrng("hide_after_s", o.hide_after_s, 5, 300, 5, "Stays after a race", OV_FMT.hide_after_s)}
+          ${ovrng("flash_s", o.flash_s, .5, 6, .5, "Flash length", OV_FMT.flash_s)}
+          ${ovrng("tight_pts", o.tight_pts, 0, 60, 1, "Yellow under (Grand Prix)", OV_FMT.tight_pts)}
+          ${ovrng("tight_s", o.tight_s, 0, 2, .05, "Yellow within (Time Trial)", OV_FMT.tight_s)}
+          ${ovrng("hold_s", o.hold_s, 0, 2, .1, "Colour change delay", OV_FMT.hold_s)}
+          ${ovsw("animations", o.animations, "Animations")}</div>
+        <div class="group"><h3>Layout</h3>
+          ${ovseg("shape", o.shape, [["standard", "Row"], ["compact", "Number only"], ["stacked", "Stacked"]], "Shape")}
+          ${ovseg("place", o.place, [["top", "Top"], ["top-left", "Top left"], ["top-right", "Top right"], ["bottom", "Bottom"]].concat(o.place === "custom" ? [["custom", "Where you put it"]] : []), "Position")}
+          <p class="note">Drag the overlay to put it anywhere; choosing a position here moves it back.</p></div>
+      </div>
+    </div>`;
+  ovPreview();
+}
+document.addEventListener("input", e => {
+  const t = e.target;
+  if (t.dataset.ov) {
+    const k = t.dataset.ov, v = Number(t.value);
+    const out = document.querySelector(`[data-ovout="${k}"]`); if (out) out.textContent = (OV_FMT[k] || (x => x))(v);
+    if (k === "alpha") $("ovAlphaNote").hidden = v >= 1;
+    ovChange({[k]: v});
+  } else if (t.dataset.ovcolor) ovChange({colors: {[t.dataset.ovcolor]: t.value.toUpperCase()}});
+});
+document.addEventListener("click", e => {
+  const t = e.target.closest("button");
+  if (!t || !OV) return;
+  if (t.dataset.ovsample) { ovSample = t.dataset.ovsample; t.parentElement.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b === t))); ovPreview(); }
+  else if (t.dataset.ovset) {
+    t.parentElement.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b === t)));
+    ovChange({[t.dataset.ovset]: t.dataset.val});
+    if (t.dataset.ovset === "theme") { ovChange({colors: Object.fromEntries(OV_COLORS.map(([c]) => [c, null]))}); drawOverlayPage(); }
+  }
+  else if (t.dataset.ovt) {
+    const on = t.getAttribute("aria-checked") !== "true"; t.setAttribute("aria-checked", String(on));
+    ovChange(t.dataset.ovsub ? {[t.dataset.ovt]: {[t.dataset.ovsub]: on}} : {[t.dataset.ovt]: on});
+  }
+  else if (t.dataset.ovreset) { ovChange({colors: {[t.dataset.ovreset]: null}}); drawOverlayPage(); }
+  else if (t.dataset.ovdemo) post("overlay_demo", {on: t.dataset.ovdemo === "1"});
+  else if (t.dataset.ovprof) {
+    const a = t.dataset.ovprof, name = a === "save" ? $("ovName").value.trim() : $("ovProfile").value;
+    if (!name) { $("ovName").focus(); return; }
+    if (a === "delete" && !S.overlay.profiles.includes(name)) { toast("Built-in profiles can't be deleted", "var(--ink)"); return; }
+    post("overlay_profile", {action: a, name});
+    toast(a === "save" ? `Saved “${name}”` : a === "load" ? `Using “${name}”` : `Deleted “${name}”`, "var(--ink)");
+  }
+});
+let gotoSeen = null;
+function handleGoto() {
+  const g = S.goto;
+  if (!g) return;
+  if (gotoSeen !== null && g.id !== gotoSeen && g.page) showPage(g.page);
+  gotoSeen = g.id;
+}
+
 // ---------- garage: select screens like the game's ----------
 let garageTab = "character", garageSel = null;
 const STATS = [["speed", "Speed"], ["weight", "Weight"], ["acceleration", "Acceleration"], ["handling", "Handling"],
@@ -1086,7 +1307,7 @@ function settingsHTML() {
   return `<div class="head"><h2 id="settingsTitle">Settings</h2>${CLOSE}</div>
     <div class="group"><h3>Overlay</h3>${sw("auto_overlay", st.auto_overlay, "Show it during races")}
       <p class="note">Drag it to move it, drag its corner to resize it, double-click it for details, right-click it for more.</p>
-      <div class="acts"><button class="btn ghost" data-setting-action="reset_overlay">Reset size and position</button></div></div>
+      <div class="acts"><a class="btn ghost" href="#overlay" data-ovgo>Customise it</a><button class="btn ghost" data-setting-action="reset_overlay">Reset size and position</button></div></div>
     ${a.autostart !== null && a.autostart !== undefined ? `<div class="group"><h3>Windows</h3>${sw("autostart", a.autostart, "Start with Windows")}</div>` : ""}
     <div class="group"><h3>Updates</h3>${sw("update_checks", st.update_checks, "Check once a day")}
       <p class="note" aria-live="polite">${updLine}</p>
@@ -1195,7 +1416,7 @@ async function loadOutlines() {
 }
 function render() {
   renderTop(); renderUpdate(); renderSetup(); renderSettings(); renderHeroText(); renderStage(); renderBadges();
-  renderProgress(); renderCups(); renderCourses(); renderPicks(); renderTT(); renderGarage(); renderRun(); renderMove(); handleEvents(); moveHl();
+  renderProgress(); renderCups(); renderCourses(); renderPicks(); renderTT(); renderGarage(); renderOverlay(); handleGoto(); renderRun(); renderMove(); handleEvents(); moveHl();
   const hk = JSON.stringify((S.history || []).slice(0, 1).map(c => [c.id, c.races.length]));
   if (hk !== mapHistKey) { const first = !mapHistKey; mapHistKey = hk; if (!first && $("mapDlg").open) requestMap(); }
   loadOutlines();
@@ -1216,6 +1437,7 @@ document.addEventListener("click", e => {
   if (t.dataset.notes !== undefined) { openNotes(); return; }
   if (t.dataset.open) { post("open", {what: t.dataset.open}); return; }
   if (t.dataset.copyDiag !== undefined) { copyDiagnostics(); return; }
+  if (t.dataset.ovgo !== undefined) { $("settings").close(); return; }
   if (t.dataset.setting) { const on = t.getAttribute("aria-checked") !== "true"; t.setAttribute("aria-checked", String(on)); post("settings", {[t.dataset.setting]: on}); return; }
   if (t.dataset.settingAction) { post("settings", {[t.dataset.settingAction]: true}); toast("Overlay reset · it's back at the top of the game", "var(--ink)"); return; }
   if (t.dataset.class !== undefined) { const c = Number(t.dataset.class); classFilter = c < 0 ? null : c; if (picked && classFilter !== null && picked[0] !== classFilter) picked = null; render(); return; }

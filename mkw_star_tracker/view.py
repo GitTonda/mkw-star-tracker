@@ -225,7 +225,7 @@ class View:
         return f"{self.headline} {self.headline_label} {self.sub}".strip()
 
 
-def build_view(s: Snapshot, t: Tracker, source: str = "") -> View:
+def build_view(s: Snapshot, t: Tracker, source: str = "", tight_pts: int = 15) -> View:
     v = View(source=source)
     if not s.in_gp:
         v.sub = "Waiting for a Grand Prix"
@@ -329,7 +329,7 @@ def build_view(s: Snapshot, t: Tracker, source: str = "") -> View:
             v.headline_label = "points to spare" if margin >= 0 else "points short"
             v.sub = (f"On pace for {v.pace}, limit {v.finish_by}" if lf is not None
                      else f"On pace for {v.pace}, 250 is out of reach")
-            v.status = BEHIND if margin < 0 else (OK if margin >= 15 and first else WARN)
+            v.status = BEHIND if margin < 0 else (OK if margin >= tight_pts and first else WARN)
             this_perf = clamp(proj_score)
             settled = True
         if not first and s.stage == 2:
@@ -358,6 +358,7 @@ class Session:
     RETRY_S = 2.0  # how often to look for Dolphin / a booted game
 
     def __init__(self, wii_wheel: bool = False, auto_drift: bool = False, recorder=None) -> None:
+        self.tight_pts = 15     # overlay option: under this many points to spare is yellow
         self.recorder = recorder  # history.Recorder, or None to keep nothing
         self.dolphin = Dolphin()
         self.game = Game(self.dolphin, wii_wheel, auto_drift)
@@ -404,7 +405,7 @@ class Session:
                     _log.exception("could not save race history")
             if self.tracker.input_bonus is not None and not self._manual_input:
                 self.game.wii_wheel, self.game.auto_drift = INPUT_BONUSES[self.tracker.input_bonus]
-            return build_view(snap, self.tracker, f"{region}, pid {d.pid}, {d.method}")
+            return build_view(snap, self.tracker, f"{region}, pid {d.pid}, {d.method}", self.tight_pts)
         except InvalidPointer:
             self.game.invalidate()
             return View(sub="Not in a race")

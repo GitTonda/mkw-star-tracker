@@ -53,6 +53,7 @@ class TTTracker:
         self.pace = PaceTracker()
         self.best_ms: int | None = None   # the save's best when this run started
         self.laps: list[float] = []       # frame at each lap line crossed (interpolated)
+        self.tight_s = TIGHT_S            # overlay option: within this of the target is yellow
         self.flash = (0, "", "")          # (sequence, text, status): a new sequence is a new flash
         self._seq = 0
         self._prev: tuple[int, float] | None = None
@@ -120,7 +121,7 @@ class TTTracker:
             return
         slack = (goal_ms - round(proj / FPS * 1000)) / 1000
         self._flash(f"Lap {n + 1} {fmt(lap_ms)} {signed_s(slack)}",
-                    OK if slack >= TIGHT_S else WARN if slack > -TIGHT_S else BEHIND)
+                    OK if slack >= self.tight_s else WARN if slack > -self.tight_s else BEHIND)
 
 
 def build(s: Snapshot, t: TTTracker, source: str = "") -> View:
@@ -148,7 +149,7 @@ def build(s: Snapshot, t: TTTracker, source: str = "") -> View:
     proj_ms = round(proj / FPS * 1000)
     v.pace = fmt(proj_ms)
     v.slack_s = (goal_ms - proj_ms) / 1000
-    v.status = OK if v.slack_s >= TIGHT_S else WARN if v.slack_s > -TIGHT_S else BEHIND
+    v.status = OK if v.slack_s >= t.tight_s else WARN if v.slack_s > -t.tight_s else BEHIND
     v.headline = signed_s(v.slack_s)
     v.headline_label = "spare" if v.slack_s >= 0 else "short"
     return v
