@@ -129,7 +129,7 @@ def _handler(bridge: Bridge):
                 return
             cmd = self.path.split("?")[0].removeprefix("/api/")
             if cmd not in ("settings", "license", "save_path", "quit", "show_overlay", "update", "open", "map", "tweaks", "transfer",
-                           "overlay_cfg", "overlay_profile", "overlay_demo"):
+                           "overlay_cfg", "overlay_profile", "overlay_demo", "game_path"):
                 self._send(404, b"not found", "text/plain")
                 return
             bridge.commands.put((cmd, body))

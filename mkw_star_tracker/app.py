@@ -24,7 +24,7 @@ import urllib.request
 import webbrowser
 from pathlib import Path
 
-from . import KOFI, REPO, __version__, config, overlaycfg, savefile, updater
+from . import KOFI, REPO, __version__, config, launcher, overlaycfg, savefile, updater
 from .history import History, Recorder
 from .krt import course_name
 from .overlay import Overlay, _import_tk, open_root
@@ -152,6 +152,8 @@ class App:
         m.entryconfigure(m.index("end"), label="Hide until next race")
         m.add_command(label="Quit Star Tracker", command=self.quit)
 
+        self.launcher = launcher.Launcher()
+        self._exe_pid = None            # the Dolphin whose executable was last remembered
         self._demo_until = 0.0         # "Try it on the game": sample states on the real overlay
         self._goto = (0, "")            # (id, page): the page jumps there once
         self._apply_overlay_opts()
@@ -201,6 +203,21 @@ class App:
         self.overlay.show()
         self.overlay.update(views[i])
         return True
+
+    def _region(self) -> str:
+        save = self.saves.save if hasattr(self.saves, "save") else None
+        return getattr(save, "region", "") or ""
+
+    def _remember_dolphin(self) -> None:
+        """Where Dolphin is, from the running one: the Play button can start it next time."""
+        d = self.session.dolphin
+        if not d.hooked or d.pid == self._exe_pid:
+            return
+        self._exe_pid = d.pid
+        exe = launcher.process_exe(d.pid)
+        if exe and exe != self.cfg.get("dolphin_last_exe"):
+            self.cfg["dolphin_last_exe"] = exe
+            config.save(self.cfg)
 
     def show_page(self, page: str) -> None:
         """Open the stats window on a page (or move the open one there)."""
@@ -278,6 +295,7 @@ class App:
         else:
             self.overlay.hide()
 
+        self.launcher.reap()
         self._commands()
         self._speeds()
         if now >= self._next_slow:  # once a second: save file, updates, window
@@ -323,6 +341,11 @@ class App:
                 self._settings(body)
             elif cmd == "license" and isinstance(body.get("slot"), int):
                 self.license_slot = body["slot"]
+            elif cmd == "game_path" and isinstance(body.get("path"), str):
+                path = body["path"].strip().strip('"')
+                self.cfg["game_path"] = path or None
+                config.save(self.cfg)
+                self.launcher.state(self.cfg, self._region(), force=True)
             elif cmd == "save_path" and isinstance(body.get("path"), str) and body["path"]:
                 self.cfg["save_path"] = body["path"]
                 config.save(self.cfg)
@@ -417,6 +440,9 @@ class App:
         """Open something outside the app. The page only names what; the targets are fixed here."""
         if what in ("ms-settings:display-advancedgraphics", "ms-settings:gaming-gamemode") and sys.platform == "win32":
             os.startfile(what)  # noqa: S606 - one of two fixed Windows settings pages
+        elif what == "play":
+            err = self.launcher.launch(self.cfg, self._region())
+            self._push({"kind": "play", "error": err})
         elif what == "data":
             _open_path(config.data_dir())
         elif what == "release":
@@ -608,12 +634,12 @@ class App:
         region = {"RMCE01": "USA", "RMCP01": "PAL", "RMCJ01": "Japan", "RMCK01": "Korea"}.get(gid, "")
         err = self.session.last_error
         if sys.platform == "win32":
-            hook_help = ("Open Dolphin and start Mario Kart Wii. If Dolphin runs as administrator, "
+            hook_help = ("Press Play, or open Dolphin and start Mario Kart Wii. If Dolphin runs as administrator, "
                          "run Star Tracker as administrator too.")
         elif sys.platform == "darwin":
-            hook_help = "Open Dolphin and start Mario Kart Wii. On macOS, Star Tracker has to be started with sudo."
+            hook_help = "Press Play, or open Dolphin and start Mario Kart Wii. On macOS, Star Tracker has to be started with sudo."
         else:
-            hook_help = "Open Dolphin and start Mario Kart Wii. Star Tracker finds it on its own within a few seconds."
+            hook_help = "Press Play, or open Dolphin and start Mario Kart Wii. Star Tracker finds it on its own within a few seconds."
         if err and "ermission" in err:
             hook_help = ("Dolphin was found, but its memory can't be read. Run Star Tracker as the same user as "
                          "Dolphin" + (" (and as administrator if Dolphin is)." if sys.platform == "win32" else "."))
@@ -660,7 +686,10 @@ class App:
             lic = save.licenses[self.license_slot]
             self.session.tt_best = {t.course: t.ms for t in lic.time_trials}  # what a Time Trial run has to beat
         gp = bool(v.header) and not v.tt
+        self._remember_dolphin()
+        play = {k: v_ for k, v_ in self.launcher.state(self.cfg, save.region if save else "").items() if k != "cmd"}
         state = {
+            "play": play,
             "dolphin": "racing" if gp else ("connected" if d.hooked else "waiting"),
             "window": self.window_kind,
             "overlay": overlaycfg.state(self.cfg) | {"demo": time.monotonic() < self._demo_until},

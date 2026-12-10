@@ -63,6 +63,10 @@ button { font: inherit; color: inherit }
 .tag { display: inline-flex; align-items: center; gap: 8px; font: italic 600 13px/1 var(--cond); text-transform: uppercase; letter-spacing: .08em;
   background: var(--plate-2); color: var(--ink); padding: 7px 14px 7px 10px; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); white-space: nowrap }
 .tag i { width: 6px; height: 12px; background: var(--c, var(--good)); transform: skewX(-14deg) }
+.playtop { padding: 6px 12px; font-size: 12px }
+.play { display: flex; flex-direction: column; align-items: flex-start; gap: 8px }
+.gameForm { display: flex; gap: 6px; flex-wrap: wrap; width: 100% }
+.gameForm input { flex: 1; min-width: 220px; background: var(--plate-2); color: var(--ink); border: 1px solid var(--line); padding: 8px 10px; font: inherit }
 .tag.live i { animation: blink 1.4s steps(2, jump-none) infinite }
 .btn { font: italic 700 14px/1 var(--cond); text-transform: uppercase; letter-spacing: .08em; border: 0; cursor: pointer; position: relative; overflow: hidden;
   padding: 10px 20px; background: var(--ink); color: var(--bg); clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); transition: transform var(--t1) var(--out) }
@@ -90,6 +94,11 @@ button { font: inherit; color: inherit }
 .rk.g { background: var(--gold); color: #1a1405 } .rk.s { background: var(--silver); color: #121418 } .rk.b { background: var(--bronze); color: #1a0f07 }
 .rk.n { background: var(--plate-2); color: var(--ink-3) } .rk.r { background: var(--plate-2); color: var(--ink) }
 .rk.g::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 35%, rgba(255,255,255,.7) 50%, transparent 65%); transform: translateX(-120%); animation: sheen 4.5s var(--out) infinite; animation-delay: calc(var(--i, 0) * 300ms) }
+/* 3 stars: a holographic foil, so the best result never reads as just another gold */
+.rk.three { background: linear-gradient(115deg, #F2C94C 0%, #FFE9A3 14%, #FF9BC8 28%, #A9E4FF 42%, #B9FFB0 56%, #FFE9A3 70%, #F2C94C 84%, #FFD36B 100%) 0 0 / 300% 100%;
+  color: #1a1405; animation: holo 5s linear infinite; animation-delay: calc(var(--i, 0) * -170ms); box-shadow: inset 0 0 0 1px rgba(255,255,255,.35) }
+.rk.three::after { background: linear-gradient(100deg, transparent 35%, rgba(255,255,255,.9) 50%, transparent 65%) }
+@keyframes holo { to { background-position: 300% 0 } }
 .rk.picked { outline: 2px solid var(--ink); outline-offset: 2px }
 .trk-line { stroke-dasharray: var(--len, 0); stroke-dashoffset: 0; transition: stroke-dashoffset 1600ms var(--out) }
 .trk-line.draw { stroke-dashoffset: var(--len, 0); transition: none }
@@ -117,7 +126,8 @@ button { font: inherit; color: inherit }
 .tabs a { position: relative; z-index: 1; text-decoration: none; font: italic 700 15px/1 var(--cond); text-transform: uppercase; letter-spacing: .1em; color: var(--ink-3); padding: 12px 18px 11px; white-space: nowrap; transition: color var(--t1) }
 .tabs a.on { color: var(--bg) }
 .tabs a:hover:not(.on) { color: var(--ink) }
-.tabs .hl { position: absolute; top: 0; bottom: 0; left: 0; width: 0; background: var(--ink); clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); transition: transform 420ms var(--snap), width 420ms var(--snap) }
+.tabs .hl { position: absolute; top: 0; bottom: 0; left: 0; width: 0; transition: transform 420ms var(--snap), width 420ms var(--snap) }
+.tabs .hl::before { content: ""; position: absolute; inset: 0 4px; background: var(--ink); transform: skewX(-12deg) }
 
 /* pages: one at a time */
 .pg { display: none; flex-direction: column; gap: 40px; min-width: 0 }
@@ -133,7 +143,7 @@ section { display: flex; flex-direction: column; gap: 16px; min-width: 0 }
 @media (max-width: 860px) { .two { grid-template-columns: 1fr } }
 
 /* hero */
-.hero { display: grid; grid-template-columns: 1fr 1.25fr; gap: 20px; align-items: start }
+.hero { display: grid; grid-template-columns: 1fr 1.25fr; gap: 20px; align-items: center }
 @media (max-width: 920px) { .hero { grid-template-columns: 1fr } }
 .hero-text { display: flex; flex-direction: column; gap: 14px; padding-top: 6px }
 .hero-text h1 .accent { color: var(--c, var(--good)) }
@@ -460,7 +470,7 @@ dialog.side[open] { animation: sideIn 420ms var(--out) }
 <header class="top">
   <div class="bar">
     <span class="mark"><svg viewBox="0 0 30 22" aria-hidden="true"><polygon points="6,0 30,0 24,22 0,22" fill="#F4F5F7"/><polygon class="st" points="15,4 17,9 22,9 18,12 20,17 15,14 10,17 12,12 8,9 13,9" fill="#0B0D10"/></svg>Star Tracker</span>
-    <span class="tag" id="status"><i></i>Starting</span>
+    <span class="tag" id="status"><i></i>Starting</span><button class="btn ghost playtop" id="playBtn" data-open="play" hidden>Play</button>
     <span class="sp"></span>
     <button class="btn ghost" id="quitBtn" hidden>Quit</button>
     <span class="lbl" aria-hidden="true">Overlay</span>
@@ -573,15 +583,25 @@ function renderTop() {
     st.style.setProperty("--c", conn ? "var(--good)" : "var(--tight)");
     st.innerHTML = `<i></i>${text}`;
   }
+  $("playBtn").hidden = !(S.play && S.play.ready && S.dolphin === "waiting");
   $("overlaySwitch").setAttribute("aria-checked", String(!!S.settings.auto_overlay));
   tabs[0].classList.toggle("live", racing);
   $("quitBtn").hidden = S.window !== "browser";
 }
 
+// ---------- play: start Mario Kart Wii in Dolphin from here ----------
+function playHTML() {
+  const P = S.play;
+  if (!P || S.dolphin !== "waiting" || S.live) return "";
+  if (P.ready) return `<div class="play" data-in style="--i:3"><button class="btn" data-open="play">Play Mario Kart Wii</button><span class="note">${esc(P.game)}</span></div>`;
+  return `<div class="play" data-in style="--i:3"><p class="note">${esc(P.error)}</p>${P.dolphin ? gameForm(P) : ""}</div>`;
+}
+const gameForm = P => `<form class="gameForm"><input name="path" value="${esc(P.picked ? P.path : "")}" placeholder="/path/to/Mario Kart Wii.iso (or .rvz, .wbfs)" aria-label="Path to the Mario Kart Wii disc image"><button class="btn ghost">Use this file</button></form>`;
+
 // ---------- now: hero text and stage ----------
 function renderHeroText() {
   const L = S.live, lic = S.license;
-  section("heroText", {L: L && [L.cup_name, L.status, L.best_rank, L.races_left, L.rank_line], lic: lic && [lic.name, lic.vr, lic.races, lic.wins, lic.km, lic.friend_code, lic.three_star_count], lics: S.licenses, slot: S.slot, conn: S.dolphin}, () => {
+  section("heroText", {L: L && [L.cup_name, L.status, L.best_rank, L.races_left, L.rank_line], lic: lic && [lic.name, lic.vr, lic.races, lic.wins, lic.km, lic.friend_code, lic.three_star_count], lics: S.licenses, slot: S.slot, conn: S.dolphin, play: S.play && [S.play.ready, S.play.game, S.play.error, S.play.path]}, () => {
     let l1, l2, c2 = "accent", sub, color = "var(--good)";
     if (L) {
       l1 = L.cup_name;
@@ -591,14 +611,14 @@ function renderHeroText() {
     } else {
       l1 = lic ? lic.name : "Star Tracker";
       l2 = lic ? `${lic.three_star_count} of 32 cups at 3 stars` : "Find your save to begin";
-      sub = S.dolphin === "waiting" ? "Open Dolphin and start Mario Kart Wii." : "Start a Grand Prix in Dolphin and the overlay shows up on its own.";
+      sub = S.dolphin === "waiting" ? (S.play && S.play.ready ? "Press Play, or open Dolphin and start the game yourself." : "Open Dolphin and start Mario Kart Wii.") : "Start a Grand Prix in Dolphin and the overlay shows up on its own.";
     }
     const stats = lic ? [["VR", lic.vr], ["Races", lic.races], ["Wins", lic.wins], ["km driven", lic.km], lic.friend_code ? ["Friend code", lic.friend_code] : null]
       .filter(Boolean).map((s, i) => `<div data-in style="--i:${i + 2}"><b class="num">${esc(s[1])}</b><span>${esc(s[0])}</span></div>`).join("") : "";
     const lics = (S.licenses || []).length > 1 ? `<div class="licenses">${S.licenses.map(l => `<button class="btn ${l.slot === S.slot ? "on" : ""}" data-slot="${l.slot}">${esc(l.name)}</button>`).join("")}</div>` : "";
     return `<div class="eyebrow" style="--c:${color}" data-in>${L ? "Live" : "Your save"}</div>
       <h1 data-in style="--i:1">${esc(l1)}<br><span class="${c2}" style="--c:${color}">${esc(l2)}</span></h1>
-      <p class="lede" data-in style="--i:2">${esc(sub)}</p><div class="stats">${stats}</div>${lics}`;
+      <p class="lede" data-in style="--i:2">${esc(sub)}</p>${playHTML()}<div class="stats">${stats}</div>${lics}`;
   });
 }
 
@@ -711,7 +731,7 @@ function renderProgress() {
       const rec = lic.cups[cls][k], [txt, kind] = rankCell(rec);
       const isPicked = picked && picked[0] === cls && picked[1] === k;
       const label = `${cup} Cup ${CLASSES[cls]}: ${rec.completed ? RANKS[rec.rank] : "not finished yet"}`;
-      return `<td class="${classFilter !== null && classFilter !== cls ? "dim" : ""}"><button class="rk ${kind} ${isPicked ? "picked" : ""}" style="--i:${cls * 8 + k}" data-cell="${cls},${k}" aria-label="${esc(label)}" aria-pressed="${!!isPicked}">${txt}</button></td>`;
+      return `<td class="${classFilter !== null && classFilter !== cls ? "dim" : ""}"><button class="rk ${kind} ${rec.completed && rec.rank === 0 ? "three" : ""} ${isPicked ? "picked" : ""}" style="--i:${cls * 8 + k}" data-cell="${cls},${k}" aria-label="${esc(label)}" aria-pressed="${!!isPicked}">${txt}</button></td>`;
     }).join("")}</tr>`).join("");
     return `<div class="head"><div><div class="eyebrow" style="--c:var(--gold)">Progress</div><h2 style="margin-top:8px"><span class="num">${lic.three_star_count}</span> of 32 cups at 3 stars</h2>
         <p class="note">The best rank your save holds for every cup. Pick one to see your attempts.</p></div>
@@ -735,7 +755,7 @@ function renderCups() {
     if (!d.cups.length) return html + `<div class="empty" data-in><b>No cups recorded yet</b><span>Play a Grand Prix with the app open and every race lands here.</span></div>`;
     return html + `<div class="list">` + d.cups.slice(0, 12).map((c, i) => {
       let result, color = "var(--ink-3)", rk = "";
-      if (c.status === "complete" && c.final_rank !== null) { result = RANKS[c.final_rank]; color = c.final_rank === 0 ? "var(--gold)" : c.final_rank <= 2 ? "var(--silver)" : "var(--bad)"; rk = `<span class="rk ${c.final_rank === 0 ? "g" : c.final_rank <= 2 ? "s" : "r"}" style="cursor:default">${SHORT[c.final_rank]}</span>`; }
+      if (c.status === "complete" && c.final_rank !== null) { result = RANKS[c.final_rank]; color = c.final_rank === 0 ? "var(--gold)" : c.final_rank <= 2 ? "var(--silver)" : "var(--bad)"; rk = `<span class="rk ${c.final_rank === 0 ? "g three" : c.final_rank <= 2 ? "s" : "r"}" style="cursor:default">${SHORT[c.final_rank]}</span>`; }
       else if (c.status === "abandoned") result = `left after ${c.races.length} race${c.races.length === 1 ? "" : "s"}`;
       else result = "in progress";
       const byN = {}; c.races.forEach(r => byN[r.n] = r);
@@ -1215,6 +1235,7 @@ function handleEvents() {
       if (e.ok) toast(`Race secured · ${esc(e.course)} · ${e.hidden}`);
       else toast(`${esc(e.course)} · ${e.hidden}${e.position !== 1 ? ` · ${ordinal(e.position)}` : ""}${250 - e.hidden > 0 ? ` · ${250 - e.hidden} short` : ""}`, "var(--bad)");
     } else if (e.kind === "unlock") { toast(`Unlocked · ${esc(e.name)}`, "var(--gold)"); finish(`Unlocked · ${e.name}`); }
+    else if (e.kind === "play") toast(e.error ? esc(e.error) : "Starting Mario Kart Wii", e.error ? "var(--bad)" : "var(--good)");
     else if (e.kind === "slow") toast(`The game slowed down to ${e.avg}% · see Run better`, "var(--tight)");
     else if (e.kind === "best") toast(`New best · ${esc(e.course)} · ${e.hidden} (was ${e.prev})`, "var(--gold)");
     else if (e.kind === "cup") {
@@ -1308,6 +1329,7 @@ function settingsHTML() {
     <div class="group"><h3>Overlay</h3>${sw("auto_overlay", st.auto_overlay, "Show it during races")}
       <p class="note">Drag it to move it, drag its corner to resize it, double-click it for details, right-click it for more.</p>
       <div class="acts"><a class="btn ghost" href="#overlay" data-ovgo>Customise it</a><button class="btn ghost" data-setting-action="reset_overlay">Reset size and position</button></div></div>
+    ${S.play ? `<div class="group"><h3>Game</h3><p class="note">${S.play.path ? `Play starts ${esc(S.play.game)}${S.play.picked ? "" : ", found in Dolphin's game folders"}.` : esc(S.play.error)}</p>${S.play.dolphin ? gameForm(S.play) : ""}<p class="note">Dolphin closes on its own when you stop the game.</p></div>` : ""}
     ${a.autostart !== null && a.autostart !== undefined ? `<div class="group"><h3>Windows</h3>${sw("autostart", a.autostart, "Start with Windows")}</div>` : ""}
     <div class="group"><h3>Updates</h3>${sw("update_checks", st.update_checks, "Check once a day")}
       <p class="note" aria-live="polite">${updLine}</p>
@@ -1463,6 +1485,7 @@ document.addEventListener("click", e => {
 });
 document.querySelectorAll("dialog").forEach(d => d.addEventListener("click", e => { if (e.target === d) d.close(); }));
 document.addEventListener("submit", e => {
+  if (e.target.classList.contains("gameForm")) { e.preventDefault(); post("game_path", {path: e.target.path.value.trim()}); toast("Looking for the game", "var(--ink)"); }
   if (e.target.id === "saveForm") { e.preventDefault(); post("save_path", {path: e.target.path.value.trim()}); }
   if (e.target.id === "recvForm") { e.preventDefault(); post("transfer", {action: "receive", code: $("recvCode").value}); }
 });
