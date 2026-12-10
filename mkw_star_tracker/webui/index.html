@@ -63,6 +63,10 @@ button { font: inherit; color: inherit }
 .tag { display: inline-flex; align-items: center; gap: 8px; font: italic 600 13px/1 var(--cond); text-transform: uppercase; letter-spacing: .08em;
   background: var(--plate-2); color: var(--ink); padding: 7px 14px 7px 10px; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); white-space: nowrap }
 .tag i { width: 6px; height: 12px; background: var(--c, var(--good)); transform: skewX(-14deg) }
+.playtop { padding: 6px 12px; font-size: 12px }
+.play { display: flex; flex-direction: column; align-items: flex-start; gap: 8px }
+.gameForm { display: flex; gap: 6px; flex-wrap: wrap; width: 100% }
+.gameForm input { flex: 1; min-width: 220px; background: var(--plate-2); color: var(--ink); border: 1px solid var(--line); padding: 8px 10px; font: inherit }
 .tag.live i { animation: blink 1.4s steps(2, jump-none) infinite }
 .btn { font: italic 700 14px/1 var(--cond); text-transform: uppercase; letter-spacing: .08em; border: 0; cursor: pointer; position: relative; overflow: hidden;
   padding: 10px 20px; background: var(--ink); color: var(--bg); clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); transition: transform var(--t1) var(--out) }
@@ -466,7 +470,7 @@ dialog.side[open] { animation: sideIn 420ms var(--out) }
 <header class="top">
   <div class="bar">
     <span class="mark"><svg viewBox="0 0 30 22" aria-hidden="true"><polygon points="6,0 30,0 24,22 0,22" fill="#F4F5F7"/><polygon class="st" points="15,4 17,9 22,9 18,12 20,17 15,14 10,17 12,12 8,9 13,9" fill="#0B0D10"/></svg>Star Tracker</span>
-    <span class="tag" id="status"><i></i>Starting</span>
+    <span class="tag" id="status"><i></i>Starting</span><button class="btn ghost playtop" id="playBtn" data-open="play" hidden>Play</button>
     <span class="sp"></span>
     <button class="btn ghost" id="quitBtn" hidden>Quit</button>
     <span class="lbl" aria-hidden="true">Overlay</span>
@@ -579,15 +583,25 @@ function renderTop() {
     st.style.setProperty("--c", conn ? "var(--good)" : "var(--tight)");
     st.innerHTML = `<i></i>${text}`;
   }
+  $("playBtn").hidden = !(S.play && S.play.ready && S.dolphin === "waiting");
   $("overlaySwitch").setAttribute("aria-checked", String(!!S.settings.auto_overlay));
   tabs[0].classList.toggle("live", racing);
   $("quitBtn").hidden = S.window !== "browser";
 }
 
+// ---------- play: start Mario Kart Wii in Dolphin from here ----------
+function playHTML() {
+  const P = S.play;
+  if (!P || S.dolphin !== "waiting" || S.live) return "";
+  if (P.ready) return `<div class="play" data-in style="--i:3"><button class="btn" data-open="play">Play Mario Kart Wii</button><span class="note">${esc(P.game)}</span></div>`;
+  return `<div class="play" data-in style="--i:3"><p class="note">${esc(P.error)}</p>${P.dolphin ? gameForm(P) : ""}</div>`;
+}
+const gameForm = P => `<form class="gameForm"><input name="path" value="${esc(P.picked ? P.path : "")}" placeholder="/path/to/Mario Kart Wii.iso (or .rvz, .wbfs)" aria-label="Path to the Mario Kart Wii disc image"><button class="btn ghost">Use this file</button></form>`;
+
 // ---------- now: hero text and stage ----------
 function renderHeroText() {
   const L = S.live, lic = S.license;
-  section("heroText", {L: L && [L.cup_name, L.status, L.best_rank, L.races_left, L.rank_line], lic: lic && [lic.name, lic.vr, lic.races, lic.wins, lic.km, lic.friend_code, lic.three_star_count], lics: S.licenses, slot: S.slot, conn: S.dolphin}, () => {
+  section("heroText", {L: L && [L.cup_name, L.status, L.best_rank, L.races_left, L.rank_line], lic: lic && [lic.name, lic.vr, lic.races, lic.wins, lic.km, lic.friend_code, lic.three_star_count], lics: S.licenses, slot: S.slot, conn: S.dolphin, play: S.play && [S.play.ready, S.play.game, S.play.error, S.play.path]}, () => {
     let l1, l2, c2 = "accent", sub, color = "var(--good)";
     if (L) {
       l1 = L.cup_name;
@@ -597,14 +611,14 @@ function renderHeroText() {
     } else {
       l1 = lic ? lic.name : "Star Tracker";
       l2 = lic ? `${lic.three_star_count} of 32 cups at 3 stars` : "Find your save to begin";
-      sub = S.dolphin === "waiting" ? "Open Dolphin and start Mario Kart Wii." : "Start a Grand Prix in Dolphin and the overlay shows up on its own.";
+      sub = S.dolphin === "waiting" ? (S.play && S.play.ready ? "Press Play, or open Dolphin and start the game yourself." : "Open Dolphin and start Mario Kart Wii.") : "Start a Grand Prix in Dolphin and the overlay shows up on its own.";
     }
     const stats = lic ? [["VR", lic.vr], ["Races", lic.races], ["Wins", lic.wins], ["km driven", lic.km], lic.friend_code ? ["Friend code", lic.friend_code] : null]
       .filter(Boolean).map((s, i) => `<div data-in style="--i:${i + 2}"><b class="num">${esc(s[1])}</b><span>${esc(s[0])}</span></div>`).join("") : "";
     const lics = (S.licenses || []).length > 1 ? `<div class="licenses">${S.licenses.map(l => `<button class="btn ${l.slot === S.slot ? "on" : ""}" data-slot="${l.slot}">${esc(l.name)}</button>`).join("")}</div>` : "";
     return `<div class="eyebrow" style="--c:${color}" data-in>${L ? "Live" : "Your save"}</div>
       <h1 data-in style="--i:1">${esc(l1)}<br><span class="${c2}" style="--c:${color}">${esc(l2)}</span></h1>
-      <p class="lede" data-in style="--i:2">${esc(sub)}</p><div class="stats">${stats}</div>${lics}`;
+      <p class="lede" data-in style="--i:2">${esc(sub)}</p>${playHTML()}<div class="stats">${stats}</div>${lics}`;
   });
 }
 
@@ -1221,6 +1235,7 @@ function handleEvents() {
       if (e.ok) toast(`Race secured · ${esc(e.course)} · ${e.hidden}`);
       else toast(`${esc(e.course)} · ${e.hidden}${e.position !== 1 ? ` · ${ordinal(e.position)}` : ""}${250 - e.hidden > 0 ? ` · ${250 - e.hidden} short` : ""}`, "var(--bad)");
     } else if (e.kind === "unlock") { toast(`Unlocked · ${esc(e.name)}`, "var(--gold)"); finish(`Unlocked · ${e.name}`); }
+    else if (e.kind === "play") toast(e.error ? esc(e.error) : "Starting Mario Kart Wii", e.error ? "var(--bad)" : "var(--good)");
     else if (e.kind === "slow") toast(`The game slowed down to ${e.avg}% · see Run better`, "var(--tight)");
     else if (e.kind === "best") toast(`New best · ${esc(e.course)} · ${e.hidden} (was ${e.prev})`, "var(--gold)");
     else if (e.kind === "cup") {
@@ -1314,6 +1329,7 @@ function settingsHTML() {
     <div class="group"><h3>Overlay</h3>${sw("auto_overlay", st.auto_overlay, "Show it during races")}
       <p class="note">Drag it to move it, drag its corner to resize it, double-click it for details, right-click it for more.</p>
       <div class="acts"><a class="btn ghost" href="#overlay" data-ovgo>Customise it</a><button class="btn ghost" data-setting-action="reset_overlay">Reset size and position</button></div></div>
+    ${S.play ? `<div class="group"><h3>Game</h3><p class="note">${S.play.path ? `Play starts ${esc(S.play.game)}${S.play.picked ? "" : ", found in Dolphin's game folders"}.` : esc(S.play.error)}</p>${S.play.dolphin ? gameForm(S.play) : ""}<p class="note">Dolphin closes on its own when you stop the game.</p></div>` : ""}
     ${a.autostart !== null && a.autostart !== undefined ? `<div class="group"><h3>Windows</h3>${sw("autostart", a.autostart, "Start with Windows")}</div>` : ""}
     <div class="group"><h3>Updates</h3>${sw("update_checks", st.update_checks, "Check once a day")}
       <p class="note" aria-live="polite">${updLine}</p>
@@ -1469,6 +1485,7 @@ document.addEventListener("click", e => {
 });
 document.querySelectorAll("dialog").forEach(d => d.addEventListener("click", e => { if (e.target === d) d.close(); }));
 document.addEventListener("submit", e => {
+  if (e.target.classList.contains("gameForm")) { e.preventDefault(); post("game_path", {path: e.target.path.value.trim()}); toast("Looking for the game", "var(--ink)"); }
   if (e.target.id === "saveForm") { e.preventDefault(); post("save_path", {path: e.target.path.value.trim()}); }
   if (e.target.id === "recvForm") { e.preventDefault(); post("transfer", {action: "receive", code: $("recvCode").value}); }
 });

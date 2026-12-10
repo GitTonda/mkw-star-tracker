@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **Play Mario Kart Wii from Star Tracker.** While Dolphin is closed, a Play button on the home page and in the header starts Dolphin straight into the game.
+  - Star Tracker finds the game in Dolphin's game folders, by the disc's game ID (ISO, WBFS, RVZ, WIA, CISO, GCZ). If it can't, pick the file in Settings → Game.
+  - Dolphin closes on its own when you stop the game.
+- **3-star cups stand out:** their badges have a holographic shimmer, so they no longer look like the other golds.
+- The home page's text sits level with the card beside it.
+- The highlight under the page tabs no longer leaves thin white lines at its edges.
+
 ## 1.6.5
 
 - **Overlay page:** a new Overlay tab, with a live preview, to make the overlay your own.
