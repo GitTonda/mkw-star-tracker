@@ -90,6 +90,11 @@ button { font: inherit; color: inherit }
 .rk.g { background: var(--gold); color: #1a1405 } .rk.s { background: var(--silver); color: #121418 } .rk.b { background: var(--bronze); color: #1a0f07 }
 .rk.n { background: var(--plate-2); color: var(--ink-3) } .rk.r { background: var(--plate-2); color: var(--ink) }
 .rk.g::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 35%, rgba(255,255,255,.7) 50%, transparent 65%); transform: translateX(-120%); animation: sheen 4.5s var(--out) infinite; animation-delay: calc(var(--i, 0) * 300ms) }
+/* 3 stars: a holographic foil, so the best result never reads as just another gold */
+.rk.three { background: linear-gradient(115deg, #F2C94C 0%, #FFE9A3 14%, #FF9BC8 28%, #A9E4FF 42%, #B9FFB0 56%, #FFE9A3 70%, #F2C94C 84%, #FFD36B 100%) 0 0 / 300% 100%;
+  color: #1a1405; animation: holo 5s linear infinite; animation-delay: calc(var(--i, 0) * -170ms); box-shadow: inset 0 0 0 1px rgba(255,255,255,.35) }
+.rk.three::after { background: linear-gradient(100deg, transparent 35%, rgba(255,255,255,.9) 50%, transparent 65%) }
+@keyframes holo { to { background-position: 300% 0 } }
 .rk.picked { outline: 2px solid var(--ink); outline-offset: 2px }
 .trk-line { stroke-dasharray: var(--len, 0); stroke-dashoffset: 0; transition: stroke-dashoffset 1600ms var(--out) }
 .trk-line.draw { stroke-dashoffset: var(--len, 0); transition: none }
@@ -117,7 +122,8 @@ button { font: inherit; color: inherit }
 .tabs a { position: relative; z-index: 1; text-decoration: none; font: italic 700 15px/1 var(--cond); text-transform: uppercase; letter-spacing: .1em; color: var(--ink-3); padding: 12px 18px 11px; white-space: nowrap; transition: color var(--t1) }
 .tabs a.on { color: var(--bg) }
 .tabs a:hover:not(.on) { color: var(--ink) }
-.tabs .hl { position: absolute; top: 0; bottom: 0; left: 0; width: 0; background: var(--ink); clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); transition: transform 420ms var(--snap), width 420ms var(--snap) }
+.tabs .hl { position: absolute; top: 0; bottom: 0; left: 0; width: 0; transition: transform 420ms var(--snap), width 420ms var(--snap) }
+.tabs .hl::before { content: ""; position: absolute; inset: 0 4px; background: var(--ink); transform: skewX(-12deg) }
 
 /* pages: one at a time */
 .pg { display: none; flex-direction: column; gap: 40px; min-width: 0 }
@@ -133,7 +139,7 @@ section { display: flex; flex-direction: column; gap: 16px; min-width: 0 }
 @media (max-width: 860px) { .two { grid-template-columns: 1fr } }
 
 /* hero */
-.hero { display: grid; grid-template-columns: 1fr 1.25fr; gap: 20px; align-items: start }
+.hero { display: grid; grid-template-columns: 1fr 1.25fr; gap: 20px; align-items: center }
 @media (max-width: 920px) { .hero { grid-template-columns: 1fr } }
 .hero-text { display: flex; flex-direction: column; gap: 14px; padding-top: 6px }
 .hero-text h1 .accent { color: var(--c, var(--good)) }
@@ -711,7 +717,7 @@ function renderProgress() {
       const rec = lic.cups[cls][k], [txt, kind] = rankCell(rec);
       const isPicked = picked && picked[0] === cls && picked[1] === k;
       const label = `${cup} Cup ${CLASSES[cls]}: ${rec.completed ? RANKS[rec.rank] : "not finished yet"}`;
-      return `<td class="${classFilter !== null && classFilter !== cls ? "dim" : ""}"><button class="rk ${kind} ${isPicked ? "picked" : ""}" style="--i:${cls * 8 + k}" data-cell="${cls},${k}" aria-label="${esc(label)}" aria-pressed="${!!isPicked}">${txt}</button></td>`;
+      return `<td class="${classFilter !== null && classFilter !== cls ? "dim" : ""}"><button class="rk ${kind} ${rec.completed && rec.rank === 0 ? "three" : ""} ${isPicked ? "picked" : ""}" style="--i:${cls * 8 + k}" data-cell="${cls},${k}" aria-label="${esc(label)}" aria-pressed="${!!isPicked}">${txt}</button></td>`;
     }).join("")}</tr>`).join("");
     return `<div class="head"><div><div class="eyebrow" style="--c:var(--gold)">Progress</div><h2 style="margin-top:8px"><span class="num">${lic.three_star_count}</span> of 32 cups at 3 stars</h2>
         <p class="note">The best rank your save holds for every cup. Pick one to see your attempts.</p></div>
@@ -735,7 +741,7 @@ function renderCups() {
     if (!d.cups.length) return html + `<div class="empty" data-in><b>No cups recorded yet</b><span>Play a Grand Prix with the app open and every race lands here.</span></div>`;
     return html + `<div class="list">` + d.cups.slice(0, 12).map((c, i) => {
       let result, color = "var(--ink-3)", rk = "";
-      if (c.status === "complete" && c.final_rank !== null) { result = RANKS[c.final_rank]; color = c.final_rank === 0 ? "var(--gold)" : c.final_rank <= 2 ? "var(--silver)" : "var(--bad)"; rk = `<span class="rk ${c.final_rank === 0 ? "g" : c.final_rank <= 2 ? "s" : "r"}" style="cursor:default">${SHORT[c.final_rank]}</span>`; }
+      if (c.status === "complete" && c.final_rank !== null) { result = RANKS[c.final_rank]; color = c.final_rank === 0 ? "var(--gold)" : c.final_rank <= 2 ? "var(--silver)" : "var(--bad)"; rk = `<span class="rk ${c.final_rank === 0 ? "g three" : c.final_rank <= 2 ? "s" : "r"}" style="cursor:default">${SHORT[c.final_rank]}</span>`; }
       else if (c.status === "abandoned") result = `left after ${c.races.length} race${c.races.length === 1 ? "" : "s"}`;
       else result = "in progress";
       const byN = {}; c.races.forEach(r => byN[r.n] = r);
