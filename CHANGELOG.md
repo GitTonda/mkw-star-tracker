@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.6.5
 
 - **Overlay page:** a new Overlay tab, with a live preview, to make the overlay your own.
   - **Look:** colour themes (Delta, Colour-blind, High contrast, Mono), your own colours, plain or condensed lettering, slant, colour-bar width, border, size and opacity.
