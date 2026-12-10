@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.6.6
 
 - **Play Mario Kart Wii from Star Tracker.** While Dolphin is closed, a Play button on the home page and in the header starts Dolphin straight into the game.
   - Star Tracker finds the game in Dolphin's game folders, by the disc's game ID (ISO, WBFS, RVZ, WIA, CISO, GCZ). If it can't, pick the file in Settings → Game.
