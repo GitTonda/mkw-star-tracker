@@ -76,8 +76,8 @@ class HudModel:
             hud = Hud(**{**hud.__dict__, "state": self._steady(hud.state, now)})
         else:
             self._state = hud.state
-        self._shown = hud
-        return self._trim(hud)
+        self._shown = self._trim(hud)   # kept through loading screens: trimmed the same way
+        return self._shown
 
     def _trim(self, hud: Hud) -> Hud:
         """Leave out the parts switched off in the options."""

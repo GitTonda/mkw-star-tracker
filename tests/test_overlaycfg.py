@@ -84,6 +84,12 @@ class HudFollowsOptions(unittest.TestCase):
         h = HudModel({"show_cup": False, "show_word": False}).update(racing(12, OK, gone=True, best_rank=2), 0)
         self.assertEqual((h.cup, h.word, h.sub), ((), "", "best 1 star"))
 
+    def test_parts_stay_off_between_races(self):
+        for opt, field in (("show_word", "word"), ("show_sub", "sub")):
+            m = HudModel({opt: False})
+            m.update(racing(12, OK, gone=True, best_rank=2), 0)
+            self.assertEqual(getattr(m.update(View(), 1), field), "")
+
     def test_flash_kinds_and_length(self):
         m = HudModel({"flash": {**oc.DEFAULTS["flash"], "wall": False}, "flash_s": 4.0})
         m.update(racing(30), 0)

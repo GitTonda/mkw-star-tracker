@@ -9,6 +9,7 @@
   - **Layout:** a row, the number only, or stacked. It can sit top, top left, top right or bottom, or wherever you drag it.
   - **Profiles:** save your setups as profiles, or start from built-in ones. **Try it on the game** shows sample states on the real overlay.
   - Right-click the overlay and choose **Customize overlay…** to open the tab.
+- Time Trial lap flashes that are close to the target are now yellow instead of red.
 
 ## 1.6.4
 
