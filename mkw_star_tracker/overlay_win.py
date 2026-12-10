@@ -134,10 +134,11 @@ def position(cfg: dict, game, w: int, h: int, pad: int, screen: tuple[int, int, 
         return round(x), round(y)
     if cfg.get("manual_pos") and (not game or not anchor):  # no game window, or not converted yet
         return int(cfg["x"]), int(cfg["y"])
-    if game:
-        return game.x + (game.w - w) // 2, game.y + pad
-    mx, my, mw, _ = screen
-    return mx + (mw - w) // 2, my + pad
+    place = (cfg.get("overlay") or {}).get("place", "top")
+    bx, by, bw, bh = (game.x, game.y, game.w, game.h) if game else screen
+    x = bx + pad if place == "top-left" else bx + bw - w - pad if place == "top-right" else bx + (bw - w) // 2
+    y = by + bh - h - pad if place == "bottom" else by + pad
+    return x, y
 
 
 def adopt_old_position(cfg: dict, game, w: int) -> bool:

@@ -24,7 +24,7 @@ import urllib.request
 import webbrowser
 from pathlib import Path
 
-from . import KOFI, REPO, __version__, config, savefile, updater
+from . import KOFI, REPO, __version__, config, overlaycfg, savefile, updater
 from .history import History, Recorder
 from .krt import course_name
 from .overlay import Overlay, _import_tk, open_root
@@ -34,7 +34,7 @@ from .web import Bridge, WebServer
 
 log = logging.getLogger(__name__)
 CLASS_LABELS = ("50cc", "100cc", "150cc", "Mirror")
-HIDE_AFTER_S = 45.0     # overlay stays through the loading screens between races (each show/hide costs the compositor)
+DEMO_S, DEMO_STEP_S = 20.0, 2.5   # "Try it on the game": how long, and each sample state
 CHROMIUMS = ("chromium", "chromium-browser", "google-chrome", "google-chrome-stable", "brave",
              "brave-browser", "microsoft-edge", "microsoft-edge-stable", "vivaldi", "vivaldi-stable")
 
@@ -148,8 +148,13 @@ class App:
         self.overlay.hide()
         m = self.overlay.menu
         m.insert_command(0, label="Open stats window", command=self.show_window)
+        m.insert_command(1, label="Customize overlay…", command=lambda: self.show_page("overlay"))
         m.entryconfigure(m.index("end"), label="Hide until next race")
         m.add_command(label="Quit Star Tracker", command=self.quit)
+
+        self._demo_until = 0.0         # "Try it on the game": sample states on the real overlay
+        self._goto = (0, "")            # (id, page): the page jumps there once
+        self._apply_overlay_opts()
 
         self.bridge = Bridge()
         self.server = WebServer(self.bridge)
@@ -159,6 +164,50 @@ class App:
         self.saves.refresh()
         updater.mark_started()
         log.info("Star Tracker %s started (%s), stats at %s", __version__, self.updater.kind, self.server.url)
+
+    # ---------- overlay options ----------
+    def _apply_overlay_opts(self) -> None:
+        opts = overlaycfg.resolve(self.cfg)
+        self.session.tight_pts = opts["tight_pts"]
+        self.session.tt.tight_s = opts["tight_s"]
+        self.overlay.apply_options(opts)
+
+    def _overlay_command(self, cmd: str, body: dict) -> None:
+        if cmd == "overlay_cfg":
+            overlaycfg.merge(self.cfg, overlaycfg.validate(body))
+        elif cmd == "overlay_profile":
+            name, action = body.get("name"), body.get("action")
+            if not isinstance(name, str):
+                return
+            if action == "save":
+                overlaycfg.save_profile(self.cfg, name)
+            elif action == "load":
+                overlaycfg.load_profile(self.cfg, name)
+            elif action == "delete":
+                overlaycfg.delete_profile(self.cfg, name)
+        elif cmd == "overlay_demo":
+            self._demo_until = time.monotonic() + DEMO_S if body.get("on") else 0.0
+        config.save(self.cfg)
+        self._apply_overlay_opts()
+
+    def _demo(self, now: float) -> bool:
+        """Show sample states on the real overlay for a while (not during a race)."""
+        if now >= self._demo_until:
+            return False
+        from .overlaycfg import demo_views
+        views = demo_views()
+        i = int((DEMO_S - (self._demo_until - now)) / DEMO_STEP_S) % len(views)
+        self.overlay.follow_game()
+        self.overlay.show()
+        self.overlay.update(views[i])
+        return True
+
+    def show_page(self, page: str) -> None:
+        """Open the stats window on a page (or move the open one there)."""
+        self._goto = (self._goto[0] + 1, page)
+        self._next_slow = 0.0
+        if not (self.window and self.window.poll() is None):
+            self.window, self.window_kind = open_window(f"{self.server.url}#{page}")
 
     # ---------- lifecycle ----------
     def show_window(self) -> None:
@@ -209,13 +258,20 @@ class App:
     def tick(self) -> None:
         v = self.session.poll()
         now = time.monotonic()
+        opts = self.overlay.opts
+        kind_ok = not v.header or bool(opts["show_tt"] if v.tt else opts["show_gp"])
         if v.header:
-            self._last_in_race = now
+            self._demo_until = 0.0  # a race started: the real thing
+            if kind_ok:
+                self._last_in_race = now
         elif self._suppress_until_menu:
             self._suppress_until_menu = False
         auto = bool(self.cfg.get("auto_overlay", True))
-        want = auto and not self._suppress_until_menu and (v.header or now - self._last_in_race < HIDE_AFTER_S)
-        if want:
+        want = (auto and not self._suppress_until_menu and kind_ok
+                and (v.header or now - self._last_in_race < opts["hide_after_s"]))
+        if self._demo(now):
+            pass
+        elif want:
             self.overlay.follow_game()  # same screen and desktop as the game
             self.overlay.show()
             self.overlay.update(v)
@@ -274,6 +330,8 @@ class App:
                 self.saves.refresh()
             elif cmd == "quit":
                 self.root.after(10, self.quit)
+            elif cmd.startswith("overlay_"):
+                self._overlay_command(cmd, body)
             elif cmd == "show_overlay":
                 self._suppress_until_menu = False
             elif cmd == "update":
@@ -605,6 +663,8 @@ class App:
         state = {
             "dolphin": "racing" if gp else ("connected" if d.hooked else "waiting"),
             "window": self.window_kind,
+            "overlay": overlaycfg.state(self.cfg) | {"demo": time.monotonic() < self._demo_until},
+            "goto": {"id": self._goto[0], "page": self._goto[1]},
             "settings": {"auto_overlay": bool(self.cfg.get("auto_overlay", True)),
                          "update_checks": bool(self.cfg.get("update_checks", True))},
             "save": {"ok": bool(lic), "error": self.saves.error},

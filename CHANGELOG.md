@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **Overlay page:** a new Overlay tab, with a live preview, to make the overlay your own.
+  - **Look:** colour themes (Delta, Colour-blind, High contrast, Mono), your own colours, plain or condensed lettering, slant, colour-bar width, border, size and opacity.
+  - **What it shows:** the Grand Prix number as points, seconds or finish time, and the Time Trial number as margin or finish time. You can also hide the word, the second line or the cup's races, and turn each kind of flash on or off.
+  - **When it shows:** in Grand Prix, in Time Trials, or both. You can also set how long it stays after a race, how long flashes last, when it turns yellow, and whether it animates.
+  - **Layout:** a row, the number only, or stacked. It can sit top, top left, top right or bottom, or wherever you drag it.
+  - **Profiles:** save your setups as profiles, or start from built-in ones. **Try it on the game** shows sample states on the real overlay.
+  - Right-click the overlay and choose **Customize overlay…** to open the tab.
+
 ## 1.6.4
 
 - **Support Star Tracker:** Settings has a link to tip on Ko-fi, if you'd like to. The app stays free, with nothing locked.
