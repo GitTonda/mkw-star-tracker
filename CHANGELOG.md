@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.6.7
 
 - **Star cursor:** the stats window has a gold star for a cursor, which glows over anything you can click. Clicking sends out a little burst of stars. You can turn it off in Settings → Look, and the burst stays off if your system asks for reduced motion.
 
