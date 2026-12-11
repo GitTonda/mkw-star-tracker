@@ -634,7 +634,7 @@ function renderHeroText() {
       l2 = lic ? `${lic.three_star_count} of 32 cups at 3 stars` : "Find your save to begin";
       sub = S.dolphin === "waiting" ? (S.play && S.play.ready ? "Press Play, or open Dolphin and start the game yourself." : "Open Dolphin and start Mario Kart Wii.") : "Start a Grand Prix in Dolphin and the overlay shows up on its own.";
     }
-    const stats = lic ? [["VR", lic.vr], ["Races", lic.races], ["Wins", lic.wins], ["km driven", lic.km], lic.hours_played != null ? ["Hours", hrs(lic.hours_played)] : null,
+    const stats = lic ? [lic.vr !== 5000 ? ["VR", lic.vr] : null, ["Races", lic.races], ["Wins", lic.wins], ["km driven", lic.km], lic.hours_played != null ? ["Hours", hrs(lic.hours_played)] : null,
       lic.hours_racing ? ["h racing", hrs(lic.hours_racing)] : null, lic.friend_code ? ["Friend code", lic.friend_code] : null]
       .filter(Boolean).map((s, i) => `<div data-in style="--i:${i + 2}"><b class="num">${esc(s[1])}</b><span>${esc(s[0])}</span></div>`).join("") : "";
     const lics = (S.licenses || []).length > 1 ? `<div class="licenses">${S.licenses.map(l => `<button class="btn ${l.slot === S.slot ? "on" : ""}" data-slot="${l.slot}">${esc(l.name)}</button>`).join("")}</div>` : "";
