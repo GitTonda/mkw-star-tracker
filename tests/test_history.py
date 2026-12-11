@@ -73,3 +73,16 @@ class RecorderTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RaceSecondsTest(unittest.TestCase):
+    def test_sums_race_frames_at_60fps(self):
+        with tempfile.TemporaryDirectory() as d:
+            h = History(Path(d) / "h.db")
+            r, t = Recorder(h, lambda: "Player"), Tracker()
+            self.assertEqual(h.race_seconds(), 0)
+            for k in range(2):
+                play_race(t, k, k * 250, 250)
+                r.handle(t.drain_events(), "RMCE01")
+            self.assertAlmostEqual(h.race_seconds(), 2 * 5000 / 60)
+            h.close()

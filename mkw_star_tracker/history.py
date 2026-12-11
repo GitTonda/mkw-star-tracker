@@ -254,6 +254,11 @@ class History:
                              "Off-road": r["offroad"]})
                 for r in self.db.execute(q, args).fetchall()]
 
+    def race_seconds(self) -> float:
+        """Time spent racing in the races logged here (race clock, finish line to finish line)."""
+        r = self.db.execute("SELECT COALESCE(SUM(race_frames), 0) FROM races").fetchone()
+        return (r[0] or 0) / 60.0
+
     def totals(self) -> dict:
         r = self.db.execute(
             "SELECT (SELECT COUNT(*) FROM races) races, "

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.9
+
+- **Hours on the home page:** "Hours" is Dolphin's own play-time count for Mario Kart Wii, and "h racing" is the time spent in races Star Tracker has logged.
+- **VR is hidden until you race online.** Every license starts at 5000 and it only changes online, so offline it told you nothing.
+
 ## 1.6.8
 
 - **The star cursor now shows in the stats window on Linux**, where it used to fall back to the normal arrow.
