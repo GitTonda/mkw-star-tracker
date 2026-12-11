@@ -399,7 +399,7 @@ class App:
         self.bridge.publish_map(m)
 
     def _settings(self, body: dict) -> None:
-        for key in ("auto_overlay", "update_checks"):
+        for key in ("auto_overlay", "update_checks", "star_cursor"):
             if isinstance(body.get(key), bool):
                 self.cfg[key] = body[key]
         if body.get("update_checks") is True:
@@ -695,7 +695,8 @@ class App:
             "overlay": overlaycfg.state(self.cfg) | {"demo": time.monotonic() < self._demo_until},
             "goto": {"id": self._goto[0], "page": self._goto[1]},
             "settings": {"auto_overlay": bool(self.cfg.get("auto_overlay", True)),
-                         "update_checks": bool(self.cfg.get("update_checks", True))},
+                         "update_checks": bool(self.cfg.get("update_checks", True)),
+                         "star_cursor": bool(self.cfg.get("star_cursor", True))},
             "save": {"ok": bool(lic), "error": self.saves.error},
             "licenses": [{"slot": i, "name": l.name} for i, l in enumerate(save.licenses)] if save else [],
             "slot": self.license_slot,
