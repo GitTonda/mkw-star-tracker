@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Star cursor:** the stats window has a gold star for a cursor, which glows over anything you can click. Clicking sends out a little burst of stars. You can turn it off in Settings → Look, and the burst stays off if your system asks for reduced motion.
+
 ## 1.6.6
 
 - **Play Mario Kart Wii from Star Tracker.** While Dolphin is closed, a Play button on the home page and in the header starts Dolphin straight into the game.
