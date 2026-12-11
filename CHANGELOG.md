@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.8
+
+- **The star cursor now shows in the stats window on Linux**, where it used to fall back to the normal arrow.
+  - It's redrawn, and changes with what's under it: a holographic star over anything you can click, a squashed one while you press, a gold I-beam in text fields, and a grey star over buttons you can't use.
+  - Turn it off in Settings → Look.
+
 ## 1.6.7
 
 - **Star cursor:** the stats window has a gold star for a cursor, which glows over anything you can click. Clicking sends out a little burst of stars. You can turn it off in Settings → Look, and the burst stays off if your system asks for reduced motion.
