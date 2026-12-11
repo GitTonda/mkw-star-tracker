@@ -700,7 +700,7 @@ class App:
             "save": {"ok": bool(lic), "error": self.saves.error},
             "licenses": [{"slot": i, "name": l.name} for i, l in enumerate(save.licenses)] if save else [],
             "slot": self.license_slot,
-            "license": self._license(lic) if lic else None,
+            "license": (self._license(lic) | self._hours()) if lic else None,
             "live": self._live(v) if gp else None,
             "tt_live": {"course": v.course, "course_id": v.course_id, "headline": v.headline, "label": v.headline_label,
                         "sub": v.sub, "status": v.status, "slack": v.slack_s, "pace": v.pace, "target": v.tt_target,
@@ -726,6 +726,21 @@ class App:
         if self.session.history_error:
             state["history_error"] = self.session.history_error
         return state
+
+    def _hours(self) -> dict:
+        """Hours played (Dolphin's own count) and hours racing (Star Tracker's race log)."""
+        from . import dolphincfg
+        key = (self.history_version, int(time.monotonic() // 30))   # Dolphin updates its count as you play
+        if getattr(self, "_hours_key", None) != key:
+            self._hours_key = key
+            ms = dolphincfg.time_played_ms(dolphincfg.paths(self.cfg.get("dolphin_last_exe")))
+            try:
+                racing = self.history.race_seconds()
+            except Exception:
+                racing = 0.0
+            self._hours_cache = {"hours_played": None if ms is None else round(ms / 3_600_000, 1),
+                                 "hours_racing": round(racing / 3600, 1)}
+        return self._hours_cache
 
     @staticmethod
     def _license(lic) -> dict:

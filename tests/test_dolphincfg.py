@@ -109,3 +109,16 @@ class Live(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TimePlayed(unittest.TestCase):
+    def test_sums_mario_kart_regions_in_milliseconds(self):
+        import tempfile
+        from pathlib import Path
+        from mkw_star_tracker.dolphincfg import Paths, time_played_ms
+        d = Path(tempfile.mkdtemp())
+        p = Paths(d, d / "gs")
+        self.assertIsNone(time_played_ms(p))
+        (d / "TimePlayed.ini").write_text("[TimePlayed]\nRMCE01 = 0x0000000002ce751f\nRMCP01 = 0x3e8\nRSBE01 = 0x99999\nRMCJ01 = bad\n")
+        self.assertEqual(time_played_ms(p), 0x2ce751f + 1000)
+        self.assertIsNone(time_played_ms(None))

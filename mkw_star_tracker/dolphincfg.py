@@ -97,6 +97,23 @@ def _windows_roots(exe: str | None) -> list[Path]:
     return out
 
 
+def time_played_ms(p: Paths | None) -> int | None:
+    """How long Dolphin has run Mario Kart Wii (any region), from its own TimePlayed.ini
+    ([TimePlayed] RMCE01 = 0x<milliseconds>). None if Dolphin hasn't recorded any."""
+    if p is None:
+        return None
+    sec = read_ini(p.config / "TimePlayed.ini").get("TimePlayed", {})
+    total, seen = 0, False
+    for k, v in sec.items():
+        if k.upper().startswith("RMC"):
+            try:
+                total += int(v, 0)
+                seen = True
+            except ValueError:
+                pass
+    return total if seen else None
+
+
 # ---------- INI: read, and edit keeping every other line ----------
 _SECTION = re.compile(r"^\s*\[([^\]]+)\]\s*$")
 _KEY = re.compile(r"^\s*([^=#;\s][^=]*?)\s*=\s*(.*?)\s*$")
