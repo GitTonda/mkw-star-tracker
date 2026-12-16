@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+- **The overlay follows you into the menus.** Quitting a Grand Prix no longer leaves the last race stuck on screen.
+  - It first shows how the cup you left went (its rank, or how many races you played), then your next target: the next cup to 3-star in the class you're picking, with the character and kart or bike to take. If your pick is different, it says what to switch to.
+  - In Time Trials it shows the ghost closest to beating.
+  - It can be turned off in the Overlay tab.
+- **Game names in your language.** Characters, karts and bikes, courses and cups use the names your game shows: the Spear is the Torpedo on European discs, the courses are in Italian on an Italian Wii, and so on. Choose another language in Settings → Look.
+- **The overlay works over fullscreen on Windows.** Play now starts Dolphin in borderless fullscreen. If you start Dolphin yourself, Run better offers the same change.
+- **The score stops changing at the finish line.** The number shown when you cross it stays until the next race.
+- **No more wild jumps in the projection.** On courses like Bowser's Castle the projection could jump between −1500 and +700. It now ignores impossible readings and smooths the rest.
+- **Cups:** every race shows its time, time in 1st, points, hidden score, and each mistake and bonus. Tap a course to open its map.
+- **Courses:** all 32, grouped by cup like the game (4 Nitro cups, then 4 Retro cups), each with its setup.
+- **Time Trials:** the world record target is gone; three targets per course, laid out like the game. Beaten expert ghosts turn holographic, and so do finished cups and full counters.
+- **Now:** the milestones are gone, and the current race in "This cup" sweeps as one row.
+
 ## 1.6.9
 
 - **Hours on the home page:** "Hours" is Dolphin's own play-time count for Mario Kart Wii, and "h racing" is the time spent in races Star Tracker has logged.

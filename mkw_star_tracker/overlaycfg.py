@@ -43,6 +43,8 @@ SPEC = {
     "show_cup": (True, bool),
     "show_gp": (True, bool),
     "show_tt": (True, bool),
+    "show_menu": (True, bool),
+    "menu_last_s": (8, (3, 30)),
     "animations": (True, bool),
     "flash_s": (2.0, (0.5, 6.0)),
     "hold_s": (0.5, (0.0, 2.0)),

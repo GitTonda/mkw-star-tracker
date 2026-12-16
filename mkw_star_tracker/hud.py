@@ -10,7 +10,8 @@ from .ttview import signed_s
 from .view import BEHIND, DONE, OK, WARN, View
 
 GOOD, TIGHT, BAD, GOLD = "good", "tight", "bad", "gold"
-HIDDEN, RACE, RESULT = "hidden", "race", "result"
+HIDDEN, RACE, RESULT, MENU = "hidden", "race", "result", "menu"
+RANK_SHORT = ("3★", "2★", "1★", "A", "B", "C", "D", "E")
 BEST = ("3 stars", "2 stars", "1 star", "rank A", "rank B", "rank C", "rank D", "rank E")
 FLASH_NAME = {"Walls": "Wall", "Hits": "Hit", "Falls": "Fall", "Off-road": "Off-road"}
 CUP_MARK = {"ok": "ok", "fail": "x", "current": "now"}
@@ -66,6 +67,11 @@ class HudModel:
         return bool(self.opts["flash"].get(kind, True))
 
     def update(self, v: View, now: float) -> Hud:
+        if v.menu is not None:   # the menus: the cup just left, then what to do next
+            self._race, self._losses, self._flash_until = None, {}, 0.0
+            self._shown = self._trim(self._menu(v.menu))
+            self._state = self._shown.state
+            return self._shown
         if not v.header:  # loading screens, menus: keep what was there (the app hides it in menus)
             self._race, self._losses, self._flash_until = None, {}, 0.0
             if self._shown.flash:
@@ -131,6 +137,23 @@ class HudModel:
         elif self.opts["gp_number"] == "projected" and v.pace:
             number, word = v.pace, "pace"
         return Hud(RACE, number, word, state, cup, flash, fstate, sub, sub_bad)
+
+    def _menu(self, m: dict) -> Hud:
+        if not self.opts.get("show_menu", True):
+            return Hud()
+        last, age = m.get("last"), m.get("last_age")
+        if last and age is not None and age < float(self.opts.get("menu_last_s", 8)):
+            marks = tuple({"ok": "ok", "fail": "x"}.get(x, "") for x in last["marks"])
+            label = m.get("last_label", "")
+            if last["complete"] and last["rank"] is not None:
+                r = last["rank"]
+                return Hud(MENU, RANK_SHORT[r], "cup", GOLD if r == 0 else GOOD if r <= 2 else BAD, marks, sub=label)
+            return Hud(MENU, f"{last['races']}/4", "left", TIGHT, marks, sub=label)
+        card = m.get("card")
+        if not card:
+            return Hud()
+        return Hud(MENU, card["number"], card["word"], card.get("state", GOLD), (), sub=card.get("sub", ""),
+                   sub_bad=bool(card.get("sub_bad")))
 
     def _tt(self, v: View, now: float) -> Hud:
         """A Time Trial: seconds to spare against the next target, a flash per lap, the result."""

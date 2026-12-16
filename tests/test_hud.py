@@ -1,12 +1,38 @@
 import unittest
 
-from mkw_star_tracker.hud import BAD, GOLD, GOOD, HIDDEN, RACE, RESULT, TIGHT, HudModel
+from mkw_star_tracker.hud import BAD, GOLD, GOOD, HIDDEN, MENU, RACE, RESULT, TIGHT, HudModel
 from mkw_star_tracker.view import BEHIND, DONE, OK, WARN, View
 
 
 def racing(margin=34, status=OK, losses=(), **kw):
     return View(header="Flower Cup 50cc, race 2 of 4", course_id=5, race=2, status=status, margin=margin,
                 losses=list(losses), cup=[("ok", "262"), ("current", ""), ("pending", ""), ("pending", "")], live=True, **kw)
+
+
+class MenuHud(unittest.TestCase):
+    LAST = {"cup": 5, "cls": 0, "races": 2, "marks": ["ok", "fail", "pending", "pending"], "complete": False, "rank": None}
+    CARD = {"number": "B", "word": "Banana Cup 50cc", "sub": "Flame Runner · Funky Kong", "state": GOLD}
+
+    def test_menus_no_longer_keep_the_last_race(self):
+        m = HudModel()
+        m.update(racing(34), 0)
+        h = m.update(View(sub="In the menus", menu={"card": self.CARD, "last": None, "last_age": None}), 1)
+        self.assertEqual((h.mode, h.number, h.word, h.sub), (MENU, "B", "Banana Cup 50cc", "Flame Runner · Funky Kong"))
+
+    def test_cup_just_left_first_then_the_next_target(self):
+        m = HudModel()
+        menu = {"card": self.CARD, "last": self.LAST, "last_age": 2.0, "last_label": "Banana Cup 50cc"}
+        h = m.update(View(menu=menu), 0)
+        self.assertEqual((h.number, h.word, h.cup), ("2/4", "left", ("ok", "x", "", "")))
+        h = m.update(View(menu={**menu, "last_age": 60.0}), 0)
+        self.assertEqual(h.number, "B")
+        done = {**self.LAST, "races": 4, "complete": True, "rank": 0}
+        h = m.update(View(menu={**menu, "last": done}), 0)
+        self.assertEqual((h.number, h.state), ("3★", GOLD))
+
+    def test_can_be_switched_off(self):
+        m = HudModel({"show_menu": False})
+        self.assertEqual(m.update(View(menu={"card": self.CARD}), 0).mode, HIDDEN)
 
 
 class HudStates(unittest.TestCase):

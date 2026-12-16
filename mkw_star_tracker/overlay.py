@@ -22,7 +22,7 @@ import sys
 import time
 
 from . import config, gamewin, overlaycfg, style
-from .hud import BAD, GOLD, GOOD, HIDDEN, RACE, RESULT, TIGHT, Hud, HudModel
+from .hud import BAD, GOLD, GOOD, HIDDEN, MENU, RACE, RESULT, TIGHT, Hud, HudModel
 from .overlay_win import (APP_ID, HYPRLAND, _import_tk, _win_hwnd, _win_user32, adopt_old_position,  # noqa: F401
                           anchor_on, open_root, position, win_map_quietly, win_raise)
 from .view import Session, View
@@ -129,6 +129,7 @@ class Overlay:
         self._row_w = self._row_h = 0
         self._flash_shown = ""
         self._num_w = self._num_need = 0
+        self._label_w = self._label_need = 0   # the menus show names: the label grows to fit them
         self._x_num = 0      # the number's right edge (a drawn star sits there, the digits move left)
         self._flash_need = 0
         self._wipe_job = None
@@ -186,7 +187,7 @@ class Overlay:
         self._apply_fonts()
         self._apply_scale()
         self._set_alpha()
-        self._num_need = self._flash_need = 0
+        self._num_need = self._flash_need = self._label_need = 0
         self._last = self._size = None
         self.draw(self.hud, self._view)
 
@@ -444,7 +445,8 @@ class Overlay:
         k, block = u(o["slant"]), u(o["block_w"])
         self._num_w = max(self.f_num.measure("−888"), self._num_need)
         label_w = max(max(self.f_word.measure(w.upper()) for w in WORDS),
-                      max(self.f_sub.measure(w.upper()) for w in SUBS))
+                      max(self.f_sub.measure(w.upper()) for w in SUBS), self._label_need)
+        self._label_w = label_w
         x_bar = u(INSET)
         x_num = x_bar + block + k + u(8) + self._num_w    # the number's right edge
         cups_w = 4 * u(CUP_W) + 3 * u(CUP_GAP)
@@ -516,6 +518,12 @@ class Overlay:
         need = (self.f_num.measure(digits) if digits else 0) + (self._star_w() if star else 0)
         if need > self._num_w:
             self._num_need, self._last = need, None
+        label = max(self.f_word.measure(hud.word.upper()) if hud.word else 0,
+                    self.f_sub.measure(hud.sub.upper()) if hud.sub else 0)
+        if label > self._label_w:
+            self._label_need, self._last = label, None
+        elif hud.mode != MENU and self._label_need:   # back in a race: the usual width again
+            self._label_need, self._last = 0, None
         if self._last is None or self._last[2] != self.cfg["scale"]:
             self._layout()
             prev = None

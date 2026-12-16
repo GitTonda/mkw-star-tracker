@@ -241,6 +241,8 @@ section { display: flex; flex-direction: column; gap: 16px; min-width: 0 }
 .result .n { font: italic 700 15px/1 var(--cond); color: var(--ink-3); width: 30px }
 .result .p, .result .h { font: italic 700 16px/1 var(--cond); text-align: right; width: 54px }
 .why { font-size: 13px; color: var(--ink-2) }
+.selrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; font-size: 14px }
+.selrow select { background: var(--plate-2); color: var(--ink); border: 1px solid var(--line); padding: 6px 8px; font: inherit; cursor: var(--cur-hot) }
 .result tr.rd td { border-top: 0; padding: 0 4px 8px }
 .lnk { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: left; cursor: var(--cur-hot); text-decoration: underline dotted var(--ink-3); text-underline-offset: 3px }
 .lnk:hover { color: var(--gold) }
@@ -565,7 +567,24 @@ dialog.side[open] { animation: sideIn 420ms var(--out) }
 "use strict";
 const A = window.StarArt;
 const $ = id => document.getElementById(id);
-const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+// Game names in the game's language (Settings → Game names): the app sends canonical → shown, and every
+// piece of text the page escapes goes through N() first, so names inside sentences change too.
+let NAMEMAP = {}, NAMERX = null, namesKey = "";
+function setNames(T) {
+  const k = JSON.stringify(T || {});
+  if (k === namesKey) return;
+  namesKey = k; NAMEMAP = {};
+  if (T) {
+    for (const kind of ["character", "vehicle", "course"]) Object.assign(NAMEMAP, T[kind] || {});
+    for (const [c, shown] of Object.entries(T.cup || {})) if (shown !== c + " Cup") NAMEMAP[c + " Cup"] = shown;
+  }
+  const keys = Object.keys(NAMEMAP).sort((a, b) => b.length - a.length).map(x => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  NAMERX = keys.length ? new RegExp(`(?<![\\w'])(${keys.join("|")})(?![\\w'])`, "g") : null;
+}
+const N = s => NAMERX ? String(s ?? "").replace(NAMERX, m => NAMEMAP[m] || m) : String(s ?? "");
+const esc = s => N(s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const cupName = i => N(CUPS[i] + " Cup");
+const vehName = n => N(n), charName = n => N(n);
 const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const CLASSES = ["50cc", "100cc", "150cc", "Mirror"];
 const CUPS = ["Mushroom", "Flower", "Star", "Special", "Shell", "Banana", "Leaf", "Lightning"];
@@ -584,7 +603,7 @@ async function post(path, body) {
 }
 // Re-render a section only when its data changed, then run its entrances.
 function section(id, data, render, el = $(id)) {
-  const key = JSON.stringify(data);
+  const key = JSON.stringify(data) + namesKey;   // a new language redraws everything
   if (last[id] === key) return false;
   last[id] = key;
   el.innerHTML = render(data);
@@ -624,7 +643,7 @@ function sweep(el, color) {
   el.classList.remove("go"); void el.offsetWidth; el.classList.add("go");
 }
 const signed = n => (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n);
-const courseName = id => A.COURSES[id] || `Course ${id}`;
+const courseName = id => N(A.COURSES[id] || `Course ${id}`);
 function trackFor(courseId, opts = {}) {
   return A.track(outlines[String(courseId)], {name: courseName(courseId), ...opts});
 }
@@ -688,7 +707,7 @@ function renderStage() {
   const L = S.live, C = S.coach, lic = S.license;
   const mode = L ? "live" : C ? "coach" : "plain";
   const course = L ? L.course_id : C ? (C.course ?? CUP_COURSES[C.cup][0]) : null;
-  const key = [mode, course, L ? L.cup_name + L.race : C ? C.name + (cupPick(C.cup, C.cls) || "") : "", JSON.stringify(outlines[String(course)] ? 1 : 0)].join("|");
+  const key = [mode, course, L ? L.cup_name + L.race : C ? C.name + (cupPick(C.cup, C.cls) || "") : "", JSON.stringify(outlines[String(course)] ? 1 : 0), namesKey].join("|");
   if (key !== stageKey) {
     stageKey = key; liveStatus = null; liveLoss = {};
     $("stage").innerHTML = mode === "live" ? liveShell(L) : mode === "coach" ? coachCard(C) : plainCard(lic);
@@ -704,7 +723,7 @@ function plainCard(lic) {
 }
 function coachCard(C) {
   const course = C.course ?? CUP_COURSES[C.cup][0];
-  return `<div class="panel edge" style="--c:var(--gold)" data-in><div class="head"><h3>Next target</h3><span class="tag" style="--c:var(--gold)"><i></i>${esc(CUPS[C.cup])} Cup</span></div>
+  return `<div class="panel edge" style="--c:var(--gold)" data-in><div class="head"><h3>Next target</h3><span class="tag" style="--c:var(--gold)"><i></i>${esc(CUPS[C.cup] + " Cup")}</span></div>
     <div class="target">${A.cupIcon(C.cup)}<div><h2>${esc(C.name)}</h2><p class="note">${esc(C.reason || "")}</p></div></div>
     <p>${esc(C.tip || "")}</p>${(w => w ? `<p class="note">Take <span class="pick"><b>${esc(w[1])}</b> with ${esc(w[0])}</span> for this cup.</p>` : "")(cupPick(C.cup, C.cls))}</div>
     <div class="trackbox" data-in style="--i:1">${trackFor(course, {kart: true, cup: C.cup})}</div>`;
@@ -727,7 +746,7 @@ function liveShell(L) {
 }
 function updateLive(L) {
   if (!$("liveBig")) return;
-  $("liveTag").textContent = `${L.cup_name} · Race ${L.race} of 4`;
+  $("liveTag").textContent = N(`${L.cup_name} · Race ${L.race} of 4`);
   const color = STATE_C[L.status] || "var(--good)";
   const panel = $("livePanel");
   if (liveStatus !== null && liveStatus !== L.status) sweep(panel, color);
@@ -801,7 +820,7 @@ function classFilters() {
 function renderCups() {
   const cls = picked ? picked[0] : classFilter, cup = picked ? picked[1] : null;
   const cups = (S.history || []).filter(c => (cls === null || c.cls === cls) && (cup === null || c.cup === cup));
-  return section("cups", {cups, title: picked ? `${CUPS[picked[1]]} Cup ${CLASSES[picked[0]]}` : "Recent cups", classFilter, picked}, d => {
+  return section("cups", {cups, title: picked ? `${N(CUPS[picked[1]] + " Cup")} ${CLASSES[picked[0]]}` : "Recent cups", classFilter, picked}, d => {
     let html = `<div class="head"><div style="flex:1"><div class="eyebrow">History</div><h2 style="margin-top:8px">${esc(d.title)}</h2></div>
       <div class="filterbar">${picked ? `<button class="btn ghost" data-unpick>Show all cups</button>` : classFilters()}</div></div>`;
     if (!d.cups.length) return html + `<div class="empty" data-in><b>No cups recorded yet</b><span>Play a Grand Prix with the app open and every race lands here.</span></div>`;
@@ -864,7 +883,7 @@ function renderCourses() {
         <div class="avg num" style="color:${col}">${avg ?? "–"}<small>${k ? `best ${k.best}` : "avg"}</small></div></button>`;
     };
     const cupPanel = cup => { const w = cupPick(cup, pcls);
-      return `<div class="panel cupcol" data-in style="--i:${cup}"><div class="cuphead">${A.cupIcon(cup)}<h3>${esc(CUPS[cup])} Cup</h3></div>
+      return `<div class="panel cupcol" data-in style="--i:${cup}"><div class="cuphead">${A.cupIcon(cup)}<h3>${esc(CUPS[cup] + " Cup")}</h3></div>
         ${w ? `<div class="whole">Whole cup: <span class="pick"><b>${esc(w[1])}</b> with ${esc(w[0])}</span></div>` : ""}
         ${CUP_COURSES[cup].map((cid, k) => course(cid, cup + k)).join("")}</div>`; };
     return html + `<div class="cups44"><div class="eyebrow small">Nitro cups</div><div class="row4">${[0, 1, 2, 3].map(cupPanel).join("")}</div>
@@ -913,7 +932,7 @@ function renderTT() {
         <div class="sub">${sub}${p ? `<br>Setup: ${pickHTML(p, true)}` : ""}</div></div>`;
     };
     const cup = c => { const all = CUP_COURSES[c].every(cid => T.rows[cid].level === 3);
-      return `<div class="panel cupcol ttcup ${all ? "done" : ""}" data-in style="--i:${c}"><div class="cuphead">${A.cupIcon(c)}<h3>${esc(CUPS[c])} Cup</h3>${all ? `<span class="rk g three" style="cursor:var(--cur)">★</span>` : ""}</div>
+      return `<div class="panel cupcol ttcup ${all ? "done" : ""}" data-in style="--i:${c}"><div class="cuphead">${A.cupIcon(c)}<h3>${esc(CUPS[c] + " Cup")}</h3>${all ? `<span class="rk g three" style="cursor:var(--cur)">★</span>` : ""}</div>
         ${CUP_COURSES[c].map(cid => row(T.rows[cid])).join("")}</div>`; };
     return html + `<h2 style="margin-top:8px"><span class="num">${beaten}</span> of 32 expert ghosts beaten</h2>
       <p class="note">Each course has three targets: the staff ghost, the time that unlocks its expert ghost, and the expert ghost. Beat all three and the course turns holographic.</p>
@@ -930,7 +949,7 @@ function renderTT() {
 // The controls keep their own copy of the options (OV) and send changes after a short pause;
 // the page is redrawn from the app's copy only when that differs (a profile loaded, the other window).
 let OV = null, ovTimer = null, ovSample = "spare", ovPending = {};
-const OV_SAMPLES = [["spare", "Spare"], ["tight", "Tight"], ["short", "Short"], ["flash", "Wall"], ["result", "3 stars"], ["tt", "Time Trial"], ["lap", "Lap"]];
+const OV_SAMPLES = [["spare", "Spare"], ["tight", "Tight"], ["short", "Short"], ["flash", "Wall"], ["result", "3 stars"], ["tt", "Time Trial"], ["lap", "Lap"], ["menu", "Menu"], ["left", "Cup left"]];
 const OV_COLORS = [["good", "Ahead"], ["tight", "Tight"], ["bad", "Short"], ["gold", "Gold"], ["plate", "Plate"], ["ink", "Text"], ["line", "Border"]];
 const OV_FLASH = [["wall", "Wall"], ["hit", "Hit"], ["fall", "Fall"], ["offroad", "Off-road"], ["result", "Race result"], ["lap", "Time Trial lap"], ["tt_result", "Time Trial result"]];
 function mix(a, b, f) {
@@ -955,6 +974,8 @@ function ovSampleHud(o, k) {
   if (k === "short") { const [n, w, st] = gp("−12", "−0.55", "short", "bad"); return {n, w, st, cup, sub: "best 2 stars", subBad: true}; }
   if (k === "flash") { const [n, w, st] = gp("+9", "+0.41", "spare", "tight"); return {n, w, st, cup, flash: o.flash.wall ? "Wall −25" : "", fst: "bad"}; }
   if (k === "result") return {n: "3★", w: "cup", st: "gold", cup: ["ok", "ok", "ok", "ok"], sub: "3 stars", result: true, flash: o.flash.result ? "3 stars" : "", fst: "gold"};
+  if (k === "menu") return {n: "B", w: cupName(5) + " 50cc", st: "gold", sub: `${vehName("Flame Runner")} · ${charName("Funky Kong")}`};
+  if (k === "left") return {n: "2/4", w: "left", st: "tight", cup: ["ok", "x", "", ""], sub: cupName(5) + " 50cc"};
   if (k === "tt") return o.tt_number === "projected" ? {n: "1:24.241", w: "pace", st: "good", sub: "vs expert"} : {n: "+0.42", w: "spare", st: "good", sub: "vs expert"};
   return {n: o.tt_number === "projected" ? "1:24.541" : "+0.12", w: o.tt_number === "projected" ? "pace" : "spare", st: "tight", sub: "vs expert", flash: o.flash.lap ? "Lap 2 0:28.104 +0.12" : "", fst: "tight"};
 }
@@ -1059,6 +1080,8 @@ function drawOverlayPage() {
         <div class="group"><h3>When</h3>
           ${ovsw("show_gp", o.show_gp, "In Grand Prix")}
           ${ovsw("show_tt", o.show_tt, "In Time Trials")}
+          ${ovsw("show_menu", o.show_menu, "In the menus: next target and setup")}
+          ${ovrng("menu_last_s", o.menu_last_s, 3, 30, 1, "Cup result in the menus", v => v + " s")}
           ${ovrng("hide_after_s", o.hide_after_s, 5, 300, 5, "Stays after a race", OV_FMT.hide_after_s)}
           ${ovrng("flash_s", o.flash_s, .5, 6, .5, "Flash length", OV_FMT.flash_s)}
           ${ovrng("tight_pts", o.tight_pts, 0, 60, 1, "Yellow under (Grand Prix)", OV_FMT.tight_pts)}
@@ -1319,7 +1342,7 @@ function finish(title) {
     s.className = "s"; s.style.setProperty("--dx", Math.cos(a) * d + "px"); s.style.setProperty("--dy", Math.sin(a) * d * .7 + "px"); s.style.setProperty("--r", (Math.random() * 360 | 0) + "deg");
     f.appendChild(s);
   }
-  $("flagTitle").textContent = title;
+  $("flagTitle").textContent = N(title);
   f.classList.remove("go"); void f.offsetWidth; f.classList.add("go");
   setTimeout(() => f.classList.remove("go"), 2900);
 }
@@ -1371,6 +1394,7 @@ function showPage(name, first = false) {
 }
 tabs.forEach(a => a.addEventListener("click", e => { e.preventDefault(); showPage(a.getAttribute("href").slice(1)); }));
 addEventListener("hashchange", () => showPage(location.hash.slice(1)));
+document.addEventListener("change", e => { const t = e.target; if (t.matches && t.matches("select[data-lang]")) post("settings", {name_lang: t.value}); });
 showPage(location.hash.slice(1), true);
 addEventListener("resize", moveHl);
 // Animations on hidden pages, or while the window is hidden, are paused.
@@ -1420,7 +1444,11 @@ function settingsHTML() {
     <div class="group"><h3>Overlay</h3>${sw("auto_overlay", st.auto_overlay, "Show it during races")}
       <p class="note">Drag it to move it, drag its corner to resize it, double-click it for details, right-click it for more.</p>
       <div class="acts"><a class="btn ghost" href="#overlay" data-ovgo>Customise it</a><button class="btn ghost" data-setting-action="reset_overlay">Reset size and position</button></div></div>
-    <div class="group"><h3>Look</h3>${sw("star_cursor", st.star_cursor !== false, "Star cursor and click effects")}</div>
+    <div class="group"><h3>Look</h3>${sw("star_cursor", st.star_cursor !== false, "Star cursor and click effects")}
+      ${S.lang ? `<label class="selrow"><span>Game names</span><select data-lang aria-label="Language of game names">
+        <option value="auto"${S.lang.setting === "auto" ? " selected" : ""}>Like the game (${esc(S.lang.options[S.lang.auto])})</option>
+        ${Object.entries(S.lang.options).map(([k, n]) => `<option value="${k}"${S.lang.setting === k ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label>
+      <p class="note">Characters, karts, bikes, courses and cups, as the game calls them in that language.</p>` : ""}</div>
     ${S.play ? `<div class="group"><h3>Game</h3><p class="note">${S.play.path ? `Play starts ${esc(S.play.game)}${S.play.picked ? "" : ", found in Dolphin's game folders"}.` : esc(S.play.error)}</p>${S.play.dolphin ? gameForm(S.play) : ""}<p class="note">Dolphin closes on its own when you stop the game.</p></div>` : ""}
     ${a.autostart !== null && a.autostart !== undefined ? `<div class="group"><h3>Windows</h3>${sw("autostart", a.autostart, "Start with Windows")}</div>` : ""}
     <div class="group"><h3>Updates</h3>${sw("update_checks", st.update_checks, "Check once a day")}
@@ -1529,6 +1557,7 @@ async function loadOutlines() {
   try { outlines = await (await fetch("/api/outlines", {cache: "no-store"})).json(); outlinesV = S.outlines_v; stageKey = ""; render(); } catch (e) {}
 }
 function render() {
+  setNames(S.names);
   renderTop(); renderUpdate(); renderSetup(); renderSettings(); renderHeroText(); renderStage();
   renderProgress(); renderCups(); renderCourses(); renderTT(); renderGarage(); renderOverlay(); handleGoto(); renderRun(); renderMove(); handleEvents(); moveHl();
   const hk = JSON.stringify((S.history || []).slice(0, 1).map(c => [c.id, c.races.length]));

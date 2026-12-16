@@ -47,6 +47,15 @@ def recommend(eff: dict, live: dict, speeds: list[dict], platform: str = sys.pla
                                "Rendering above 2x costs your graphics chip a lot, and Mario Kart Wii's glow "
                                "spreads oddly above 1x anyway.", {("Video_Settings", "InternalResolution"): "2"}))
 
+    if platform == "win32":
+        borderless = eff.get("Video_Settings.BorderlessFullscreen", "False") == "True"
+        _item(changes, ok, not borderless, "borderless", "Fullscreen the overlay can draw over",
+              "Exclusive" if not borderless else "Borderless", "Borderless", "big",
+              "Dolphin's normal fullscreen on Windows takes the whole screen for itself, so no other "
+              "window can show on top: the overlay disappears. Borderless fullscreen looks the same "
+              "and lets it through. (Pressing Play in Star Tracker already starts Dolphin this way.)",
+              {("Video_Settings", "BorderlessFullscreen"): "True"})
+
     force30 = eff.get("Gecko.Force30") == "True"
     if force30:
         ok.append({"id": "force30", "title": "Force 30 FPS cheat", "now": "On"})

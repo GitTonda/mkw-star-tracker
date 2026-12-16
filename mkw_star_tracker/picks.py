@@ -87,6 +87,17 @@ def pick(course: str, cls: int, owned: set[str]) -> dict:
             "kind": VEHICLES[v]["kind"], "drift": VEHICLES[v]["drift"]}
 
 
+def cup_pick(guide_: dict, cup_courses: list[int], cls: int) -> list[str] | None:
+    """One setup for a whole cup (a Grand Prix chooses once): the one most of its courses point to."""
+    tally: dict[tuple, int] = {}
+    for cid in cup_courses:
+        p = guide_.get(cid, [None] * 4)[min(cls, 2)]
+        if p:
+            k = tuple(p["yours"])
+            tally[k] = tally.get(k, 0) + 1
+    return list(max(tally, key=tally.get)) if tally else None
+
+
 def guide(inventory: dict) -> dict:
     """{course_id: [pick for 50cc, 100cc, 150cc, Mirror]} for every course."""
     owned = {i["name"] for i in inventory["items"] if i["unlocked"]}

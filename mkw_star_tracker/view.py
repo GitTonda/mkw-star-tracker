@@ -156,6 +156,20 @@ class Tracker:
         self.proj = (self.proj + [proj])[-7:]
         return sorted(self.proj)[len(self.proj) // 2]
 
+    def summary(self) -> dict | None:
+        """The cup being played, for the menus: how far it got and how it ended."""
+        if not self.results or self.cup_key is None:
+            return None
+        cup, eclass, mirror = self.cup_key
+        races = [self.results.get(i) for i in range(4)]
+        marks = ["ok" if r and r.ok else "fail" if r else "pending" for r in races]
+        done = [r for r in races if r is not None]
+        hidden = sum(r.shown if r.shown is not None else r.best_score for r in done)
+        points = sum(race_points(r.position) for r in done)
+        complete = len(done) == 4
+        return {"cup": cup, "cls": 3 if mirror else eclass, "races": len(done), "marks": marks,
+                "complete": complete, "rank": gp_rank(hidden, points) if complete else None}
+
     def _calibrate(self, res: RaceResult) -> None:
         """The game's own number reveals the Wheel/auto-drift bonus we can't read:
         when neither score was clamped, the difference is exactly 0, 10, 25 or 35."""
@@ -235,6 +249,7 @@ class View:
     tt: bool = False                  # a Time Trial (ttview): slack_s against tt_target
     tt_target: str = ""               # "expert 1:33.702"
     tt_flash: tuple = (0, "", "")     # (sequence, text, status): a new sequence flashes once
+    menu: dict | None = None          # in the menus: what's being set up, and the cup just left (Session)
 
     @property
     def banner(self) -> str:
@@ -397,6 +412,9 @@ class Session:
         from . import ttview
         self.tt = ttview.TTTracker()
         self.tt_best: dict[int, int] = {}  # course id -> best Time Trial ms from the save, set by the app
+        self._in_menu = False
+        self._last_cup: dict | None = None   # the cup the player last left, shown for a while in the menus
+        self._last_cup_at = 0.0
 
     def poll(self) -> View:
         d = self.dolphin
@@ -413,6 +431,9 @@ class Session:
                 self._read_game_id()
             snap = self.game.snapshot()
             region = REGION_NAMES.get(snap.game_id, snap.game_id)
+            if snap.in_menu:
+                return self._menu(snap)
+            self._in_menu = False
             if snap.in_tt:  # Time Trials leave the Grand Prix cup alone
                 from . import ttview
                 self.tt.update(snap, self.tt_best)
@@ -443,6 +464,20 @@ class Session:
             self._idle = View(sub="Something went wrong reading the game",
                               details=[f"{type(e).__name__}: {e}"])
             return self._idle
+
+    def _menu(self, s: Snapshot) -> View:
+        """The menus: what the player is choosing, and (for a while) how the cup just left went."""
+        if not self._in_menu:   # just came out of a race
+            self._in_menu = True
+            summary = self.tracker.summary()
+            if summary and summary != self._last_cup:
+                self._last_cup, self._last_cup_at = summary, time.monotonic()
+        m = {k: getattr(s, "menu_" + k) for k in ("mode", "class", "mirror", "cup", "course", "character", "vehicle")}
+        if m != getattr(self, "_menu_logged", None):   # what the menus read as, once per change (bug reports)
+            self._menu_logged = dict(m)
+            _log.info("menu: %s", m)
+        m["last"], m["last_age"] = self._last_cup, time.monotonic() - self._last_cup_at if self._last_cup else None
+        return View(sub="In the menus", menu=m)
 
     def _measure(self, s: Snapshot) -> None:
         if s.in_gp and s.stage == 2 and not s.finished and s.race_timer:

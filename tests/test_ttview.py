@@ -146,13 +146,30 @@ class GameModeTest(unittest.TestCase):
         g, d = self._game(2)
         d.ptr.side_effect = lambda a: 0x80001000
         d.u8.return_value = 1
-        d.u32.return_value = 0
+        d.u32.side_effect = lambda a: 0x80002000 if a == gamemod.RACE_MANAGER["RMCE01"] else 0   # a race is on
         reads = {0x2C: bytearray(0x2C), 0xC: bytes(0xC), 0x44: bytes(0x44), 0x1A: bytes(0x1A), 4: bytes(4), 12: bytes(12)}
         reads[0x2C][0x08:0x0C] = (2).to_bytes(4, "big")
         d.read.side_effect = lambda a, n: bytes(reads[n])
         s = g.snapshot()
         self.assertTrue(s.in_tt)
         self.assertFalse(s.in_gp)
+
+    def test_menus_are_read_when_no_race_runs(self):
+        g, d = self._game(0)
+        d.ptr.side_effect = lambda a: 0x80001000
+        d.u32.return_value = 0   # no RaceManager: the menus
+        settings = bytearray(0x2C)
+        settings[0x04:0x08] = (2).to_bytes(4, "big")     # 150cc
+        settings[0x08:0x0C] = (0).to_bytes(4, "big")     # Grand Prix
+        settings[0x20:0x24] = (0xFFFFFFFF).to_bytes(4, "big")   # no cup yet
+        player = bytearray(0x10)
+        player[0x08:0x0C] = (23).to_bytes(4, "big")      # Flame Runner
+        player[0x0C:0x10] = (22).to_bytes(4, "big")      # Funky Kong
+        d.read.side_effect = lambda a, n: bytes(settings if n == 0x2C else player)
+        s = g.snapshot()
+        self.assertTrue(s.in_menu)
+        self.assertFalse(s.in_gp or s.in_tt)
+        self.assertEqual((s.menu_mode, s.menu_class, s.menu_cup, s.menu_vehicle, s.menu_character), (0, 2, -1, 23, 22))
 
 
 class GpUntouchedTest(unittest.TestCase):
