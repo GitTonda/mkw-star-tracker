@@ -445,11 +445,30 @@ PATCHES = [
      "source": "https://mariokartwii.com/showthread.php?tid=2605", "codes": SKIP_FLYOVER},
 ]
 
-# Not a switch: online play needs a patched copy of the game, which Wiimmfi's own site explains.
-WIIMMFI = {"id": "wiimmfi", "cat": "online", "glyph": "globe", "title": "Play online with Wiimmfi",
-           "why": "Nintendo's online servers closed in 2014. Wiimmfi is the free community server that brings "
-                  "online races back, in Dolphin too. It needs a patched copy of the game: Wiimmfi's site explains how.",
-           "author": "Wiimmfi Team", "source": "https://wiimmfi.de/"}
+# Online play on WiiLink WFC, the free community server that supports Dolphin. Its code is a small
+# loader that fetches the rest from WiiLink's server, so we download the current one when the player
+# presses Get, from WiiLink's own page (https://wfc.wiilink.ca/online/mariokartwii), per disc region.
+WIILINK = {"id": "wiilink", "name": "WiiLink WFC", "author": "WiiLink Team", "cat": "online", "glyph": "globe",
+           "title": "Play online (WiiLink WFC)",
+           "why": "Nintendo's online servers closed in 2014. WiiLink WFC is a free community server that brings "
+                  "online races back, and it works in Dolphin. Star Tracker downloads WiiLink's own code for your disc.",
+           "source": "https://wfc.wiilink.ca/online/mariokartwii",
+           "url": "https://wfc.wiilink.ca/patches/{id3}D00.txt"}
+
+
+def fetch_wiilink(game_id: str, get=None) -> list[str]:
+    """WiiLink's current loader code for this disc, checked line by line."""
+    import re
+    import urllib.request
+    url = WIILINK["url"].format(id3=game_id[:4])
+    if get is None:
+        req = urllib.request.Request(url, headers={"User-Agent": "StarTracker"})
+        with urllib.request.urlopen(req, timeout=20) as r:   # noqa: S310 - fixed https URL
+            get = r.read(64_000).decode("ascii", "replace")
+    lines = [ln.strip().upper() for ln in get.splitlines() if ln.strip()]
+    if not lines or len(lines) > 2000 or not all(re.fullmatch(r"[0-9A-F]{8} [0-9A-F]{8}", ln) for ln in lines):
+        raise ValueError("WiiLink's download didn't look like a Gecko code. Try again later.")
+    return lines
 
 # Custom textures: Dolphin looks in <user>/Load/Textures/<game id> first, then <first 3 letters>.
 TEXTURE_PACKS = [
@@ -460,7 +479,7 @@ TEXTURE_PACKS = [
 
 def links() -> set[str]:
     """Every page the shop may open."""
-    return {p["source"] for p in PATCHES} | {t["url"] for t in TEXTURE_PACKS} | {WIIMMFI["source"]}
+    return {p["source"] for p in PATCHES} | {t["url"] for t in TEXTURE_PACKS} | {WIILINK["source"]}
 
 
 def by_id(pid: str) -> dict | None:

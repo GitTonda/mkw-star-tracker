@@ -1517,9 +1517,9 @@ function renderShop() {
     let html = `<div class="eyebrow" style="--c:var(--gold)">Shop</div><h2>Add-ons for the game</h2>
       <p class="note shopintro">Free extras made by the Mario Kart Wii modding community. None of them changes races, items or your scores. Get one, then restart the game in Dolphin.</p>`;
     if (!R || !R.found || !R.patches) return html + `<p class="note">${R && R.found === false ? "Dolphin's settings folder wasn't found. Start Dolphin once, then come back here." : "Checking Dolphin…"}</p>`;
-    const T = R.textures || {}, W = R.wiimmfi;
+    const T = R.textures || {}, W = R.wiilink;
     const count = c => (c === "all" ? R.patches.filter(x => x.available).length + 1 + (W ? 1 : 0) : R.patches.filter(x => x.available && x.cat === c).length + (c === "look" ? 1 : 0) + (c === "online" && W ? 1 : 0));
-    const got = R.patches.filter(x => x.on).length + (T.on ? 1 : 0);
+    const got = R.patches.filter(x => x.on).length + (T.on ? 1 : 0) + (W && W.on ? 1 : 0);
     html += `<div class="shopbar"><div class="filters" role="group" aria-label="Category">${SHOP_CATS.map(([k, l]) => `<button data-shopcat="${k}" aria-pressed="${shopCat === k}">${l} <span>${count(k)}</span></button>`).join("")}</div>
       <span class="tag" style="--c:var(--good)"><i></i>${got} in your game</span></div>`;
     if (R.note) html += `<p class="shopnote">${esc(R.note)}</p>`;
@@ -1547,9 +1547,11 @@ function renderShop() {
         <div class="sfoot">${T.on ? `<span class="owned">In your game ✓</span><button class="btn ghost" data-patch="textures" data-on="0">Switch off</button>`
           : `<span class="price">Free</span><button class="btn get" data-patch="textures" data-on="1" ${T.files ? "" : "disabled title=\"Install a pack first\""}>Switch on</button>`}</div></article>`);
     }
-    if (W && show("online")) cards.push(`<article class="scard" style="--sc:${SHOP_C.online}">${art("globe", SHOP_C.online)}
-      <div class="sbody"><span class="scat">Online</span><h3>${esc(W.title)}</h3><p>${esc(W.why)}</p><span class="by">By ${esc(W.author)}</span></div>
-      <div class="sfoot"><span class="price">Free</span><button class="btn ghost" data-open="patch:${esc(W.source)}">Open Wiimmfi</button></div></article>`);
+    if (W && show("online")) cards.push(`<article class="scard${W.on ? " got" : ""}" style="--sc:${SHOP_C.online}">${art("globe", SHOP_C.online)}
+      <div class="sbody"><span class="scat">Online</span><h3>${esc(W.title)}</h3><p>${esc(W.why)}</p>${credit(W.author, W.source)}
+        <span class="by">If the game says your console can't connect, WiiLink may need data from a real Wii: their guide explains it.</span></div>
+      <div class="sfoot">${W.busy ? `<span class="price">Downloading…</span>` : W.on ? `<span class="owned">In your game ✓</span><button class="btn ghost" data-patch="wiilink" data-on="0">Remove</button>`
+        : `<span class="price">Free</span><button class="btn get" data-patch="wiilink" data-on="1">Get</button>`}</div></article>`);
     return html + `<div class="shopgrid">${cards.join("")}</div>`;
   });
 }

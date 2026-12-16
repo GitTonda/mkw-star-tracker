@@ -6,7 +6,7 @@
   - Look: no sun filter, no sun glare, sharp backgrounds, no fog, no lightning flash, no camera shake, and HD texture packs.
   - Sound: no music, keeping sound effects and voices.
   - Race: the speedometer, and skipping the course fly-over before each race.
-  - Online: a pointer to Wiimmfi, the free server that brings online races back.
+  - Online: play online on WiiLink WFC, the free community server that works in Dolphin. Get downloads WiiLink's current code for your disc.
 - **Run better catches Dolphin's "Auto" resolution.** If races slow down and Dolphin draws the game above the Wii's own size, it suggests going back to 1x.
 
 ## 1.8.1

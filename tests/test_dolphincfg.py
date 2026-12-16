@@ -140,3 +140,14 @@ class GeckoTest(unittest.TestCase):
         from mkw_star_tracker.dolphincfg import gecko_state, set_gecko
         out = set_gecko("", "Skip intro", "", ["04000000 00000000"], True)
         self.assertEqual(gecko_state(out), ({"Skip intro"}, {"Skip intro"}))
+
+
+class DropGeckoTest(unittest.TestCase):
+    def test_removes_only_that_block(self):
+        from mkw_star_tracker.dolphincfg import drop_gecko, gecko_state, set_gecko
+        t = set_gecko("", "A", "x", ["00000001 00000002"], True)
+        t = set_gecko(t, "B", "y", ["00000003 00000004", "00000005 00000006"], True)
+        t2 = drop_gecko(t, "B")
+        self.assertEqual(gecko_state(t2)[0], {"A"})
+        self.assertIn("00000001 00000002", t2)
+        self.assertNotIn("00000003", t2)
