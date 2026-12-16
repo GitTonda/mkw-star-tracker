@@ -476,17 +476,18 @@ details.race[open] .chev { transform: rotate(90deg); color: var(--ink) }
 .pick b { font: italic 700 15px/1.1 var(--cond); text-transform: uppercase; letter-spacing: .02em; color: var(--ink) }
 .pick small { display: block; color: var(--ink-3); font-size: 12px; margin-top: 2px }
 .course .pick { font-size: 12px }
-.sel { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 18px; align-items: start }
+.sel { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 18px; align-items: start }
 @media (max-width: 900px) { .sel { grid-template-columns: 1fr } .spec { scroll-margin-top: 130px } }
 .wcols { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 22px 18px }
 .wcol h4, .band h4 { margin: 0 0 10px; font: italic 700 13px/1 var(--cond); text-transform: uppercase; letter-spacing: .12em; color: var(--ink-3); display: flex; align-items: center; gap: 8px }
 .wcol h4 i, .band h4 i { flex: 1; height: 1px; background: var(--line) }
 .wcol h4 em, .band h4 em { font-style: italic; color: var(--ink-2); letter-spacing: .04em }
 .bands { display: flex; flex-direction: column; gap: 22px }
-.tokens { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px }
-.tok { position: relative; border: 0; cursor: var(--cur-hot); background: var(--plate); color: var(--ink); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; padding: 10px 6px 10px;
+.tokens { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px }
+@media (max-width: 1100px) { .tokens { grid-template-columns: repeat(4, minmax(0, 1fr)) } }
+.tok { position: relative; border: 0; cursor: var(--cur-hot); background: var(--plate); color: var(--ink); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; padding: 14px 6px 16px;
   clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); transition: background var(--t1), transform var(--t2) var(--snap) }
-.tok .art { width: 64px; height: 64px; transition: transform var(--t2) var(--snap) }
+.tok .art { width: 76px; height: 76px; transition: transform var(--t2) var(--snap) }
 .tok .nm { font: italic 600 12px/1.05 var(--cond); text-transform: uppercase; letter-spacing: .04em; color: var(--ink-2); text-align: center; min-height: 2.1em; display: flex; align-items: center }
 .tok:hover { background: var(--plate-2) }
 @media (max-width: 560px) { .tokens { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px } .tok { padding: 8px 4px } .tok .art { width: 50px; height: 50px } .tok .nm { font-size: 11px } }
@@ -512,6 +513,21 @@ details.race[open] .chev { transform: rotate(90deg); color: var(--ink) }
 .spec .big { width: 96px; height: 84px; display: grid; place-items: center; background: var(--plate-2); color: var(--gold);
   clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%) }
 .spec .big .art { width: 84px; height: 72px }
+/* garage, alive: unlocked tiles catch the light, the next unlocks breathe and show how close they are, full classes go holo */
+.tok, .vrow { overflow: hidden }
+.tok:not(.locked)::after, .vrow:not(.locked)::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(100deg, transparent 35%, rgba(255,255,255,.10) 50%, transparent 65%); transform: translateX(-120%) }
+.tok:not(.locked):hover::after, .vrow:not(.locked):hover::after { transform: translateX(120%); transition: transform 700ms var(--out) }
+.tok .prog, .vrow .prog { position: absolute; left: 10px; right: 10px; bottom: 6px; height: 3px; background: var(--plate-2) }
+.vrow .prog { left: 82px; bottom: 5px }
+.tok .prog b, .vrow .prog b { display: block; height: 100%; width: var(--w); background: var(--gold) }
+.tok.nx, .vrow.nx { animation: breathe 1.8s ease-in-out infinite }
+.tok.nx .nm { color: var(--gold) }
+.nxlab { position: absolute; top: 7px; left: 9px; font: italic 700 10px/1 var(--cond); text-transform: uppercase; letter-spacing: .1em; color: var(--gold) }
+.vrow .nxlab { left: auto; right: 30px; top: 9px }
+.band.full h4, .wcol.full h4 { color: transparent; background: linear-gradient(115deg, #FFE9A3, #FF9BC8, #A9E4FF, #B9FFB0, #FFE9A3) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; animation: holo 5s linear infinite }
+.band.full h4 i, .wcol.full h4 i { background: linear-gradient(90deg, #FFE9A3, #FF9BC8, #A9E4FF, #B9FFB0) }
+.band.full h4 em, .wcol.full h4 em { color: transparent }
+.ttstrip.gstrip { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 4px }
 .spec details summary { cursor: var(--cur-hot); font: italic 700 15px/1 var(--cond); text-transform: uppercase; letter-spacing: .04em; list-style: none; display: flex; justify-content: space-between; padding: 4px 0 }
 .spec details summary::after { content: "+"; color: var(--ink-3) }
 .spec details[open] summary::after { content: "−" }
@@ -1335,13 +1351,19 @@ function statMax(kind) {   // vehicles: the game's bars run to 80; drivers: the 
 }
 const LOCK = '<svg class="lk" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v10H6zM8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>';
 const artFor = (it, cls) => it.kind === "character" ? A.helmet({...it, mono: mono(it.name)}, cls) : A.vehicle(it, cls);
+// how far a locked item is: its best counted condition (races played, cups won…), 0..1
+const unlockFrac = it => it.unlocked ? 1 : Math.max(0, ...(it.conds || []).filter(c => c.need > 1).map(c => Math.min(1, c.have / c.need)));
+const nextIds = () => (S.inventory && S.inventory.next) || [];
+const progHTML = it => { const f = unlockFrac(it); return !it.unlocked && f > 0 ? `<span class="prog" aria-hidden="true"><b style="--w:${Math.max(4, Math.round(f * 100))}%"></b></span>` : ""; };
 function tokenHTML(it) {
-  return `<button class="tok ${it.unlocked ? "" : "locked"}" data-gsel="${esc(it.id)}" aria-pressed="${garageSel === it.id}" aria-label="${esc(it.name)}${it.unlocked ? "" : ", locked"}">
-    ${it.unlocked ? "" : LOCK}${artFor(it)}<span class="nm">${esc(it.name)}</span></button>`;
+  const nx = !it.unlocked && nextIds().includes(it.id);
+  return `<button class="tok ${it.unlocked ? "" : "locked"} ${nx ? "nx" : ""}" data-gsel="${esc(it.id)}" aria-pressed="${garageSel === it.id}" aria-label="${esc(it.name)}${it.unlocked ? "" : ", locked"}${nx ? ", next to unlock" : ""}">
+    ${nx ? '<span class="nxlab">Next</span>' : ""}${it.unlocked ? "" : LOCK}${artFor(it)}<span class="nm">${esc(it.name)}</span>${progHTML(it)}</button>`;
 }
 function rowHTML(it) {
   if (it.kind === "mode") return `<button class="vrow ${it.unlocked ? "" : "locked"}" data-gsel="${esc(it.id)}" aria-pressed="${garageSel === it.id}">${it.unlocked ? "" : LOCK}${A.kindIcon("mode", "art")}<span><b>${esc(it.name)}</b><span class="q">${it.unlocked ? "Open" : "Locked"}</span></span></button>`;
-  return `<button class="vrow ${it.unlocked ? "" : "locked"}" data-gsel="${esc(it.id)}" aria-pressed="${garageSel === it.id}" aria-label="${esc(it.name)}${it.unlocked ? "" : ", locked"}">${it.unlocked ? "" : LOCK}${artFor(it)}<span><b>${esc(it.name)}</b><span class="q">${esc(strength(it))}</span></span></button>`;
+  const nx = !it.unlocked && nextIds().includes(it.id);
+  return `<button class="vrow ${it.unlocked ? "" : "locked"} ${nx ? "nx" : ""}" data-gsel="${esc(it.id)}" aria-pressed="${garageSel === it.id}" aria-label="${esc(it.name)}${it.unlocked ? "" : ", locked"}">${nx ? '<span class="nxlab">Next</span>' : ""}${it.unlocked ? "" : LOCK}${artFor(it)}<span><b>${esc(it.name)}</b><span class="q">${esc(strength(it))}</span></span>${progHTML(it)}</button>`;
 }
 function strength(it) {   // what it's best at, by its bars (weight aside)
   const st = it.stats || {}, k = STATS.filter(([k]) => k !== "weight").sort((a, b) => (st[b[0]] || 0) - (st[a[0]] || 0))[0];
@@ -1367,13 +1389,18 @@ function specHTML(it) {
     it.kind === "kart" ? "Kart" : it.kind === "bike" ? "Bike" : it.kind === "character" ? "Driver" : "", it.drift ? `${it.drift} drift` : ""].filter(Boolean)
     .map(f => `<span class="tag" style="--c:var(--ink-3)"><i></i>${esc(f)}</span>`).join("");
   const n = it.kind === "mode" ? 0 : recordCount(it.name);
-  const rec = n ? `<p class="rec">The world record on ${n} course${n === 1 ? "" : "s"} uses ${isChar ? "this driver" : "this vehicle"}. See Courses → Which kart where.</p>` : "";
+  const rec = n ? `<p class="rec">The world record on ${n} course${n === 1 ? "" : "s"} uses ${isChar ? "this driver" : "this vehicle"}. Courses shows where it's the pick.</p>` : "";
   return `<div class="spec enter" id="spec"><div class="top"><div class="big">${it.kind === "mode" ? A.kindIcon("mode") : artFor(it)}</div>
       <div><h2>${esc(it.name)}</h2><div class="facts">${facts}</div></div></div>
     ${how}${rec}${bars}${hid}</div>`;
 }
 function renderGarage() {
-  const G = S.inventory;
+  let G = S.inventory;
+  if (G && /garagedemo/.test(location.search)) {   // ?garagedemo=all: everything unlocked, ?garagedemo: the drivers done
+    const all = /garagedemo=all/.test(location.search);
+    const items = G.items.map(i => all || i.kind === "character" ? {...i, unlocked: true} : i);
+    G = {...G, items, unlocked: all ? G.total : G.unlocked + G.items.filter(i => i.kind === "character" && !i.unlocked).length, next: all ? [] : G.next};
+  }
   const items = G ? G.items : [];
   if (G && !garageSel) { const first = items.find(i => i.id === (G.next || [])[0]) || items.find(i => i.kind === "character"); garageSel = first && first.id; }
   section("garage", {G, garageTab, garageSel}, () => {
@@ -1397,12 +1424,20 @@ function renderGarage() {
       const cols = (isChar ? [...WEIGHTS, ["Mii", "Mii"]] : WEIGHTS).map(([w, label]) => {
         const here = list.filter(i => i.weight === w);
         if (!here.length) return "";
-        return `<div class="${isChar ? "band" : "wcol"}"><h4>${label}<i></i><em class="num">${here.filter(i => i.unlocked).length}/${here.length}</em></h4>${isChar ? `<div class="tokens">${here.map(tokenHTML).join("")}</div>` : `<div class="vlist">${here.map(rowHTML).join("")}</div>`}</div>`;
+        const full = here.every(i => i.unlocked);
+        return `<div class="${isChar ? "band" : "wcol"} ${full ? "full" : ""}"><h4>${full ? "★ " : ""}${label}<i></i><em class="num">${here.filter(i => i.unlocked).length}/${here.length}</em></h4>${isChar ? `<div class="tokens">${here.map(tokenHTML).join("")}</div>` : `<div class="vlist">${here.map(rowHTML).join("")}</div>`}</div>`;
       }).join("");
       grid = `<div class="${isChar ? "bands" : "wcols"}">${cols}</div>`;
     }
     const next = (G.next || []).map(id => items.find(i => i.id === id)).filter(Boolean);
+    const strip = `<div class="ttstrip gstrip" data-in>${[["character", "Drivers"], ["kart", "Karts"], ["bike", "Bikes"]].map(([k, l]) => {
+      const n = items.filter(i => i.kind === k && i.unlocked).length, t = items.filter(i => i.kind === k).length;
+      return `<div class="goal ${n >= t ? "full" : ""}"><h4>${l}</h4><div><span class="big num">${n}</span><span class="bigw"> of ${t}</span></div>
+        <div class="meter ${n >= t ? "holo" : ""}" style="--c:var(--gold)"><b style="--w:${Math.max(2, Math.round(n / t * 100))}%"></b></div></div>`; }).join("")}</div>`;
+    const banner = G.unlocked >= G.total ? `<div class="ttdone" data-in><span class="rk g three" style="cursor:var(--cur);min-width:54px;height:34px;font-size:20px">★</span>
+      <div><b class="holo-t">Garage complete</b><span>Every driver, kart, bike and mode is yours.</span></div></div>` : "";
     return html + `<div class="head"><h2 style="flex:1"><span class="num">${G.unlocked}</span> of ${G.total} unlocked</h2><div class="filters gtabs" role="group" aria-label="Show">${tabs}</div></div>
+      ${banner}${strip}
       ${next.length ? `<p class="note">Closest to unlock: ${next.map(n => `<button class="btn ghost" style="padding:5px 12px;font-size:12px" data-gsel="${esc(n.id)}" data-gtabto="${esc(n.kind)}">${esc(n.name)}</button>`).join(" ")}</p>` : ""}
       <div class="sel"><div>${grid}</div>${specHTML(sel)}</div>`;
   });
