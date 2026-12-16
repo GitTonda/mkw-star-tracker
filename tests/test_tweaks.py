@@ -58,3 +58,14 @@ class Recommend(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SharpnessTest(unittest.TestCase):
+    def test_offers_2x_only_when_races_run_at_full_speed(self):
+        from mkw_star_tracker import tweaks
+        fast = [{"avg": 100, "slow_share": 0}]
+        ids = lambda sp, eff={}: [c["id"] for c in tweaks.recommend(eff, {}, sp, platform="linux")["changes"]]  # noqa: E731
+        self.assertIn("sharpness", ids(fast))
+        self.assertNotIn("sharpness", ids([{"avg": 90, "slow_share": 20}]))
+        self.assertNotIn("sharpness", ids([]))
+        self.assertNotIn("sharpness", ids(fast, {"Video_Settings.InternalResolution": "2"}))
