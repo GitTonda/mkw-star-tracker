@@ -209,8 +209,26 @@ class App:
         save = self.saves.save if hasattr(self.saves, "save") else None
         return getattr(save, "region", "") or ""
 
+    def _game_id(self) -> str:
+        """The disc whose Dolphin settings we change: the running one, else the last one seen,
+        else the save's region. (Guessing the American disc put a European player's patches in
+        the wrong file, so they looked switched off once the game started.)"""
+        from . import dolphincfg
+        live = self.session.game_id.strip()
+        if live in dolphincfg.GAME_IDS:
+            if self.cfg.get("last_game_id") != live:
+                self.cfg["last_game_id"] = live
+                config.save(self.cfg)
+            return live
+        last = self.cfg.get("last_game_id")
+        if last in dolphincfg.GAME_IDS:
+            return last
+        reg = {"USA": "E", "PAL": "P", "JPN": "J", "KOR": "K"}.get(self._region(), "E")
+        return f"RMC{reg}01"
+
     def _remember_dolphin(self) -> None:
         """Where Dolphin is, from the running one: the Play button can start it next time."""
+        self._game_id()
         d = self.session.dolphin
         if not d.hooked or d.pid == self._exe_pid:
             return
@@ -593,7 +611,7 @@ class App:
             except OSError:
                 exe = None
         paths = dolphincfg.paths(exe)
-        game_id = self.session.game_id.strip() if self.session.game_id.strip() in dolphincfg.GAME_IDS else "RMCE01"
+        game_id = self._game_id()
         live = dolphincfg.live(gamewin.titles(d.pid)) if d.hooked else {}
         return paths, game_id, live
 
@@ -624,6 +642,7 @@ class App:
                                 "patches": patches.status(text, game_id), "textures": tex,
                                 "wiilink": {**{k: patches.WIILINK[k] for k in ("title", "why", "author", "source", "glyph", "cat")},
                                             "on": patches.WIILINK["name"] in dolphincfg.gecko_state(text)[1],
+                                            "certs": patches.wii_certs_ready(paths),
                                             "busy": getattr(self, "_wiilink_busy", False)},
                                 "cheats_on": eff.get("Core.EnableCheats") == "True"}
         except Exception:

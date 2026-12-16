@@ -455,7 +455,11 @@ details.race[open] .chev { transform: rotate(90deg); color: var(--ink) }
 .sbody .found { display: flex; flex-direction: column; gap: 6px }
 .sbody .found > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--plate-2); padding: 8px 8px 8px 12px; border-left: 3px solid var(--gold); font-size: 14px }
 .sfoot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 16px 16px }
-.price { font: italic 800 18px/1 var(--cond); text-transform: uppercase; letter-spacing: .06em; color: var(--gold) }
+.sbody .wsteps li { display: list-item }
+.sbody .wsteps { margin: 2px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 5px; font-size: 13.5px; color: var(--ink-2) }
+.sbody .wsteps b { color: var(--ink) }
+.sbody .wsteps em { color: var(--gold); font-style: normal }
+.sbody .wsteps li.done, .sbody .wsteps li.done b { color: var(--good) }
 .owned { font: italic 700 14px/1 var(--cond); text-transform: uppercase; letter-spacing: .08em; color: var(--good) }
 .btn.get { background: var(--gold); color: var(--bg); min-width: 92px }
 .btn[disabled] { opacity: .45; cursor: var(--cur-no) }
@@ -1515,7 +1519,7 @@ function renderShop() {
   const R = S.run_better;
   section("shop", {R, c: shopCat}, ({R}) => {
     let html = `<div class="eyebrow" style="--c:var(--gold)">Shop</div><h2>Add-ons for the game</h2>
-      <p class="note shopintro">Free extras made by the Mario Kart Wii modding community. None of them changes races, items or your scores. Get one, then restart the game in Dolphin.</p>`;
+      <p class="note shopintro">Extras made by the Mario Kart Wii modding community. None of them changes races, items or your scores. Get one, then restart the game in Dolphin.</p>`;
     if (!R || !R.found || !R.patches) return html + `<p class="note">${R && R.found === false ? "Dolphin's settings folder wasn't found. Start Dolphin once, then come back here." : "Checking Dolphin…"}</p>`;
     const T = R.textures || {}, W = R.wiilink;
     const count = c => (c === "all" ? R.patches.filter(x => x.available).length + 1 + (W ? 1 : 0) : R.patches.filter(x => x.available && x.cat === c).length + (c === "look" ? 1 : 0) + (c === "online" && W ? 1 : 0));
@@ -1530,7 +1534,7 @@ function renderShop() {
     R.patches.filter(x => x.available && show(x.cat)).forEach(x => cards.push(`<article class="scard${x.on ? " got" : ""}" style="--sc:${SHOP_C[x.cat]}">${art(x.glyph, SHOP_C[x.cat])}
       <div class="sbody"><span class="scat">${esc((SHOP_CATS.find(c => c[0] === x.cat) || [])[1] || "")}</span><h3>${esc(x.title)}</h3><p>${esc(x.why)}</p>${credit(x.author, x.source)}</div>
       <div class="sfoot">${x.on ? `<span class="owned">In your game ✓</span><button class="btn ghost" data-patch="${esc(x.id)}" data-on="0">Remove</button>`
-        : `<span class="price">Free</span><button class="btn get" data-patch="${esc(x.id)}" data-on="1">Get</button>`}</div></article>`));
+        : `<span></span><button class="btn get" data-patch="${esc(x.id)}" data-on="1">Get</button>`}</div></article>`));
     if (show("look")) {
       const busy = T.install && T.install.busy;
       cards.push(`<article class="scard wide${T.on ? " got" : ""}" style="--sc:${SHOP_C.look}">${art("textures", SHOP_C.look)}
@@ -1545,13 +1549,17 @@ function renderShop() {
             ${T.pack ? `<button class="btn ghost" data-patch="pack_remove" data-confirm="Remove the texture pack Star Tracker installed? You can install it again from the zip.">Remove pack</button>` : ""}
             <button class="btn ghost" data-open="textures">Open the folder</button></div></div>
         <div class="sfoot">${T.on ? `<span class="owned">In your game ✓</span><button class="btn ghost" data-patch="textures" data-on="0">Switch off</button>`
-          : `<span class="price">Free</span><button class="btn get" data-patch="textures" data-on="1" ${T.files ? "" : "disabled title=\"Install a pack first\""}>Switch on</button>`}</div></article>`);
+          : `<span></span><button class="btn get" data-patch="textures" data-on="1" ${T.files ? "" : "disabled title=\"Install a pack first\""}>Switch on</button>`}</div></article>`);
     }
     if (W && show("online")) cards.push(`<article class="scard${W.on ? " got" : ""}" style="--sc:${SHOP_C.online}">${art("globe", SHOP_C.online)}
       <div class="sbody"><span class="scat">Online</span><h3>${esc(W.title)}</h3><p>${esc(W.why)}</p>${credit(W.author, W.source)}
-        <span class="by">If the game says your console can't connect, WiiLink may need data from a real Wii: their guide explains it.</span></div>
-      <div class="sfoot">${W.busy ? `<span class="price">Downloading…</span>` : W.on ? `<span class="owned">In your game ✓</span><button class="btn ghost" data-patch="wiilink" data-on="0">Remove</button>`
-        : `<span class="price">Free</span><button class="btn get" data-patch="wiilink" data-on="1">Get</button>`}</div></article>`);
+        <ol class="wsteps">
+          <li class="${W.certs ? "done" : ""}"><b>Wii system files</b> ${W.certs ? "✓ found" : `missing. In Dolphin: <em>Tools → Perform Online System Update → Current Region</em>. It downloads them from Nintendo once (without them the game stops with error 20100).`}</li>
+          <li class="${W.on ? "done" : ""}"><b>WiiLink's code</b> ${W.on ? "✓ in your game" : "press Get"}</li>
+          <li>Restart the game, then pick <em>Wii Wi-Fi Connection</em>.</li></ol>
+        <span class="by">If it still can't connect, WiiLink may need data from a real Wii: their guide explains it.</span></div>
+      <div class="sfoot">${W.busy ? `<span class="owned" style="color:var(--ink-2)">Downloading…</span>` : W.on ? `<span class="owned">In your game ✓</span><button class="btn ghost" data-patch="wiilink" data-on="0">Remove</button>`
+        : `<span></span><button class="btn get" data-patch="wiilink" data-on="1">Get</button>`}</div></article>`);
     return html + `<div class="shopgrid">${cards.join("")}</div>`;
   });
 }

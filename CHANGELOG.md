@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Shop add-ons land in the right game.** With the game closed, Star Tracker assumed the American disc, so on a European disc the add-ons you got looked switched off once the game started. It now remembers your disc, or reads it from your save.
+- **Online play shows its missing step.** Dolphin needs the Wii's system files to connect (without them the game stops with error 20100). The online card now checks for them and tells you how to get them: Tools → Perform Online System Update in Dolphin.
+- The Shop no longer shows a price.
+
 ## 1.8.2
 
 - **The Shop.** A new tab with free add-ons for the game, made by the Mario Kart Wii modding community. Press Get, restart the game in Dolphin, and it's in. None of them changes races, items or your scores.

@@ -90,3 +90,21 @@ class WiiLinkTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             patches.fetch_wiilink("RMCP01", get="<html>Just a moment...</html>")
         self.assertEqual(patches.WIILINK["url"].format(id3="RMCP01"[:4]), "https://wfc.wiilink.ca/patches/RMCPD00.txt")
+
+
+class CertsTest(unittest.TestCase):
+    def test_ready_only_with_all_three(self):
+        import tempfile
+        from pathlib import Path
+        from mkw_star_tracker.dolphincfg import Paths
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            p = Paths(config=d / "cfg", game_settings=d / "user" / "GameSettings")
+            (d / "user" / "Wii").mkdir(parents=True)
+            self.assertFalse(patches.wii_certs_ready(p))
+            for c in patches.CERTS:
+                (d / "user" / "Wii" / c).write_bytes(b"x")
+            self.assertTrue(patches.wii_certs_ready(p))
+            (d / "cfg").mkdir()
+            (d / "cfg" / "Dolphin.ini").write_text(f"[General]\nNANDRootPath = {d / 'nand'}\n")
+            self.assertFalse(patches.wii_certs_ready(p))   # the moved folder has none

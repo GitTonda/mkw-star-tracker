@@ -456,6 +456,26 @@ WIILINK = {"id": "wiilink", "name": "WiiLink WFC", "author": "WiiLink Team", "ca
            "url": "https://wfc.wiilink.ca/patches/{id3}D00.txt"}
 
 
+CERTS = ("clientca.pem", "clientcakey.pem", "rootca.pem")
+
+
+def wii_certs_ready(paths) -> bool:
+    """Nintendo's SSL certificates, which every online service needs. Dolphin puts them in its Wii
+    folder when it performs a system update (Tools > Perform Online System Update); without them the
+    game stops with error 20100 ("Unable to connect to the Internet")."""
+    wii = paths.game_settings.parent / "Wii"
+    try:   # Dolphin lets you move the Wii folder: Config > Paths > Wii NAND Root
+        import configparser
+        ini = configparser.ConfigParser(strict=False, interpolation=None)
+        ini.read(paths.config / "Dolphin.ini", encoding="utf-8")
+        custom = ini.get("General", "NANDRootPath", fallback="").strip()
+        if custom:
+            wii = Path(custom)
+    except (OSError, configparser.Error):
+        pass
+    return all((wii / c).is_file() for c in CERTS)
+
+
 def fetch_wiilink(game_id: str, get=None) -> list[str]:
     """WiiLink's current loader code for this disc, checked line by line."""
     import re
