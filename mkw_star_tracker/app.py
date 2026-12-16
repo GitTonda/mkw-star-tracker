@@ -717,7 +717,7 @@ class App:
             sp = measure(self.session.speed.samples[-120:])  # the last ~12 s
             state["live"]["speed"] = round(sp.avg) if sp else None
         state["events"] = self.events[-20:]
-        state["coach"], state["milestones"] = self._coach(lic, hist)
+        state["coach"] = self._coach(lic, hist)
         state["update"] = self.updater.status()
         state["app"] = {"version": __version__, "os": _os_name(),
                         "autostart": _autostart() if sys.platform == "win32" else None}
@@ -803,23 +803,22 @@ class App:
         e["at"] = time.time()
         self.events = (self.events + [e])[-40:]
 
-    def _coach(self, lic, hist) -> tuple[dict | None, list]:
-        """Next target + milestones, if the coach module is there (cached with history)."""
+    def _coach(self, lic, hist) -> dict | None:
+        """Next target, if the coach module is there (cached with history)."""
         key = (self.history_version, self.saves.mtime, self.license_slot)
         if getattr(self, "_coach_cache", (None,))[0] == key:
-            return self._coach_cache[1], self._coach_cache[2]
-        target, badges = None, []
+            return self._coach_cache[1]
+        target = None
         try:
             from . import coach
             cups = self.history.recent_cups(limit=500)
             stats = self.history.course_stats()
             if lic:
                 target = coach.next_target(lic, cups, stats)
-            badges = coach.milestones(lic, cups)
         except Exception:  # the page simply hides these sections
             pass
-        self._coach_cache = (key, target, badges)
-        return target, badges
+        self._coach_cache = (key, target)
+        return target
 
     def _history(self) -> tuple[list, list]:
         if self._hist_cache[0] == self.history_version:
@@ -835,7 +834,12 @@ class App:
                 "id": c.id, "cup": c.cup, "cls": cls, "name": f"{CUP_NAMES[c.cup]} Cup {CLASS_LABELS[cls]}",
                 "when": day, "status": c.status, "final_rank": c.final_rank,
                 "races": [{"n": r.race_number, "course": course_name(r.course), "course_id": r.course,
-                           "hidden": r.hidden, "position": r.position} for r in c.races],
+                           "hidden": r.hidden, "position": r.position, "calc": r.hidden_calc,
+                           "game": r.hidden_game, "points": r.points, "time_ms": r.finish_ms,
+                           "frames": r.race_frames, "first_s": round(r.frames_in_first / 59.94, 1),
+                           "walls": r.walls, "hits": r.hits, "falls": r.falls, "offroad": r.offroad_frames // 3,
+                           "mts": r.mini_turbos, "items": r.item_hits, "rocket": r.rocket, "ai": r.ai_bonus}
+                          for r in c.races],
                 "why": _why(c),
             })
         courses = []

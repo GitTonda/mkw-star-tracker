@@ -79,6 +79,7 @@ class RaceRow:
     item_hits: int
     rocket: bool
     ai_bonus: int
+    finish_ms: int = 0       # the race clock at the finish, as the game shows it (0 on races before 1.7)
 
     @property
     def hidden(self) -> int:
@@ -117,6 +118,9 @@ class History:
         self.db = sqlite3.connect(self.path)
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
+        cols = {r[1] for r in self.db.execute("PRAGMA table_info(races)")}
+        if "finish_ms" not in cols:   # added in 1.7
+            self.db.execute("ALTER TABLE races ADD COLUMN finish_ms INTEGER")
         self.db.commit()
 
     def close(self) -> None:
@@ -135,10 +139,10 @@ class History:
         self.db.execute(
             "INSERT OR REPLACE INTO races (cup_id, race_number, course, finished_at, position, points, "
             "hidden_calc, hidden_game, race_frames, frames_in_first, walls, hits, falls, offroad_frames, "
-            "mini_turbos, item_hits, rocket, ai_bonus) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "mini_turbos, item_hits, rocket, ai_bonus, finish_ms) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (cup_id, r.race_number, r.course, time.time(), r.position, r.points, r.hidden_calc,
              r.hidden_game, r.race_frames, r.frames_in_first, r.walls, r.hits, r.falls,
-             r.offroad_frames, r.mini_turbos, r.item_hits, int(r.rocket), r.ai_bonus))
+             r.offroad_frames, r.mini_turbos, r.item_hits, int(r.rocket), r.ai_bonus, r.finish_ms or None))
         self.db.commit()
 
     def add_trace(self, cup_id: int, race_number: int, course: int, engine_class: int, mirror: bool,
@@ -214,8 +218,8 @@ class History:
     def _races(self, cup_id: int) -> list[RaceRow]:
         rows = self.db.execute(
             "SELECT race_number, course, position, points, hidden_calc, hidden_game, race_frames, "
-            "frames_in_first, walls, hits, falls, offroad_frames, mini_turbos, item_hits, rocket, ai_bonus "
-            "FROM races WHERE cup_id = ? ORDER BY race_number", (cup_id,)).fetchall()
+            "frames_in_first, walls, hits, falls, offroad_frames, mini_turbos, item_hits, rocket, ai_bonus, "
+            "COALESCE(finish_ms, 0) finish_ms FROM races WHERE cup_id = ? ORDER BY race_number", (cup_id,)).fetchall()
         return [RaceRow(**dict(r)) for r in rows]
 
     def recent_cups(self, limit: int = 20, cup: int | None = None,
@@ -309,7 +313,8 @@ class Recorder:
                     walls=st.wall_hits if st else 0, hits=st.object_hits if st else 0,
                     falls=st.falls if st else 0, offroad_frames=st.offroad_frames if st else 0,
                     mini_turbos=st.mini_turbos if st else 0, item_hits=st.item_hits if st else 0,
-                    rocket=bool(st and st.rocket_start), ai_bonus=st.ai_bonus if st else 0))
+                    rocket=bool(st and st.rocket_start), ai_bonus=st.ai_bonus if st else 0,
+                    finish_ms=res.finish_ms))
                 if res.trace is not None:
                     cup, eclass, mirror = key
                     self.h.add_trace(self.cup_id, res.race_number, res.course_id, eclass, mirror, res.trace)

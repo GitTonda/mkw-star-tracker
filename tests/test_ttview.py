@@ -10,7 +10,7 @@ from mkw_star_tracker.ttview import TTTracker, build, outcome, target
 from mkw_star_tracker.view import BEHIND, DONE, OK, Tracker
 
 LUIGI = 8
-STAFF, UNLOCK, EXPERT, WR = TIMES["Luigi Circuit"]
+STAFF, UNLOCK, EXPERT = TIMES["Luigi Circuit"]
 
 
 def snap(**kw):
@@ -42,7 +42,7 @@ class TargetTest(unittest.TestCase):
     def test_next_target(self):
         self.assertEqual(target(LUIGI, None), ("staff", STAFF, 0))
         self.assertEqual(target(LUIGI, STAFF - 1)[1], UNLOCK)
-        self.assertEqual(target(LUIGI, WR - 5), ("best", WR - 5, 4))
+        self.assertEqual(target(LUIGI, EXPERT - 5), ("best", EXPERT - 5, 3))
 
     def test_outcomes(self):
         self.assertEqual(outcome(LUIGI, UNLOCK - 10, STAFF + 500)[:3], ("new best", "unlocked expert", DONE))

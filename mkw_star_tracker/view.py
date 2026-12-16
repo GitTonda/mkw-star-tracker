@@ -45,6 +45,8 @@ class RaceResult:
     stats: RaceStats | None = None  # counters at the finish line
     recorded: bool = False         # handed to the recorder already
     trace: RaceTrace | None = None  # where things went wrong, if the kart's position was readable
+    finish_ms: int = 0             # the race clock at the finish line, from the game
+    shown: int | None = None       # the score shown at the finish line: it stays on screen unchanged
 
     @property
     def best_score(self) -> int:
@@ -65,6 +67,8 @@ class Tracker:
         self.race_start_points: dict[int, int] = {}
         self.input_bonus: int | None = None  # detected Wheel/auto-drift bonus (0/10/25/35)
         self.pace = PaceTracker()
+        self.proj: list[int] = []   # recent projected finish frames, smoothed before showing
+        self._proj_key = None
         self.trace = RaceTrace()
         self._trace_key: tuple | None = None
         # Events for the history recorder: ("race_done", RaceResult, cup_key),
@@ -131,6 +135,8 @@ class Tracker:
                                                    clamp(raw_race_score(st, krt)), base,
                                                    stats=st, trace=None if trace.empty else trace)
             res.position = s.position
+            if not res.finish_ms and s.finish_ms:
+                res.finish_ms = s.finish_ms
             start = self.race_start_rank.get(k)
             if start is not None and s.gp_rank_score != start and res.game_delta is None:
                 res.game_delta = s.gp_rank_score - start
@@ -139,6 +145,16 @@ class Tracker:
                     res.recorded = True
                     self.events.append(("race_done", res, self.cup_key))
                     self._maybe_cup_done()
+
+    def steady(self, proj: int, krt: int, race: int, course: int) -> int:
+        """A projected finish, kept within reason and smoothed: the median of the last few,
+        so a single odd frame can't swing the number shown."""
+        key = (self.cup_key, race, course)
+        if key != self._proj_key:
+            self._proj_key, self.proj = key, []
+        proj = max(krt // 2, min(krt * 3, proj))
+        self.proj = (self.proj + [proj])[-7:]
+        return sorted(self.proj)[len(self.proj) // 2]
 
     def _calibrate(self, res: RaceResult) -> None:
         """The game's own number reveals the Wheel/auto-drift bonus we can't read:
@@ -245,7 +261,9 @@ def build_view(s: Snapshot, t: Tracker, source: str = "", tight_pts: int = 15) -
     for i in range(4):
         r = t.results.get(i)
         if r is not None:
-            v.cup[i] = ("ok" if r.ok else "fail", str(r.best_score))
+            sc = r.shown if (i == s.race_number and r.shown is not None) else r.best_score
+            ok = r.position == 1 and sc >= THREE_STAR_RACE_SCORE
+            v.cup[i] = ("ok" if ok else "fail", str(sc))
             src = "confirmed by the game" if r.game_delta is not None else "calculated"
             v.details.append(f"Race {i + 1}, {course_name(r.course_id)}: {r.best_score} ({src})")
         elif i < s.race_number:
@@ -293,8 +311,12 @@ def build_view(s: Snapshot, t: Tracker, source: str = "", tight_pts: int = 15) -
         raw = raw_race_score(st, krt)
         res = t.results.get(s.race_number)
         score = res.best_score if res else clamp(raw)
+        if res is not None:   # what showed at the finish line stays: no jump when the game's number lands
+            if res.shown is None:
+                res.shown = score
+            score = res.shown
         v.headline, v.headline_label = str(score), "of 250"
-        confirmed = res is not None and res.game_delta is not None
+        confirmed = res is not None and res.game_delta is not None and res.game_delta == score
         if s.position != 1:
             v.status, v.sub = BEHIND, f"Finished {ordinal(s.position)}, a 3-star cup needs every win"
         elif score < THREE_STAR_RACE_SCORE:
@@ -309,9 +331,10 @@ def build_view(s: Snapshot, t: Tracker, source: str = "", tight_pts: int = 15) -
             race_proj = (t.pace.project(s.race_timer, s.race_completion, s.lap_count)
                          if t.pace.key == (t.cup_key, s.race_number, s.course_id) and s.race_timer else None)
             if race_proj is None:  # not enough recent history yet: whole-race average
-                race_proj = projected_finish_frame(s.race_timer or st.frames, s.race_completion, s.lap_count)
+                race_proj = projected_finish_frame(s.race_timer or st.frames, t.pace.completion(s.race_completion),
+                                                   s.lap_count)
             if race_proj is not None:
-                proj = race_proj + (off if s.race_timer else 0)
+                proj = t.steady(race_proj + (off if s.race_timer else 0), krt, s.race_number, s.course_id)
         v.finish_by = hud(lf) if lf is not None else ""
         if proj is None:
             # Not enough of the race done to project a pace yet.

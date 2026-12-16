@@ -189,7 +189,7 @@ class Game:
         snap.position = p[RMP_POSITION]
         frames, first = struct.unpack_from(">II", p, RMP_FRAMES)
         snap.finished = bool(struct.unpack_from(">I", p, RMP_FLAGS)[0] & RMP_FLAG_FINISHED)
-        if tt and snap.finished:
+        if snap.finished:   # Time Trials, and the race time a Grand Prix race keeps in history
             snap.finish_ms = self._timer_ms(struct.unpack_from(">I", p, RMP_FINISH_TIME)[0])
 
         if gp is None:

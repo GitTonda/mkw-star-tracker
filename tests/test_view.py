@@ -54,6 +54,15 @@ class ViewTest(unittest.TestCase):
         self.assertEqual(v.status, BEHIND)
         self.assertTrue(v.rank_line)
 
+    def test_score_stays_put_after_the_finish(self):
+        """The number shown at the finish line doesn't change when the game adds its own."""
+        t = Tracker()
+        self.view(snap(stage=1, gp_rank_score=0), t)
+        v1, _ = self.view(snap(finished=True, stats=strong_finish(), gp_rank_score=0), t)
+        v2, _ = self.view(snap(finished=True, stats=strong_finish(), gp_rank_score=231), t)
+        self.assertEqual(t.results[0].game_delta, 231)   # history still gets the game's number
+        self.assertEqual((v2.headline, v2.status, v2.cup[0]), (v1.headline, v1.status, v1.cup[0]))
+
     def test_prior_failed_race_shows_rank_not_reset(self):
         t = Tracker()
         self.view(snap(stage=1), t)
