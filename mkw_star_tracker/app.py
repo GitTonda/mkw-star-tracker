@@ -483,6 +483,10 @@ class App:
             webbrowser.open(KOFI)
         elif what == "textures":
             self._open_textures()
+        elif isinstance(what, str) and what.startswith("nand:"):   # the folder of a NAND backup we found
+            from . import patches
+            if what[5:] in {b["folder"] for b in patches.nand_backups(Path.home() / "Downloads")}:
+                _open_path(Path(what[5:]))
         elif isinstance(what, str) and what.startswith("patch:"):   # a patch's or texture pack's page: only our own list
             from . import patches
             if what[6:] in patches.links():
@@ -643,6 +647,8 @@ class App:
                                 "wiilink": {**{k: patches.WIILINK[k] for k in ("title", "why", "author", "source", "guide", "glyph", "cat")},
                                             "on": patches.WIILINK["name"] in dolphincfg.gecko_state(text)[1],
                                             "certs": patches.wii_certs_ready(paths),
+                                            "console": patches.console_imported(paths),
+                                            "backups": patches.nand_backups(Path.home() / "Downloads"),
                                             "busy": getattr(self, "_wiilink_busy", False)},
                                 "cheats_on": eff.get("Core.EnableCheats") == "True"}
         except Exception:

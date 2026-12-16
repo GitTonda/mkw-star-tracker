@@ -108,3 +108,30 @@ class CertsTest(unittest.TestCase):
             (d / "cfg").mkdir()
             (d / "cfg" / "Dolphin.ini").write_text(f"[General]\nNANDRootPath = {d / 'nand'}\n")
             self.assertFalse(patches.wii_certs_ready(p))   # the moved folder has none
+
+
+class NandTest(unittest.TestCase):
+    def test_finds_bootmii_backups_by_size(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            (d / "BootMii").mkdir()
+            with open(d / "BootMii" / "nand.bin", "wb") as f:   # sparse: only the size matters
+                f.truncate(patches.NAND_BIN_SIZE)
+            (d / "BootMii" / "keys.bin").write_bytes(b"k" * 0x400)
+            (d / "other.bin").write_bytes(b"x" * 100)
+            found = patches.nand_backups(d)
+            self.assertEqual([(b["name"], b["keys"]) for b in found], [("nand.bin", True)])
+
+    def test_imported_means_keys_in_the_wii_folder(self):
+        import tempfile
+        from pathlib import Path
+        from mkw_star_tracker.dolphincfg import Paths
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            p = Paths(config=d / "cfg", game_settings=d / "u" / "GameSettings")
+            (d / "u" / "Wii").mkdir(parents=True)
+            self.assertFalse(patches.console_imported(p))
+            (d / "u" / "Wii" / "keys.bin").write_bytes(b"k")
+            self.assertTrue(patches.console_imported(p))

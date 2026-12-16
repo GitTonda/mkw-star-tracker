@@ -467,6 +467,7 @@ details.race[open] .chev { transform: rotate(90deg); color: var(--ink) }
 .sbody .wsteps b { color: var(--ink) }
 .sbody .wsteps em { color: var(--gold); font-style: normal }
 .sbody .wsteps li.done, .sbody .wsteps li.done b { color: var(--good) }
+.sbody .nandacts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px }
 .owned { font: italic 700 14px/1 var(--cond); text-transform: uppercase; letter-spacing: .08em; color: var(--good) }
 .btn.get { background: var(--gold); color: var(--bg); min-width: 92px }
 .btn[disabled] { opacity: .45; cursor: var(--cur-no) }
@@ -1563,7 +1564,10 @@ function renderShop() {
         <ol class="wsteps">
           <li class="${W.certs ? "done" : ""}"><b>Wii system files</b> ${W.certs ? "✓ found" : `missing. In Dolphin: <em>Tools → Perform Online System Update → Current Region</em>. It downloads them from Nintendo once (without them the game stops with error 20100).`}</li>
           <li class="${W.on ? "done" : ""}"><b>WiiLink's code</b> ${W.on ? "✓ in your game" : "press Get"}</li>
-          <li><b>Your own Wii or Wii U</b>: WiiLink requires everyone on Dolphin to dump the keys from their own console (error 22001 without them). Dump them with BootMii, then in Dolphin: <em>Tools → Manage NAND → Import BootMii NAND Backup</em>. <button class="lnk" data-open="patch:${esc(W.guide)}">WiiLink's guide</button></li>
+          <li class="${W.console ? "done" : ""}"><b>Your console's keys</b> ${W.console ? "✓ imported" : (W.backups || []).length
+            ? `found your backup: <b>${esc(W.backups[0].name)}</b> in ${esc(W.backups[0].folder)}${W.backups[0].keys ? "" : " (Dolphin will also ask for its keys.bin)"}. In Dolphin: <em>Tools → Manage NAND → Import BootMii NAND Backup</em> and pick it.
+              <span class="nandacts"><button class="btn ghost" data-copy="${esc(W.backups[0].path)}">Copy its path</button><button class="btn ghost" data-open="nand:${esc(W.backups[0].folder)}">Open its folder</button></span>`
+            : `WiiLink requires everyone on Dolphin to use keys from their own Wii or Wii U (error 22001 without them). Back up your console with BootMii and put the backup in Downloads: Star Tracker finds it. <button class="lnk" data-open="patch:${esc(W.guide)}">WiiLink's guide</button>`}</li>
           <li>Restart the game, then pick <em>Wii Wi-Fi Connection</em>.</li></ol></div>
       <div class="sfoot">${W.busy ? `<span class="owned" style="color:var(--ink-2)">Downloading…</span>` : W.on ? `<span class="owned">In your game ✓</span><button class="btn ghost" data-patch="wiilink" data-on="0">Remove</button>`
         : `<button class="btn get" data-patch="wiilink" data-on="1">Get</button>`}</div></article>`});

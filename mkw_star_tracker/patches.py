@@ -460,10 +460,8 @@ WIILINK = {"id": "wiilink", "name": "WiiLink WFC", "author": "WiiLink Team", "ca
 CERTS = ("clientca.pem", "clientcakey.pem", "rootca.pem")
 
 
-def wii_certs_ready(paths) -> bool:
-    """Nintendo's SSL certificates, which every online service needs. Dolphin puts them in its Wii
-    folder when it performs a system update (Tools > Perform Online System Update); without them the
-    game stops with error 20100 ("Unable to connect to the Internet")."""
+def wii_root(paths) -> Path:
+    """Dolphin's emulated Wii storage (its NAND)."""
     wii = paths.game_settings.parent / "Wii"
     try:   # Dolphin lets you move the Wii folder: Config > Paths > Wii NAND Root
         import configparser
@@ -474,7 +472,46 @@ def wii_certs_ready(paths) -> bool:
             wii = Path(custom)
     except (OSError, configparser.Error):
         pass
-    return all((wii / c).is_file() for c in CERTS)
+    return wii
+
+
+def wii_certs_ready(paths) -> bool:
+    """Nintendo's SSL certificates, which every online service needs. Dolphin puts them in its Wii
+    folder when it performs a system update (Tools > Perform Online System Update); without them the
+    game stops with error 20100 ("Unable to connect to the Internet")."""
+    return all((wii_root(paths) / c).is_file() for c in CERTS)
+
+
+def console_imported(paths) -> bool:
+    """Dolphin writes the console's keys.bin into its Wii folder when it imports a BootMii NAND
+    backup (DiscIO/NANDImporter.cpp, ExportKeys). WiiLink needs that on emulators (error 22001)."""
+    return (wii_root(paths) / "keys.bin").is_file()
+
+
+NAND_BIN_SIZE = (0x800 + 0x40) * 0x40000   # a BootMii nand.bin, as Dolphin checks it
+NAND_KEYS_SIZE = 0x400                     # newer BootMii backups have keys.bin appended
+
+
+def nand_backups(folder: Path, depth: int = 2) -> list[dict]:
+    """BootMii NAND backups in a folder (Downloads) and its subfolders: Dolphin imports them itself."""
+    out = []
+
+    def walk(d: Path, level: int):
+        try:
+            entries = list(d.iterdir())
+        except OSError:
+            return
+        for e in entries:
+            try:
+                if e.is_file() and e.suffix.lower() == ".bin" and e.stat().st_size in (NAND_BIN_SIZE, NAND_BIN_SIZE + NAND_KEYS_SIZE):
+                    keys = e.stat().st_size == NAND_BIN_SIZE + NAND_KEYS_SIZE or (e.parent / "keys.bin").is_file()
+                    out.append({"path": str(e), "name": e.name, "folder": str(e.parent), "keys": keys})
+                elif e.is_dir() and level < depth and not e.name.startswith("."):
+                    walk(e, level + 1)
+            except OSError:
+                continue
+    walk(folder, 0)
+    return out[:3]
 
 
 def fetch_wiilink(game_id: str, get=None) -> list[str]:
