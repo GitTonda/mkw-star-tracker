@@ -42,12 +42,14 @@ def recommend(eff: dict, live: dict, speeds: list[dict], platform: str = sys.pla
           {("Core", "GFXBackend"): "Vulkan" if platform != "win32" else "D3D"})
 
     res = int(eff.get("Video_Settings.InternalResolution", "1") or 1)
-    if res > 2 and slow:
-        changes.append(_change("resolution", "Internal resolution", f"{res}x native", "2x native", "medium",
-                               "Rendering above 2x costs your graphics chip a lot, and Mario Kart Wii's glow "
-                               "spreads oddly above 1x anyway.", {("Video_Settings", "InternalResolution"): "2"}))
+    if (res == 0 or res > 1) and slow:   # 0 is Dolphin's "Auto (window size)": often 3x or more
+        changes.append(_change("resolution", "Internal resolution",
+                               "Auto (as big as the window)" if res == 0 else f"{res}x native", "1x native", "big",
+                               "Your races slow down, and drawing the game above the Wii's own size is the heaviest "
+                               "thing Dolphin does: each step up is several times the work for your graphics chip.",
+                               {("Video_Settings", "InternalResolution"): "1"}))
 
-    if res < 2 and speeds and all(s.get("avg", 100) >= 97 for s in speeds):   # about full speed at native: room to make it sharp
+    if res == 1 and speeds and all(s.get("avg", 100) >= 97 for s in speeds):   # about full speed at native: room to make it sharp
         changes.append(_change("sharpness", "Picture sharpness", "1x native (the Wii's 640×528, stretched)",
                                "2x native, sharper textures at an angle", "looks",
                                "At 1x Dolphin draws the game at the Wii's own size and stretches it to your screen, "
