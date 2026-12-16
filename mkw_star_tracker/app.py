@@ -613,6 +613,8 @@ class App:
             ini = paths.game_ini(game_id)
             text = ini.read_text(encoding="utf-8", errors="replace") if ini.exists() else ""
             tex = {"on": eff.get("Video_Settings.HiresTextures") == "True",
+                   "pack": patches.installed_pack(patches.texture_dirs(paths.load, game_id)[0]),
+                   "install": getattr(self, "_pack", None),
                    "files": patches.textures_installed(paths.load, game_id),
                    "folder": str(patches.texture_dirs(paths.load, game_id)[0]), "packs": patches.TEXTURE_PACKS}
             self._run_better = {"found": True, "game_id": game_id, "file": str(ini),
@@ -631,6 +633,9 @@ class App:
         try:
             if paths is None:
                 raise OSError("Dolphin's settings folder wasn't found")
+            if body.get("id") in ("pack_zip", "pack_folder", "pack_remove"):
+                self._pack_command(body["id"], paths, game_id)
+                return
             if body.get("id") == "textures":
                 dolphincfg.apply(paths, game_id, {("Video_Settings", "HiresTextures"): "True" if on else "False"})
             else:
@@ -646,6 +651,39 @@ class App:
             log.exception("patch failed")
             self._tweak_note = f"Couldn't change Dolphin's settings: {e}"
         self._build_run_better()
+
+    def _pack_command(self, what: str, paths, game_id: str) -> None:
+        """Install a texture pack the player downloaded (zip or folder), or remove the one we installed."""
+        from tkinter import filedialog
+        from . import dolphincfg, patches
+        dest = patches.texture_dirs(paths.load, game_id)[0]
+        if what == "pack_remove":
+            removed = patches.remove_pack(dest)
+            self._pack = {"note": "Texture pack removed: the game uses its own textures again." if removed else
+                          "Nothing to remove: that folder wasn't filled by Star Tracker."}
+            self._build_run_better()
+            return
+        if (getattr(self, "_pack", None) or {}).get("busy"):
+            return
+        start = str(Path.home() / "Downloads")
+        src = (filedialog.askopenfilename(title="Pick the texture pack you downloaded", initialdir=start,
+                                          filetypes=[("Zip archive", "*.zip"), ("All files", "*")])
+               if what == "pack_zip" else filedialog.askdirectory(title="Pick the unzipped texture pack folder", initialdir=start))
+        if not src:
+            return
+        self._pack = {"busy": True, "done": 0, "total": 0, "note": f"Installing {Path(src).name}…"}
+
+        def go():
+            try:
+                n = patches.install_pack(Path(src), dest, progress=lambda d, t: self._pack.update(done=d, total=t))
+                dolphincfg.apply(paths, game_id, {("Video_Settings", "HiresTextures"): "True"})
+                self._pack = {"note": f"Installed {n:,} textures and switched custom textures on. Restart the game in Dolphin to see them."}
+                log.info("texture pack %s installed: %d textures", Path(src).name, n)
+            except (patches.PackError, OSError, ValueError) as e:
+                log.exception("texture pack install failed")
+                self._pack = {"note": f"Couldn't install it: {e}", "error": True}
+            self.root.after(0, self._build_run_better)
+        threading.Thread(target=go, name="texture-pack", daemon=True).start()
 
     def _open_textures(self) -> None:
         paths, game_id, _ = self._dolphin()

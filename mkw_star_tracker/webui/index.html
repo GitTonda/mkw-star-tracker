@@ -1488,8 +1488,15 @@ function renderRun() {
       <div class="list" style="gap:2px">${R.patches.filter(x => x.available).map(x => `<div class="patch"><div><b>${esc(x.title)}</b><span class="ft">${esc(x.why)}</span>
         <span class="by">Code by ${esc(x.author)}. <button class="lnk" data-open="patch:${esc(x.source)}">Where it comes from</button></span></div>${sw(x.id, x.on, x.title)}</div>`).join("")}
       ${T ? `<div class="patch"><div><b>HD textures</b><span class="ft">${T.files ? `${T.files.toLocaleString()} custom textures found for this game.` : "No texture pack installed yet."}
-        Dolphin can swap the game's textures for sharper fan-made ones. Download a pack from its author, unzip it into the textures folder, and switch this on.</span>
-        <span class="by"><button class="lnk" data-open="textures">Open the textures folder</button>${(T.packs || []).map(k => ` · <button class="lnk" data-open="patch:${esc(k.url)}">${esc(k.name)}</button>`).join("")}</span></div>${sw("textures", T.on, "HD textures")}</div>` : ""}</div>
+        Dolphin can swap the game's textures for sharper fan-made ones. Download a pack from its author's page, then install it here: Star Tracker puts it in the right folder and switches it on.</span>
+        <span class="by">Get a pack: ${(T.packs || []).map(k => `<button class="lnk" data-open="patch:${esc(k.url)}">${esc(k.name)}</button>`).join(" · ")}</span>
+        ${T.pack ? `<span class="ft" style="color:var(--good)">Installed by Star Tracker: ${esc(T.pack.source)}, ${(+T.pack.textures).toLocaleString()} textures (${esc(T.pack.installed)}).</span>` : ""}
+        ${T.install && T.install.busy ? `<div class="meter" style="--c:var(--gold);max-width:320px"><b style="--w:${T.install.total ? Math.round(T.install.done / T.install.total * 100) : 3}%"></b></div>` : ""}
+        ${T.install && T.install.note ? `<span class="ft" style="color:${T.install.error ? "var(--bad)" : "var(--ink)"}">${esc(T.install.note)}</span>` : ""}
+        <div class="acts" style="margin-top:4px"><button class="btn" data-patch="pack_zip" ${T.install && T.install.busy ? "disabled" : ""}>Install a downloaded pack (.zip)</button>
+          <button class="btn ghost" data-patch="pack_folder" ${T.install && T.install.busy ? "disabled" : ""}>…or an unzipped folder</button>
+          ${T.pack ? `<button class="btn ghost" data-patch="pack_remove" data-confirm="Remove the texture pack Star Tracker installed? You can install it again from the zip.">Remove pack</button>` : ""}
+          <button class="btn ghost" data-open="textures">Open the folder</button></div></div>${sw("textures", T.on, "HD textures")}</div>` : ""}</div>
       </div>` : "";
     const sys = (R.system || []).map((a, i) => `<div class="panel" data-in style="--i:${i + 3}"><h3>${esc(a.title)}</h3><p class="note" style="color:var(--ink-2)">${esc(a.text)}</p>
       ${a.copy ? `<div class="snip"><code>${esc(a.copy)}</code><button class="btn ghost" data-copy="${esc(a.copy)}">Copy</button></div>` : ""}
@@ -1805,6 +1812,7 @@ document.addEventListener("click", e => {
   if (t.dataset.moveOpen !== undefined) { $("settings").close(); $("moveDlg").showModal(); renderMove(true); return; }
   if (t.dataset.move) { post("transfer", {action: t.dataset.move}); return; }
   if (t.dataset.ttgo) { const c = $("ttc" + t.dataset.ttgo); if (c) { c.scrollIntoView({block: "center", behavior: RM ? "auto" : "smooth"}); c.classList.remove("ping"); void c.offsetWidth; c.classList.add("ping"); } return; }
+  if (t.dataset.patch && t.dataset.confirm && !confirm(t.dataset.confirm)) return;
   if (t.dataset.patch) { post("patch", {id: t.dataset.patch, on: t.dataset.on === "1"}); t.setAttribute("aria-checked", t.dataset.on === "1"); return; }
   if (t.dataset.unpick !== undefined) { picked = null; render(); return; }
   if (t.dataset.gtab) { garageTab = t.dataset.gtab; render(); return; }

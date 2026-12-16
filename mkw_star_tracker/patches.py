@@ -392,3 +392,105 @@ def textures_installed(load_dir: Path, game_id: str) -> int:
         if d.is_dir():
             n += sum(1 for f in d.rglob("*") if f.suffix.lower() in (".png", ".dds"))
     return n
+
+
+# ---------- installing a pack the player downloaded ----------
+IMAGE_EXT = (".png", ".dds")
+MARKER = ".star-tracker-pack.json"
+_GAME_DIRS = {"rmc", "rmce01", "rmcp01", "rmcj01", "rmck01"}
+
+
+class PackError(Exception):
+    pass
+
+
+def _plan(names: list[str]) -> list[tuple[str, str]]:
+    """(name in the pack, path under the game's texture folder) for every texture.
+    Packs put their textures under RMC/, RMCE01/, textures/RMC/ (Dolphin resource packs) or a folder
+    of their own name: keep what's below the game-id folder, or below the folder all textures share."""
+    imgs = [n.replace("\\", "/") for n in names if n.lower().endswith(IMAGE_EXT) and not n.endswith("/")]
+    imgs = [n for n in imgs if "__MACOSX/" not in n]
+    if not imgs:
+        raise PackError("No textures (.png or .dds files) in it. Is this a Dolphin texture pack?")
+    out = []
+    for n in imgs:
+        parts = [p for p in n.split("/") if p]
+        cut = next((i + 1 for i, p in enumerate(parts) if p.lower() in _GAME_DIRS), None)
+        out.append((n, parts, cut))
+    if all(c is not None for _, _, c in out):
+        rel = [(n, "/".join(p[c:])) for n, p, c in out]
+    else:   # strip the folders every texture sits in
+        common = 0
+        first = out[0][1]
+        while common < len(first) - 1 and all(len(p) > common + 1 and p[common] == first[common] for _, p, _ in out):
+            common += 1
+        rel = [(n, "/".join(p[common:])) for n, p, _ in out]
+    for _, r in rel:   # never outside the texture folder
+        if not r or r.startswith("/") or any(x in ("..", "") for x in r.split("/")):
+            raise PackError(f"The pack has a file with a path that isn't safe to unpack: {r!r}")
+    return rel
+
+
+def install_pack(src: Path, dest: Path, progress=lambda done, total: None) -> int:
+    """Unpack a texture pack (a .zip, or an unzipped folder) into `dest` (Load/Textures/<game id>).
+    Textures already there that Star Tracker didn't put there are moved aside, not deleted.
+    Returns how many textures were installed."""
+    import json
+    import shutil
+    import time
+    import zipfile
+    src = Path(src)
+    if src.is_dir():
+        files = {str(f.relative_to(src)).replace("\\", "/"): f for f in src.rglob("*") if f.is_file()}
+        plan = _plan(list(files))
+        read = lambda n: files[n].read_bytes()  # noqa: E731
+        zf = None
+    elif zipfile.is_zipfile(src):
+        zf = zipfile.ZipFile(src)
+        plan = _plan(zf.namelist())
+        read = zf.read
+    else:
+        raise PackError("That isn't a .zip file or a folder. Unzip .rar or .7z packs first, then pick the folder.")
+    try:
+        if dest.exists() and any(dest.iterdir()):
+            if (dest / MARKER).exists():
+                shutil.rmtree(dest)
+            else:
+                dest.rename(dest.with_name(f"{dest.name}.before-star-tracker-{time.strftime('%Y%m%d-%H%M%S')}"))
+        tmp = dest.with_name(dest.name + ".installing")
+        if tmp.exists():
+            shutil.rmtree(tmp)
+        for i, (name, rel) in enumerate(plan):
+            out = tmp / rel
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_bytes(read(name))
+            if i % 50 == 0:
+                progress(i, len(plan))
+        (tmp / MARKER).write_text(json.dumps({"source": src.name, "textures": len(plan),
+                                              "installed": time.strftime("%Y-%m-%d %H:%M")}))
+        if dest.exists():
+            dest.rmdir()
+        tmp.rename(dest)
+    finally:
+        if zf is not None:
+            zf.close()
+    progress(len(plan), len(plan))
+    return len(plan)
+
+
+def installed_pack(dest: Path) -> dict | None:
+    """What Star Tracker installed there, if it did."""
+    import json
+    try:
+        return json.loads((dest / MARKER).read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def remove_pack(dest: Path) -> bool:
+    """Remove a pack Star Tracker installed (only that: a folder without its marker is left alone)."""
+    import shutil
+    if installed_pack(dest) is None:
+        return False
+    shutil.rmtree(dest)
+    return True

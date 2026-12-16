@@ -19,3 +19,42 @@ class PatchesTest(unittest.TestCase):
         text = set_gecko("", p["name"], p["author"], p["codes"]["RMCP01"], True)
         st = {x["id"]: x["on"] for x in patches.status(text, "RMCP01")}
         self.assertEqual(st, {"skip_intro": False, "speedometer": True})
+
+
+class PackInstallTest(unittest.TestCase):
+    def _zip(self, d, names):
+        import zipfile
+        from pathlib import Path
+        z = Path(d) / "pack.zip"
+        with zipfile.ZipFile(z, "w") as f:
+            for n in names:
+                f.writestr(n, b"img")
+        return z
+
+    def test_finds_the_textures_whatever_the_layout(self):
+        self.assertEqual([r for _, r in patches._plan(["My Pack/RMC/ui/tex1_a.png", "My Pack/RMC/tex1_b.dds", "My Pack/readme.txt"])],
+                         ["ui/tex1_a.png", "tex1_b.dds"])
+        self.assertEqual([r for _, r in patches._plan(["manifest.json", "textures/RMCE01/tex1_a.png"])], ["tex1_a.png"])
+        self.assertEqual([r for _, r in patches._plan(["HD/karts/a.png", "HD/b.png"])], ["karts/a.png", "b.png"])
+        with self.assertRaises(patches.PackError):
+            patches._plan(["readme.txt"])
+        with self.assertRaises(patches.PackError):
+            patches._plan(["RMC/../../evil.png"])
+
+    def test_install_moves_old_textures_aside_and_removes_only_its_own(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as d:
+            dest = Path(d) / "Load" / "Textures" / "RMCE01"
+            dest.mkdir(parents=True)
+            (dest / "mine.png").write_bytes(b"x")   # the player's own, from before
+            n = patches.install_pack(self._zip(d, ["Pack/RMC/a.png", "Pack/RMC/sub/b.png"]), dest)
+            self.assertEqual(n, 2)
+            self.assertTrue((dest / "sub" / "b.png").exists())
+            self.assertEqual(patches.installed_pack(dest)["textures"], 2)
+            aside = [p for p in dest.parent.iterdir() if p.name.startswith("RMCE01.before-star-tracker")]
+            self.assertTrue(aside and (aside[0] / "mine.png").exists())
+            self.assertEqual(patches.install_pack(self._zip(d, ["RMC/c.png"]), dest), 1)   # again: replaces its own
+            self.assertFalse((dest / "a.png").exists())
+            self.assertTrue(patches.remove_pack(dest))
+            self.assertFalse(dest.exists())
