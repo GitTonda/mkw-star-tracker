@@ -26,9 +26,11 @@ KEYS = {
     ("Core", "CPUThread"): ("Dolphin.ini", "Core", "False"),
     ("Core", "GFXBackend"): ("Dolphin.ini", "Core", "D3D" if sys.platform == "win32" else "OGL"),
     ("Core", "EnableCheats"): ("Dolphin.ini", "Core", "False"),
+    ("Video_Settings", "HiresTextures"): ("GFX.ini", "Settings", "False"),
     ("Video_Settings", "ShaderCompilationMode"): ("GFX.ini", "Settings", "0"),
     ("Video_Settings", "WaitForShadersBeforeStarting"): ("GFX.ini", "Settings", "False"),
     ("Video_Settings", "InternalResolution"): ("GFX.ini", "Settings", "1"),
+    ("Video_Enhancements", "MaxAnisotropy"): ("GFX.ini", "Enhancements", "-1"),
     ("Video_Settings", "BorderlessFullscreen"): ("GFX.ini", "Settings", "False"),
 }
 
@@ -40,6 +42,10 @@ class Paths:
 
     def game_ini(self, game_id: str) -> Path:
         return self.game_settings / f"{game_id}.ini"
+
+    @property
+    def load(self) -> Path:   # Load/Textures, next to GameSettings in Dolphin's user folder
+        return self.game_settings.parent / "Load"
 
 
 # ---------- where Dolphin keeps its files ----------
@@ -177,6 +183,54 @@ def edit_ini(text: str, sets: dict[tuple[str, str], str], lines: dict[str, list[
     return "\n".join(rows) + "\n"
 
 
+# ---------- Gecko codes in a game's settings file ----------
+# [Gecko] holds each code as "$Name [Author]" followed by its lines; [Gecko_Enabled] lists "$Name" per code that's on.
+def gecko_state(text: str) -> tuple[set[str], set[str]]:
+    """(names of the codes written in the file, names switched on)."""
+    rows = text.splitlines()
+    def names(sec):
+        start, end = _section_span(rows, sec)
+        if start is None:
+            return set()
+        return {_gecko_name(r) for r in rows[start + 1:end] if r.strip().startswith("$")}
+    return names("Gecko"), names("Gecko_Enabled")
+
+
+def _gecko_name(line: str) -> str:
+    """'$Skip intro [Someone]' -> 'Skip intro' (Dolphin reads the trailing [..] as the author)."""
+    n = line.strip()[1:]
+    return re.sub(r"\s*\[[^\]]*\]\s*$", "", n).strip()
+
+
+def set_gecko(text: str, name: str, author: str, code: list[str], on: bool) -> str:
+    """Write the code into [Gecko] if it isn't there, and switch it on or off in [Gecko_Enabled].
+    The code's own lines are written as given, never merged with other codes' lines."""
+    rows = text.splitlines()
+    have, enabled = gecko_state(text)
+    if on and name not in have:
+        block = [f"${name} [{author}]" if author else f"${name}"] + code
+        start, end = _section_span(rows, "Gecko")
+        if start is None:
+            rows += ([""] if rows and rows[-1].strip() else []) + ["[Gecko]"] + block
+        else:
+            at = end
+            while at > start + 1 and not rows[at - 1].strip():
+                at -= 1
+            rows[at:at] = block
+    start, end = _section_span(rows, "Gecko_Enabled")
+    if on and name not in enabled:
+        if start is None:
+            rows += ([""] if rows and rows[-1].strip() else []) + ["[Gecko_Enabled]", f"${name}"]
+        else:
+            at = end
+            while at > start + 1 and not rows[at - 1].strip():
+                at -= 1
+            rows.insert(at, f"${name}")
+    elif not on and start is not None:
+        rows = rows[:start + 1] + [r for r in rows[start + 1:end] if not (r.strip().startswith("$") and _gecko_name(r) == name)] + rows[end:]
+    return "\n".join(rows) + "\n"
+
+
 def _section_span(rows: list[str], sec: str) -> tuple[int | None, int]:
     start = None
     for i, r in enumerate(rows):
@@ -221,7 +275,8 @@ def _backups() -> Path:
     return data_dir() / "dolphin-backup"
 
 
-def apply(p: Paths, game_id: str, sets: dict[tuple[str, str], str], lines: dict[str, list[str]] | None = None) -> Path:
+def apply(p: Paths, game_id: str, sets: dict[tuple[str, str], str], lines: dict[str, list[str]] | None = None,
+          edit=None) -> Path:
     """Change the game's settings file. Keeps the previous version (or the fact there was none)."""
     if game_id not in GAME_IDS:
         raise ValueError(f"not a Mario Kart Wii game id: {game_id}")
@@ -235,6 +290,8 @@ def apply(p: Paths, game_id: str, sets: dict[tuple[str, str], str], lines: dict[
         record["backup"] = str(backup)
     old = target.read_text(encoding="utf-8", errors="replace") if target.exists() else ""
     new = edit_ini(old, sets, lines)
+    if edit is not None:   # e.g. switching a Gecko code on or off
+        new = edit(new)
     target.parent.mkdir(parents=True, exist_ok=True)
     tmp = target.with_suffix(".ini.tmp")
     tmp.write_text(new, encoding="utf-8")

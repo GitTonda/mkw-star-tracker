@@ -367,6 +367,8 @@ class App:
                 self._open(body.get("what"))
             elif cmd == "tweaks":
                 self._tweaks(body)
+            elif cmd == "patch":
+                self._patch(body)
             elif cmd == "transfer":
                 self._transfer(body)
             elif cmd == "map" and isinstance(body.get("course"), int):
@@ -461,6 +463,13 @@ class App:
             webbrowser.open(f"https://github.com/{REPO}#readme")
         elif what == "support":
             webbrowser.open(KOFI)
+        elif what == "textures":
+            self._open_textures()
+        elif isinstance(what, str) and what.startswith("patch:"):   # a patch's or texture pack's page: only our own list
+            from . import patches
+            urls = {p["source"] for p in patches.PATCHES} | {t["url"] for t in patches.TEXTURE_PACKS}
+            if what[6:] in urls:
+                webbrowser.open(what[6:])
 
     # ---------- move your save to another PC ----------
     def _transfer_state(self) -> dict:
@@ -600,11 +609,109 @@ class App:
             eff = dolphincfg.effective(paths, game_id)
             rec = tweaks.recommend(eff, live, speeds, hyprland=bool(os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")))
             self._rec = rec
-            self._run_better = {"found": True, "game_id": game_id, "file": str(paths.game_ini(game_id)),
+            from . import patches
+            ini = paths.game_ini(game_id)
+            text = ini.read_text(encoding="utf-8", errors="replace") if ini.exists() else ""
+            tex = {"on": eff.get("Video_Settings.HiresTextures") == "True",
+                   "pack": patches.installed_pack(patches.texture_dirs(paths.load, game_id)[0]),
+                   "install": getattr(self, "_pack", None),
+                   "found": [{"path": str(p), "name": p.name, "mb": round(p.stat().st_size / 1e6)}
+                             for p in patches.packs_in(Path.home() / "Downloads")],
+                   "files": patches.textures_installed(paths.load, game_id),
+                   "folder": str(patches.texture_dirs(paths.load, game_id)[0]), "packs": patches.TEXTURE_PACKS}
+            self._run_better = {"found": True, "game_id": game_id, "file": str(ini),
                                 "live": live, "speeds": speeds, "can_undo": dolphincfg.can_undo(),
-                                "note": self._tweak_note, **tweaks.public(rec)}
+                                "note": self._tweak_note, **tweaks.public(rec),
+                                "patches": patches.status(text, game_id), "textures": tex,
+                                "cheats_on": eff.get("Core.EnableCheats") == "True"}
         except Exception:
             log.exception("run better check failed")
+
+    def _patch(self, body: dict) -> None:
+        """Switch one game patch (a Gecko code) or custom textures on or off, in the game's own settings file."""
+        from . import dolphincfg, patches
+        paths, game_id, _ = self._dolphin()
+        on = bool(body.get("on"))
+        try:
+            if paths is None:
+                raise OSError("Dolphin's settings folder wasn't found")
+            if body.get("id") in ("pack_zip", "pack_folder", "pack_remove") or str(body.get("id")).startswith("pack_found:"):
+                self._pack_command(body["id"], paths, game_id)
+                return
+            if body.get("id") == "textures":
+                dolphincfg.apply(paths, game_id, {("Video_Settings", "HiresTextures"): "True" if on else "False"})
+            else:
+                p = patches.by_id(str(body.get("id")))
+                if p is None or game_id not in p["codes"]:
+                    return
+                sets = {("Core", "EnableCheats"): "True"} if on else {}
+                dolphincfg.apply(paths, game_id, sets, edit=lambda t: dolphincfg.set_gecko(t, p["name"], p["author"], p["codes"][game_id], on))
+            log.info("game patch %s %s for %s", body.get("id"), "on" if on else "off", game_id)
+            self._tweak_note = ("Saved. Restart Mario Kart Wii in Dolphin to see it (stop the game, start it again)."
+                                if self.session.dolphin.hooked else "Saved. It applies the next time you start Mario Kart Wii.")
+        except (OSError, ValueError) as e:
+            log.exception("patch failed")
+            self._tweak_note = f"Couldn't change Dolphin's settings: {e}"
+        self._build_run_better()
+
+    def _pack_command(self, what: str, paths, game_id: str) -> None:
+        """Install a texture pack the player downloaded (zip or folder), or remove the one we installed."""
+        from . import dolphincfg, patches, pick
+        dest = patches.texture_dirs(paths.load, game_id)[0]
+        if what == "pack_remove":
+            removed = patches.remove_pack(dest)
+            self._pack = {"note": "Texture pack removed: the game uses its own textures again." if removed else
+                          "Nothing to remove: that folder wasn't filled by Star Tracker."}
+            self._build_run_better()
+            return
+        if (getattr(self, "_pack", None) or {}).get("busy"):
+            return
+        start = str(Path.home() / "Downloads")
+        title = "Pick the texture pack you downloaded" if what == "pack_zip" else "Pick the unzipped texture pack folder"
+
+        def install(src: str) -> None:
+            self._pack = {"busy": True, "done": 0, "total": 0, "note": f"Installing {Path(src).name}…"}
+            self.root.after(0, self._build_run_better)
+            try:
+                n = patches.install_pack(Path(src), dest, progress=lambda d, t: self._pack.update(done=d, total=t))
+                dolphincfg.apply(paths, game_id, {("Video_Settings", "HiresTextures"): "True"})
+                self._pack = {"note": f"Installed {n:,} textures and switched custom textures on. Restart the game in Dolphin to see them."}
+                log.info("texture pack %s installed: %d textures", Path(src).name, n)
+            except (patches.PackError, OSError, ValueError) as e:
+                log.exception("texture pack install failed")
+                self._pack = {"note": f"Couldn't install it: {e}", "error": True}
+            self.root.after(0, self._build_run_better)
+
+        def tk_pick() -> None:   # no system picker here (Windows: Tk's is the native one); runs on the Tk thread
+            from tkinter import filedialog
+            src = (filedialog.askopenfilename(title=title, initialdir=start,
+                                              filetypes=[("Zip archive", "*.zip"), ("All files", "*")])
+                   if what == "pack_zip" else filedialog.askdirectory(title=title, initialdir=start))
+            if src:
+                threading.Thread(target=install, args=(src,), name="texture-pack", daemon=True).start()
+
+        def go() -> None:   # off the Tk thread: the picker can stay open as long as the player likes
+            if what.startswith("pack_found:"):   # one the page listed from Downloads: only from our own list
+                src = what[len("pack_found:"):]
+                if src not in {str(p) for p in patches.packs_in(Path(start))}:
+                    return
+            else:
+                src = pick.ask("file" if what == "pack_zip" else "folder", title, start)
+                if src is None:
+                    self.root.after(0, tk_pick)
+                    return
+            if src:
+                install(src)
+        threading.Thread(target=go, name="texture-pack", daemon=True).start()
+
+    def _open_textures(self) -> None:
+        paths, game_id, _ = self._dolphin()
+        if paths is None:
+            return
+        from . import patches
+        d = patches.texture_dirs(paths.load, game_id)[0]
+        d.mkdir(parents=True, exist_ok=True)
+        _open_path(d)
 
     def _tweaks(self, body: dict) -> None:
         """Apply chosen recommendations to the game's Dolphin settings file, or undo the last time."""

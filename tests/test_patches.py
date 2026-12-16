@@ -1,0 +1,75 @@
+import unittest
+
+from mkw_star_tracker import patches
+from mkw_star_tracker.dolphincfg import GAME_IDS, set_gecko
+
+
+class PatchesTest(unittest.TestCase):
+    def test_every_patch_has_every_region_as_whole_code_lines(self):
+        for p in patches.PATCHES:
+            for g in GAME_IDS:
+                lines = p["codes"][g]
+                self.assertTrue(lines, (p["id"], g))
+                for ln in lines:
+                    self.assertRegex(ln, r"^[0-9A-F]{8} [0-9A-F]{8}$")
+        self.assertEqual(len(patches.SPEEDOMETER["RMCE01"]), 80)   # as published: 80 lines per region
+
+    def test_status_follows_the_settings_file(self):
+        p = patches.by_id("speedometer")
+        text = set_gecko("", p["name"], p["author"], p["codes"]["RMCP01"], True)
+        st = {x["id"]: x["on"] for x in patches.status(text, "RMCP01")}
+        self.assertEqual(st, {"speedometer": True})
+
+
+class PackInstallTest(unittest.TestCase):
+    def _zip(self, d, names):
+        import zipfile
+        from pathlib import Path
+        z = Path(d) / "pack.zip"
+        with zipfile.ZipFile(z, "w") as f:
+            for n in names:
+                f.writestr(n, b"img")
+        return z
+
+    def test_finds_the_textures_whatever_the_layout(self):
+        self.assertEqual([r for _, r in patches._plan(["My Pack/RMC/ui/tex1_a.png", "My Pack/RMC/tex1_b.dds", "My Pack/readme.txt"])],
+                         ["ui/tex1_a.png", "tex1_b.dds"])
+        self.assertEqual([r for _, r in patches._plan(["manifest.json", "textures/RMCE01/tex1_a.png"])], ["tex1_a.png"])
+        self.assertEqual([r for _, r in patches._plan(["HD/karts/a.png", "HD/b.png"])], ["karts/a.png", "b.png"])
+        with self.assertRaises(patches.PackError):
+            patches._plan(["readme.txt"])
+        with self.assertRaises(patches.PackError):
+            patches._plan(["RMC/../../evil.png"])
+
+    def test_install_moves_old_textures_aside_and_removes_only_its_own(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as d:
+            dest = Path(d) / "Load" / "Textures" / "RMCE01"
+            dest.mkdir(parents=True)
+            (dest / "mine.png").write_bytes(b"x")   # the player's own, from before
+            n = patches.install_pack(self._zip(d, ["Pack/RMC/a.png", "Pack/RMC/sub/b.png"]), dest)
+            self.assertEqual(n, 2)
+            self.assertTrue((dest / "sub" / "b.png").exists())
+            self.assertEqual(patches.installed_pack(dest)["textures"], 2)
+            aside = [p for p in dest.parent.iterdir() if p.name.startswith("RMCE01.before-star-tracker")]
+            self.assertTrue(aside and (aside[0] / "mine.png").exists())
+            self.assertEqual(patches.install_pack(self._zip(d, ["RMC/c.png"]), dest), 1)   # again: replaces its own
+            self.assertFalse((dest / "a.png").exists())
+            self.assertTrue(patches.remove_pack(dest))
+            self.assertFalse(dest.exists())
+
+
+class FoundPackTest(unittest.TestCase):
+    def test_finds_finished_texture_zips_only(self):
+        import tempfile
+        import zipfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            with zipfile.ZipFile(d / "RMC.zip", "w") as z:
+                z.writestr("RMC/Kart/tex1_a.png", b"x")
+            with zipfile.ZipFile(d / "photos.zip", "w") as z:
+                z.writestr("beach.png", b"x")
+            (d / "half.zip").write_bytes(b"PK\x03\x04 still downloading")
+            self.assertEqual([p.name for p in patches.packs_in(d)], ["RMC.zip"])

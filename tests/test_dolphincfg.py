@@ -122,3 +122,21 @@ class TimePlayed(unittest.TestCase):
         (d / "TimePlayed.ini").write_text("[TimePlayed]\nRMCE01 = 0x0000000002ce751f\nRMCP01 = 0x3e8\nRSBE01 = 0x99999\nRMCJ01 = bad\n")
         self.assertEqual(time_played_ms(p), 0x2ce751f + 1000)
         self.assertIsNone(time_played_ms(None))
+
+
+class GeckoTest(unittest.TestCase):
+    def test_codes_go_on_and_off_without_touching_others(self):
+        from mkw_star_tracker.dolphincfg import gecko_state, set_gecko
+        base = "[Video_Settings]\nMSAA = 0\n[Gecko]\n$Other [X]\n04000000 00000000\n[Gecko_Enabled]\n$Other\n"
+        on = set_gecko(base, "Speedometer", "Someone", ["C2000000 00000001", "60000000 00000000"], True)
+        self.assertEqual(gecko_state(on), ({"Other", "Speedometer"}, {"Other", "Speedometer"}))
+        self.assertIn("$Speedometer [Someone]\nC2000000 00000001\n60000000 00000000\n[Gecko_Enabled]", on)
+        self.assertEqual(set_gecko(on, "Speedometer", "Someone", ["C2000000 00000001"], True), on)   # twice: no copy
+        off = set_gecko(on, "Speedometer", "Someone", [], False)
+        self.assertEqual(gecko_state(off), ({"Other", "Speedometer"}, {"Other"}))
+        self.assertIn("MSAA = 0", off)
+
+    def test_a_file_without_codes(self):
+        from mkw_star_tracker.dolphincfg import gecko_state, set_gecko
+        out = set_gecko("", "Skip intro", "", ["04000000 00000000"], True)
+        self.assertEqual(gecko_state(out), ({"Skip intro"}, {"Skip intro"}))
