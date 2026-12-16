@@ -283,6 +283,44 @@ section { display: flex; flex-direction: column; gap: 16px; min-width: 0 }
 .ttcup.done::before { content: ""; position: absolute; left: 0; top: 0; right: 0; height: 3px }
 .ttcup.done::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(100deg, transparent 40%, rgba(255,255,255,.08) 50%, transparent 60%); transform: translateX(-120%); animation: sheen 6s var(--out) infinite }
 .goal.full { box-shadow: inset 0 0 0 1px rgba(255,233,163,.35) }
+/* overlay: customise, with a live preview of the plate */
+.ovl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 440px); gap: 14px; align-items: start; margin-top: 14px }
+.ovl .stagebox { position: sticky; top: 130px; display: flex; flex-direction: column; gap: 12px }
+.ovstage { background: repeating-linear-gradient(135deg, #1a2030 0 18px, #182030 18px 36px), #1a2030; min-height: 240px; position: relative; overflow: hidden; display: flex; padding: 18px }
+.ovstage.pl-top, .ovstage.pl-custom { justify-content: center; align-items: flex-start }
+.ovstage.pl-top-left { justify-content: flex-start; align-items: flex-start }
+.ovstage.pl-top-right { justify-content: flex-end; align-items: flex-start }
+.ovstage.pl-bottom { justify-content: center; align-items: flex-end }
+.ovp { position: relative; display: flex; align-items: center; flex: none; box-sizing: border-box; overflow: hidden }
+.ovp .blk { align-self: stretch; flex: none }
+.ovp .num { font-weight: 700; line-height: 1; text-align: right; flex: none; white-space: nowrap }
+.ovp .lab { display: flex; flex-direction: column; justify-content: center; line-height: 1.05; text-transform: uppercase; white-space: nowrap }
+.ovp .cups { display: flex; flex: none }
+.ovp .fl { position: absolute; top: 0; bottom: 0; right: 0; display: flex; align-items: center; font-weight: 700; text-transform: uppercase; white-space: nowrap }
+.ovp.anim .fl { animation: ovfl var(--t2) var(--out) }
+@keyframes ovfl { from { transform: translateX(18px); opacity: .3 } }
+.ovctl { display: flex; flex-direction: column; gap: 0 }
+.ovctl .group:first-child { border-top: 0; padding-top: 0 }
+.ovctl .group { padding-bottom: 12px }
+.ovctl label.rng { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; font-size: 14px }
+.ovctl label.rng input { grid-column: 1 / -1; width: 100%; accent-color: var(--gold) }
+.ovctl label.rng output { font: italic 700 14px/1 var(--cond); color: var(--ink-2) }
+.ovctl select, .ovctl input[type=text] { background: var(--plate-2); color: var(--ink); border: 1px solid var(--line); padding: 7px 10px; font: inherit; min-width: 0 }
+.swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px }
+.swatches label { display: flex; align-items: center; gap: 8px; background: var(--plate-2); padding: 5px 8px; font-size: 13px; color: var(--ink-2) }
+.swatches input[type=color] { width: 26px; height: 22px; border: 0; padding: 0; background: none; cursor: var(--cur-hot); flex: none }
+.swatches button { margin-left: auto; background: none; border: 0; color: var(--ink-3); cursor: var(--cur-hot); font-size: 12px; padding: 2px }
+.themes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px }
+.themes button { display: flex; align-items: center; gap: 8px; border: 1px solid transparent; background: var(--plate-2); color: var(--ink-2); padding: 8px 10px; cursor: var(--cur-hot); font: italic 700 13px/1 var(--cond); text-transform: uppercase; letter-spacing: .08em }
+.themes button[aria-pressed="true"] { border-color: var(--ink); color: var(--ink) }
+.themes i { display: flex; gap: 2px } .themes i b { width: 8px; height: 14px; transform: skewX(-15deg) }
+.warn-note { color: var(--tight) }
+@media (max-width: 900px) { .ovl { grid-template-columns: 1fr } .ovl .stagebox { position: static } }
+/* garage: select screens */
+.gtabs { display: flex; gap: 2px; flex-wrap: wrap }
+.picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px }
+.picks .panel { display: flex; flex-direction: column; gap: 8px }
+.picks .cuphead { display: flex; align-items: center; gap: 10px }
 @media (max-width: 900px) { .ovl { grid-template-columns: 1fr } .ovl .stagebox { position: static } }
 /* every cup wears its own colour, as on the game's cup select */
 .cuphead { display: flex; align-items: center; gap: 10px }
@@ -319,29 +357,29 @@ details.race[open] .chev { transform: rotate(90deg); color: var(--ink) }
 .rbody .chip { font-size: 12px; padding: 5px 9px; background: var(--plate) }
 .rbody .chip b { font-size: 15px }
 .rbody .btn { align-self: flex-start }
-.cupcard .why { font-size: 14px; color: var(--ink-2); border-left: 3px solid var(--c); padding-left: 10px }
+.cupcard .why { font-size: 14px; color: var(--ink-2) }
 @media (max-width: 640px) { .rrow { grid-template-columns: 26px minmax(0, 1fr) 40px 74px 18px } .rrow .tm { display: none } .rbody { padding-left: 12px } }
 
 /* courses: two cups side by side, a wide row per course */
 .cgroup { display: flex; flex-direction: column; gap: 10px }
 .cupgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 620px), 1fr)); gap: 12px }
-.cpanel { display: flex; flex-direction: column; gap: 6px; border-top: 3px solid var(--cc) }
+.cpanel { display: flex; flex-direction: column; gap: 6px }
 .cpanel .cuphead { justify-content: space-between; gap: 14px; flex-wrap: wrap }
 .cpanel .cuphead > span { display: flex; align-items: center; gap: 10px }
 .whole { font-size: 13px; color: var(--ink-2); display: flex; align-items: baseline; gap: 6px }
-.whole .pick b { color: var(--gold) }
+
 .crow { display: grid; grid-template-columns: 92px minmax(0, 1fr) minmax(0, 220px) 104px; gap: 14px; align-items: center; background: none; border: 0; border-top: 1px solid var(--line); padding: 10px 6px; width: 100%; text-align: left; color: inherit; font: inherit; cursor: var(--cur-hot); transition: background var(--t1) }
 .crow:hover { background: var(--plate-2) }
-.crow .mini { background: var(--bg); aspect-ratio: 16/10; display: grid; place-items: center; overflow: hidden; box-shadow: inset 0 -2px 0 var(--cc) }
+.crow .mini { background: var(--bg); aspect-ratio: 16/10; display: grid; place-items: center; overflow: hidden; }
 .crow .mini svg { width: 88%; height: 88% }
 .crow h4 { margin: 0 0 6px; font: italic 700 17px/1.1 var(--cond); text-transform: uppercase; letter-spacing: .03em; color: var(--ink) }
 .crow .leak { font-size: 13px; color: var(--ink-2) }
 .crow .leak b { font: italic 800 15px/1 var(--cond); color: var(--bad) }
 .crow .leak.clean b { color: var(--good) }
 .crow .meter { height: 6px; margin-top: 8px }
-.crow .meter i { position: absolute; top: 0; bottom: 0; left: 80%; width: var(--x, 0%); background: var(--gold); box-shadow: 0 0 8px rgba(242,201,76,.6) }
+.crow .meter i { position: absolute; top: 0; bottom: 0; left: 80%; width: var(--x, 0%); background: var(--gold) }
 .crow .setup { font-size: 13px; color: var(--ink-2) }
-.crow .setup .pick b { color: var(--gold); font-size: 15px }
+.crow .setup .pick b { font-size: 15px }
 .crow .sc { text-align: right; font: italic 800 30px/1 var(--cond) }
 .crow .sc small { display: block; font: italic 600 12px/1.2 var(--cond); color: var(--ink-2); letter-spacing: .04em; margin-top: 4px; text-transform: uppercase }
 .crow .sc .spare { display: block; margin: 3px 0 0; font-size: 14px }
@@ -361,7 +399,7 @@ details.race[open] .chev { transform: rotate(90deg); color: var(--ink) }
 .ttnear .chip b { color: var(--gold); font-size: 15px }
 .ttgrid { display: grid; grid-template-columns: 170px repeat(4, minmax(0, 1fr)); gap: 2px }
 .ttgrid .sep { grid-column: 1 / -1; padding: 14px 0 4px }
-.ttcup { background: var(--plate); padding: 12px 14px; display: flex; align-items: center; gap: 10px; position: relative; overflow: hidden; border-left: 3px solid var(--cc) }
+.ttcup { background: var(--plate); padding: 12px 14px; display: flex; align-items: center; gap: 10px; position: relative; overflow: hidden }
 .ttcup h3 { margin: 0; font-size: 17px }
 .ttcup .rk { margin-left: auto; min-width: 28px; height: 22px; font-size: 13px }
 .ttc { background: var(--plate); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; min-width: 0; position: relative }
@@ -614,7 +652,7 @@ const vehName = n => N(n), charName = n => N(n);
 const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const CLASSES = ["50cc", "100cc", "150cc", "Mirror"];
 const CUPS = ["Mushroom", "Flower", "Star", "Special", "Shell", "Banana", "Leaf", "Lightning"];
-const CUP_C = ["#FF5A4F", "#FF9640", "#F2C94C", "#A98BFF", "#2FBF5B", "#D7E04A", "#3CC6A8", "#4FB3FF"];   // a colour per cup
+const CUP_C = ["#C98F8A", "#C9A585", "#CBBB8A", "#AFA3C9", "#8DB79A", "#C2C38E", "#8FB8AD", "#8FAFC9"];   // muted: a hint of each cup   // a colour per cup
 const cupVar = cup => `--cc:${CUP_C[cup]}`;
 const CHEV = `<svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2"/></svg>`;
 const CUP_COURSES = [[8, 1, 2, 4], [0, 5, 6, 7], [9, 15, 11, 3], [14, 10, 12, 13], [16, 20, 25, 26], [27, 31, 23, 18], [21, 30, 29, 17], [24, 22, 19, 28]];
@@ -873,7 +911,7 @@ function renderCups() {
           <span class="pos" style="color:${r.position === 1 ? "var(--gold)" : "var(--ink)"}">${r.position ? ordinal(r.position) : ""}</span>
           <span class="tm num">${r.time_ms ? clockMs(r.time_ms) : ""}</span><span class="hs num" style="color:${col}">${r.hidden ?? "–"}${spare(r.raw)}</span>${CHEV}</summary>
           <div class="rbody">${raceDetail(r)}<button class="btn ghost" data-map="${r.course_id}" data-mirror="${c.cls === 3 ? 1 : 0}">Course map</button></div></details>`; }).join("");
-      return `<article class="panel edge cupcard" style="${cupVar(c.cup)};--c:${CUP_C[c.cup]};--i:${i}" data-in>
+      return `<article class="panel edge cupcard" style="${cupVar(c.cup)};--c:${c.status === "complete" ? (c.final_rank === 0 ? "var(--gold)" : c.final_rank <= 2 ? "var(--silver)" : "var(--bad)") : "var(--line)"};--i:${i}" data-in>
         <div class="cuphead">${A.cupIcon(c.cup)}<h3>${esc(c.name)}</h3><span style="margin-left:auto">${rk}</span></div>
         <p class="when">${esc(c.when)}, ${esc(result)}. <b class="num">${total}</b> of 1000 hidden, ${c.races.reduce((a, r) => a + (r.points || 0), 0)} points.</p>
         <div class="races">${rows}</div>${c.why ? `<p class="why">${esc(c.why)}</p>` : ""}</article>`;
