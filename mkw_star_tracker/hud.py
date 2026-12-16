@@ -110,7 +110,10 @@ class HudModel:
         if v.tt:
             return self._tt(v, now)
         else:
-            self._watch_losses(v, now)
+            if v.finished:   # the race is over: nothing more can cost points
+                self._losses = dict(v.losses)
+            else:
+                self._watch_losses(v, now)
             if v.finished and not self._finished:
                 if v.status in (OK, DONE) and self._flash_on("result"):
                     self._set_flash("3 stars" if v.status == DONE else "Secured", "result", 0, GOLD if v.status == DONE else GOOD, now)

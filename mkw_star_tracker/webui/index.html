@@ -181,9 +181,12 @@ section { display: flex; flex-direction: column; gap: 16px; min-width: 0 }
 .losses b { font: italic 800 22px/1 var(--cond); color: var(--bad) }
 .losses b.z { color: var(--ink-3) }
 .losses div > span { font: italic 600 12px/1 var(--cond); text-transform: uppercase; letter-spacing: .1em; color: var(--ink-2) }
-.tower { border-collapse: collapse; width: 100% }
-.tower td { padding: 7px 8px; border-top: 1px solid var(--line); font-size: 14px }
-.tower tr:first-child td { border-top: 0 }
+.tower { border-collapse: collapse; width: 100%; display: block }
+.tower tbody { display: block }
+/* each row is one box (a grid), so the current row's sweep runs across it once, in every engine */
+.tower tr { display: grid; grid-template-columns: 34px minmax(0, 1fr) 44px 64px 24px; align-items: center; border-top: 1px solid var(--line) }
+.tower tr:first-child { border-top: 0 }
+.tower td { padding: 7px 8px; font-size: 14px }
 .tower .rn { font: italic 700 16px/1 var(--cond); width: 34px; color: var(--ink-3) }
 .tower .pos { font: italic 800 17px/1 var(--cond); width: 44px }
 .tower .sc { font: italic 700 18px/1 var(--cond); text-align: right; width: 64px }
@@ -579,9 +582,10 @@ function setNames(T) {
     for (const [c, shown] of Object.entries(T.cup || {})) if (shown !== c + " Cup") NAMEMAP[c + " Cup"] = shown;
   }
   const keys = Object.keys(NAMEMAP).sort((a, b) => b.length - a.length).map(x => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  NAMERX = keys.length ? new RegExp(`(?<![\\w'])(${keys.join("|")})(?![\\w'])`, "g") : null;
+  // no lookbehind (older WebKit throws on it); "Mario" in "Mario Kart Wii" is the game's title, not the driver
+  NAMERX = keys.length ? new RegExp(`(^|[^\\w'])(${keys.join("|")})(?![\\w']| Kart)`, "g") : null;
 }
-const N = s => NAMERX ? String(s ?? "").replace(NAMERX, m => NAMEMAP[m] || m) : String(s ?? "");
+const N = s => NAMERX ? String(s ?? "").replace(NAMERX, (m, pre, name) => pre + (NAMEMAP[name] || name)) : String(s ?? "");
 const esc = s => N(s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 const cupName = i => N(CUPS[i] + " Cup");
 const vehName = n => N(n), charName = n => N(n);

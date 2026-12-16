@@ -297,6 +297,9 @@ def build_view(s: Snapshot, t: Tracker, source: str = "", tight_pts: int = 15) -
         v.status, v.headline, v.sub = WARN, "?", "No target time for this course"
         return v
     st = s.stats
+    res_now = t.results.get(s.race_number)
+    if s.finished and res_now is not None and res_now.stats is not None:
+        st = res_now.stats   # after the finish the counters can still move: show the race as it ended
     # The score uses frameCounter, which includes the countdown; the HUD clock
     # starts at GO. Show every time on the HUD clock.
     off = st.frames - s.race_timer if s.stage == 2 and 0 < s.race_timer <= st.frames else 0
@@ -413,6 +416,7 @@ class Session:
         self.tt = ttview.TTTracker()
         self.tt_best: dict[int, int] = {}  # course id -> best Time Trial ms from the save, set by the app
         self._in_menu = False
+        self._menu_since: float | None = None
         self._last_cup: dict | None = None   # the cup the player last left, shown for a while in the menus
         self._last_cup_at = 0.0
 
@@ -433,7 +437,7 @@ class Session:
             region = REGION_NAMES.get(snap.game_id, snap.game_id)
             if snap.in_menu:
                 return self._menu(snap)
-            self._in_menu = False
+            self._in_menu, self._menu_since = False, None
             if snap.in_tt:  # Time Trials leave the Grand Prix cup alone
                 from . import ttview
                 self.tt.update(snap, self.tt_best)
@@ -465,13 +469,23 @@ class Session:
                               details=[f"{type(e).__name__}: {e}"])
             return self._idle
 
+    MENU_HOLD_S = 3.0        # the race objects are gone this long: it's the menus, not a scene change
+    MENU_HOLD_CUP_S = 12.0   # mid-cup, the load between two races looks the same: wait longer
+
     def _menu(self, s: Snapshot) -> View:
-        """The menus: what the player is choosing, and (for a while) how the cup just left went."""
+        """The menus: what the player is choosing, and (for a while) how the cup just left went.
+        Between Grand Prix races the race objects vanish too, so a short gap is a loading screen."""
+        now = time.monotonic()
+        if self._menu_since is None:
+            self._menu_since = now
+        summary = self.tracker.summary()
+        mid_cup = bool(summary and not summary["complete"])
+        if now - self._menu_since < (self.MENU_HOLD_CUP_S if mid_cup else self.MENU_HOLD_S):
+            return View(sub="Loading")   # the overlay keeps what it showed
         if not self._in_menu:   # just came out of a race
             self._in_menu = True
-            summary = self.tracker.summary()
-            if summary and summary != self._last_cup:
-                self._last_cup, self._last_cup_at = summary, time.monotonic()
+            if summary:
+                self._last_cup, self._last_cup_at = summary, now
         m = {k: getattr(s, "menu_" + k) for k in ("mode", "class", "mirror", "cup", "course", "character", "vehicle")}
         if m != getattr(self, "_menu_logged", None):   # what the menus read as, once per change (bug reports)
             self._menu_logged = dict(m)

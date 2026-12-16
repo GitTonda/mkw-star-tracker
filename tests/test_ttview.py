@@ -172,6 +172,26 @@ class GameModeTest(unittest.TestCase):
         self.assertEqual((s.menu_mode, s.menu_class, s.menu_cup, s.menu_vehicle, s.menu_character), (0, 2, -1, 23, 22))
 
 
+
+class MenuHoldTest(unittest.TestCase):
+    def test_a_loading_screen_mid_cup_is_not_the_menus(self):
+        from mkw_star_tracker.view import RaceResult, Session
+        se = Session()
+        se.dolphin = mock.Mock(hooked=True, pid=1, method="test")
+        se.game_id = "RMCE01"
+        se.tracker.cup_key = (5, 0, False)
+        se.tracker.results[0] = RaceResult(0, 27, 1, 250)
+        se.game = mock.Mock()
+        se.game.snapshot.return_value = gamemod.Snapshot(game_id="RMCE01", in_menu=True)
+        with mock.patch("mkw_star_tracker.view.time.monotonic", return_value=100.0):
+            self.assertIsNone(se.poll().menu)        # race 1 -> 2: a loading screen
+        with mock.patch("mkw_star_tracker.view.time.monotonic", return_value=105.0):
+            self.assertIsNone(se.poll().menu)
+        with mock.patch("mkw_star_tracker.view.time.monotonic", return_value=113.0):
+            v = se.poll()                             # still gone after 12 s: the player quit
+        self.assertEqual((v.menu["last"]["races"], v.menu["last"]["complete"]), (1, False))
+
+
 class GpUntouchedTest(unittest.TestCase):
     def test_tt_does_not_touch_cup(self):
         from mkw_star_tracker.view import Session

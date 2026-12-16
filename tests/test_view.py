@@ -63,6 +63,19 @@ class ViewTest(unittest.TestCase):
         self.assertEqual(t.results[0].game_delta, 231)   # history still gets the game's number
         self.assertEqual((v2.headline, v2.status, v2.cup[0]), (v1.headline, v1.status, v1.cup[0]))
 
+    def test_losses_stay_put_after_the_finish(self):
+        """The CPU drives on after the finish: its wall hits mustn't show up as yours."""
+        from mkw_star_tracker.hud import HudModel
+        t, m = Tracker(), HudModel()
+        self.view(snap(stage=1), t)
+        st = strong_finish()
+        v1, _ = self.view(snap(finished=True, stats=st), t)
+        m.update(v1, 0)
+        later = RaceStats(**{**st.__dict__, "wall_hits": st.wall_hits + 2})
+        v2, _ = self.view(snap(finished=True, stats=later), t)
+        self.assertEqual(v2.losses, v1.losses)
+        self.assertNotIn("Wall", m.update(v2, 0.5).flash)
+
     def test_prior_failed_race_shows_rank_not_reset(self):
         t = Tracker()
         self.view(snap(stage=1), t)
