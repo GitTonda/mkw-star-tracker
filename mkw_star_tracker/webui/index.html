@@ -412,6 +412,11 @@ details.race[open] .chev { transform: rotate(90deg); color: var(--ink) }
 .ttc.done { background: linear-gradient(100deg, rgba(255,155,200,.10), rgba(169,228,255,.11), rgba(185,255,176,.08)), var(--plate) }
 .ttc.done h4 { background: linear-gradient(115deg, #FFE9A3, #FF9BC8, #A9E4FF, #B9FFB0, #FFE9A3) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: holo 5s linear infinite }
 .ttc .star { color: #F2C94C; margin-right: 4px }
+.ttdone { display: flex; align-items: center; gap: 18px; padding: 18px 22px; margin-top: 10px; position: relative; overflow: hidden;
+  background: linear-gradient(100deg, rgba(255,155,200,.12), rgba(169,228,255,.12), rgba(185,255,176,.10)), var(--plate); box-shadow: inset 0 0 0 1px rgba(255,233,163,.35) }
+.ttdone::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 40%, rgba(255,255,255,.10) 50%, transparent 60%); transform: translateX(-120%); animation: sheen 4s var(--out) infinite; pointer-events: none }
+.ttdone div { display: flex; flex-direction: column; gap: 4px; color: var(--ink-2) }
+.holo-t { font: italic 800 26px/1 var(--cond); text-transform: uppercase; letter-spacing: .03em; background: linear-gradient(115deg, #FFE9A3, #FF9BC8, #A9E4FF, #B9FFB0, #FFE9A3) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: holo 5s linear infinite }
 /* alive: each course carries its map, the next bar to fill breathes, filled bars catch the light */
 .ttc { overflow: hidden; transition: background var(--t1), transform var(--t2) var(--out) }
 .ttc > :not(.tmap) { position: relative }
@@ -1003,8 +1008,21 @@ function pickHTML(p, short) {
     : short ? "" : `<small>The record uses ${v === rv ? esc(rd) : d === rd ? esc(rv) : `${esc(rv)} with ${esc(rd)}`}</small>`}</span>`;
 }
 let ttSeen = null;   // expert ghosts unlocked when the page last looked: a new one gets a burst
+// ?ttdemo (some cups done) or ?ttdemo=all: what the page looks like as you finish it
+function ttDemo(T) {
+  const all = /ttdemo=all/.test(location.search), doneCups = all ? [0, 1, 2, 3, 4, 5, 6, 7] : [0, 1, 4];
+  const rows = T.rows.map(r => {
+    const cup = CUP_COURSES.findIndex(c => c.includes(r.course_id));
+    const lvl = doneCups.includes(cup) ? 3 : (r.course_id % 3) + 1;
+    const ex = r.marks[2] || r.marks[r.marks.length - 1];
+    return {...r, level: lvl, ms: 1, time: lvl === 3 ? ex.time : r.marks[lvl - 1].time,
+      next: lvl === 3 ? null : {name: r.marks[lvl].name, time: r.marks[lvl].time, gap_ms: 300 + r.course_id * 97}};
+  });
+  return {...T, rows, courses: 32, experts: 32, next_courses: null, next_expert: null};
+}
 function renderTT() {
-  const T = S.inventory && S.inventory.tt;
+  let T = S.inventory && S.inventory.tt;
+  if (T && /ttdemo/.test(location.search)) T = ttDemo(T);
   if (T && ttSeen !== null && T.experts > ttSeen) { toast(`Expert ghost unlocked · ${T.experts} of 32`, "var(--gold)"); finish("Expert ghost unlocked"); }
   if (T) ttSeen = T.experts;
   section("tt", {T, o: outlinesV}, ({T}) => {
@@ -1029,6 +1047,8 @@ function renderTT() {
     const cupRow = c => { const all = CUP_COURSES[c].every(cid => T.rows[cid].level === 3);
       return `<div class="ttcup ${all ? "done" : ""}" style="${cupVar(c)}">${A.cupIcon(c).replace("<svg", `<svg style="width:24px;height:24px;color:${CUP_C[c]};flex:none"`)}<h3>${esc(CUPS[c])}</h3>${all ? `<span class="rk g three" style="cursor:var(--cur)">★</span>` : ""}</div>
         ${CUP_COURSES[c].map(cid => cell(T.rows[cid])).join("")}`; };
+    if (beaten === 32) html += `<div class="ttdone" data-in><span class="rk g three" style="cursor:var(--cur);min-width:54px;height:34px;font-size:20px">★</span>
+      <div><b class="holo-t">Every expert ghost beaten</b><span>All 32 courses, every target. Time Trials is complete.</span></div></div>`;
     return html + `<div class="head"><div><h2 style="margin-top:8px"><span class="num">${beaten}</span> of 32 expert ghosts beaten</h2>
       <p class="note">Three bars per course: the staff ghost, the time that unlocks the expert ghost, and the expert ghost. Fill all three and the course turns holographic.</p></div></div>
       <div class="ttstrip" data-in>${goal(T.courses, "Courses with a time", T.next_courses)}${goal(T.experts, "Expert ghosts unlocked", T.next_expert)}${goal(beaten, "Expert ghosts beaten")}</div>
