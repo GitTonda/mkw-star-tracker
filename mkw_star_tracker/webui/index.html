@@ -430,22 +430,27 @@ details.race[open] .chev { transform: rotate(90deg); color: var(--ink) }
 .shopbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 0 14px }
 .shopbar .filters span { color: var(--ink-3); margin-left: 4px }
 .shopnote { color: var(--good); margin: -4px 0 12px }
-.shopgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px }
-.scard { background: var(--plate); display: grid; grid-template-rows: auto 1fr auto; min-width: 0; position: relative;
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%) }
-.scard.wide { grid-column: 1 / -1; grid-template-columns: 180px minmax(0, 1fr) 200px; grid-template-rows: auto }
-.scard.wide .sart { height: auto; min-height: 150px }
-.scard.wide .sbody { padding: 16px 20px; max-width: 86ch }
-.scard.wide .sfoot { flex-direction: column; align-items: flex-end; justify-content: flex-end; padding: 16px 20px }
-@media (max-width: 860px) { .scard.wide { grid-template-columns: 1fr } .scard.wide .sart { min-height: 104px } .scard.wide .sfoot { flex-direction: row; align-items: center; justify-content: space-between } }
-.sart { height: 104px; display: grid; place-items: center; position: relative; overflow: hidden;
-  background: linear-gradient(135deg, color-mix(in srgb, var(--sc) 22%, var(--plate-2)), var(--plate-2) 70%) }
-.sart::before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(-60deg, transparent 0 18px, color-mix(in srgb, var(--sc) 7%, transparent) 18px 20px) }
-.sart svg { width: 58px; height: 58px; fill: none; stroke: var(--sc); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; position: relative;
+.shopsec { margin-top: 18px }
+.shopsec > h3 { margin: 0 0 10px; font-size: 20px; display: flex; align-items: baseline; gap: 10px }
+.shopsec > h3 span { font: 500 14px/1 var(--sans, inherit); text-transform: none; letter-spacing: 0; color: var(--ink-3) }
+.shopgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(460px, 1fr)); gap: 10px }
+@media (max-width: 560px) { .shopgrid { grid-template-columns: 1fr } }
+.scard { background: var(--plate); display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: 0 18px; align-items: center;
+  padding: 16px 18px; min-width: 0; position: relative; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%) }
+.scard.wide { grid-column: 1 / -1; align-items: start }
+.scard.wide .sbody > p, .scard.wide .sbody > .by { max-width: 80ch }
+.scard.wide .sfoot { align-self: end }
+@media (max-width: 760px) { .scard, .scard.wide { grid-template-columns: 56px minmax(0, 1fr) } .scard .sfoot { grid-column: 2; flex-direction: row; justify-content: space-between; margin-top: 12px } }
+.sart { width: 72px; height: 72px; display: grid; place-items: center; position: relative; overflow: hidden; align-self: start;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--sc) 26%, var(--plate-2)), var(--plate-2) 75%);
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%) }
+@media (max-width: 760px) { .sart { width: 56px; height: 56px } }
+.sart::before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(-60deg, transparent 0 10px, color-mix(in srgb, var(--sc) 8%, transparent) 10px 12px) }
+.sart svg { width: 40px; height: 40px; fill: none; stroke: var(--sc); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; position: relative;
   transition: transform var(--t2) var(--snap) }
 .sart svg .x { stroke: var(--ink); opacity: .8 }
 .scard:hover .sart svg { transform: scale(1.08) rotate(-4deg) }
-.sbody { padding: 14px 16px 6px; display: flex; flex-direction: column; gap: 7px; min-width: 0 }
+.sbody { display: flex; flex-direction: column; gap: 6px; min-width: 0 }
 .scat { font: italic 700 12px/1 var(--cond); text-transform: uppercase; letter-spacing: .12em; color: var(--sc) }
 .sbody h3 { margin: 0 }
 .sbody p { margin: 0; color: var(--ink-2); font-size: 14.5px; line-height: 1.45 }
@@ -455,7 +460,8 @@ details.race[open] .chev { transform: rotate(90deg); color: var(--ink) }
 .sbody .acts { margin-top: 4px }
 .sbody .found { display: flex; flex-direction: column; gap: 6px }
 .sbody .found > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--plate-2); padding: 8px 8px 8px 12px; border-left: 3px solid var(--gold); font-size: 14px }
-.sfoot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 16px 16px }
+.sfoot { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; min-width: 104px }
+.sfoot:empty { display: none }
 .sbody .wsteps li { display: list-item }
 .sbody .wsteps { margin: 2px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 5px; font-size: 13.5px; color: var(--ink-2) }
 .sbody .wsteps b { color: var(--ink) }
@@ -465,7 +471,7 @@ details.race[open] .chev { transform: rotate(90deg); color: var(--ink) }
 .btn.get { background: var(--gold); color: var(--bg); min-width: 92px }
 .btn[disabled] { opacity: .45; cursor: var(--cur-no) }
 .scard.got { box-shadow: inset 3px 0 0 var(--good) }
-.scard.got .sart { background: linear-gradient(135deg, color-mix(in srgb, var(--good) 20%, var(--plate-2)), var(--plate-2) 70%) }
+.scard.got .sart { background: linear-gradient(135deg, color-mix(in srgb, var(--good) 24%, var(--plate-2)), var(--plate-2) 75%) }
 .shoplink { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; background: var(--plate); padding: 14px 18px; color: var(--ink); text-decoration: none; border-left: 3px solid var(--gold) }
 .shoplink span { color: var(--ink-2) }
 .shoplink:hover { background: var(--plate-2) }
@@ -1532,14 +1538,14 @@ function renderShop() {
     const credit = (by, src) => `<span class="by">By ${esc(by)} · <button class="lnk" data-open="patch:${esc(src)}">Where it comes from</button></span>`;
     const show = c => shopCat === "all" || shopCat === c;
     const cards = [];
-    R.patches.filter(x => x.available && show(x.cat)).forEach(x => cards.push(`<article class="scard${x.on ? " got" : ""}" style="--sc:${SHOP_C[x.cat]}">${art(x.glyph, SHOP_C[x.cat])}
-      <div class="sbody"><span class="scat">${esc((SHOP_CATS.find(c => c[0] === x.cat) || [])[1] || "")}</span><h3>${esc(x.title)}</h3><p>${esc(x.why)}</p>${credit(x.author, x.source)}</div>
+    R.patches.filter(x => x.available && show(x.cat)).forEach(x => cards.push({cat: x.cat, html: `<article class="scard${x.on ? " got" : ""}" style="--sc:${SHOP_C[x.cat]}">${art(x.glyph, SHOP_C[x.cat])}
+      <div class="sbody"><h3>${esc(x.title)}</h3><p>${esc(x.why)}</p>${credit(x.author, x.source)}</div>
       <div class="sfoot">${x.on ? `<span class="owned">In your game ✓</span><button class="btn ghost" data-patch="${esc(x.id)}" data-on="0">Remove</button>`
-        : `<span></span><button class="btn get" data-patch="${esc(x.id)}" data-on="1">Get</button>`}</div></article>`));
+        : `<button class="btn get" data-patch="${esc(x.id)}" data-on="1">Get</button>`}</div></article>`}));
     if (show("look")) {
       const busy = T.install && T.install.busy;
-      cards.push(`<article class="scard wide${T.on ? " got" : ""}" style="--sc:${SHOP_C.look}">${art("textures", SHOP_C.look)}
-        <div class="sbody"><span class="scat">Look</span><h3>HD textures</h3>
+      cards.push({cat: "look", html: `<article class="scard wide${T.on ? " got" : ""}" style="--sc:${SHOP_C.look}">${art("textures", SHOP_C.look)}
+        <div class="sbody"><h3>HD textures</h3>
           <p>Fan-made sharper textures in place of the game's own. Download a pack from its author's page, then install it here: Star Tracker puts it in the right folder.</p>
           <span class="by">Get a pack: ${(T.packs || []).map(k => `<button class="lnk" data-open="patch:${esc(k.url)}">${esc(k.name)}</button>`).join(" · ")}</span>
           ${T.pack ? `<span class="ok">Installed: ${esc(T.pack.source)}, ${(+T.pack.textures).toLocaleString()} textures.</span>` : T.files ? `<span class="ok">${T.files.toLocaleString()} custom textures in the folder.</span>` : ""}
@@ -1550,18 +1556,22 @@ function renderShop() {
             ${T.pack ? `<button class="btn ghost" data-patch="pack_remove" data-confirm="Remove the texture pack Star Tracker installed? You can install it again from the zip.">Remove pack</button>` : ""}
             <button class="btn ghost" data-open="textures">Open the folder</button></div></div>
         <div class="sfoot">${T.on ? `<span class="owned">In your game ✓</span><button class="btn ghost" data-patch="textures" data-on="0">Switch off</button>`
-          : `<span></span><button class="btn get" data-patch="textures" data-on="1" ${T.files ? "" : "disabled title=\"Install a pack first\""}>Switch on</button>`}</div></article>`);
+          : `<button class="btn get" data-patch="textures" data-on="1" ${T.files ? "" : "disabled title=\"Install a pack first\""}>Switch on</button>`}</div></article>`});
     }
-    if (W && show("online")) cards.push(`<article class="scard wide${W.on ? " got" : ""}" style="--sc:${SHOP_C.online}">${art("globe", SHOP_C.online)}
-      <div class="sbody"><span class="scat">Online</span><h3>${esc(W.title)}</h3><p>${esc(W.why)}</p>${credit(W.author, W.source)}
+    if (W && show("online")) cards.push({cat: "online", html: `<article class="scard wide${W.on ? " got" : ""}" style="--sc:${SHOP_C.online}">${art("globe", SHOP_C.online)}
+      <div class="sbody"><h3>${esc(W.title)}</h3><p>${esc(W.why)}</p>${credit(W.author, W.source)}
         <ol class="wsteps">
           <li class="${W.certs ? "done" : ""}"><b>Wii system files</b> ${W.certs ? "✓ found" : `missing. In Dolphin: <em>Tools → Perform Online System Update → Current Region</em>. It downloads them from Nintendo once (without them the game stops with error 20100).`}</li>
           <li class="${W.on ? "done" : ""}"><b>WiiLink's code</b> ${W.on ? "✓ in your game" : "press Get"}</li>
           <li>Restart the game, then pick <em>Wii Wi-Fi Connection</em>.</li></ol>
         <span class="by">If it still can't connect, WiiLink may need data from a real Wii: their guide explains it.</span></div>
       <div class="sfoot">${W.busy ? `<span class="owned" style="color:var(--ink-2)">Downloading…</span>` : W.on ? `<span class="owned">In your game ✓</span><button class="btn ghost" data-patch="wiilink" data-on="0">Remove</button>`
-        : `<span></span><button class="btn get" data-patch="wiilink" data-on="1">Get</button>`}</div></article>`);
-    return html + `<div class="shopgrid">${cards.join("")}</div>`;
+        : `<button class="btn get" data-patch="wiilink" data-on="1">Get</button>`}</div></article>`});
+    const secs = SHOP_CATS.slice(1).filter(([k]) => show(k)).map(([k, l]) => {
+      const mine = cards.filter(c => c.cat === k).map(c => c.html);
+      return mine.length ? `<section class="shopsec"><h3>${l}<span>${mine.length}</span></h3><div class="shopgrid">${mine.join("")}</div></section>` : "";
+    });
+    return html + secs.join("");
   });
 }
 
