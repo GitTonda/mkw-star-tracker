@@ -67,5 +67,6 @@ class SharpnessTest(unittest.TestCase):
         ids = lambda sp, eff={}: [c["id"] for c in tweaks.recommend(eff, {}, sp, platform="linux")["changes"]]  # noqa: E731
         self.assertIn("sharpness", ids(fast))
         self.assertNotIn("sharpness", ids([{"avg": 90, "slow_share": 20}]))
+        self.assertIn("sharpness", ids([{"avg": 99.5, "slow_share": 6.7}]))
         self.assertNotIn("sharpness", ids([]))
         self.assertNotIn("sharpness", ids(fast, {"Video_Settings.InternalResolution": "2"}))

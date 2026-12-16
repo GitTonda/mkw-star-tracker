@@ -47,7 +47,7 @@ def recommend(eff: dict, live: dict, speeds: list[dict], platform: str = sys.pla
                                "Rendering above 2x costs your graphics chip a lot, and Mario Kart Wii's glow "
                                "spreads oddly above 1x anyway.", {("Video_Settings", "InternalResolution"): "2"}))
 
-    if res < 2 and speeds and not slow:   # running full speed at native: there's room to make it sharp
+    if res < 2 and speeds and all(s.get("avg", 100) >= 97 for s in speeds):   # about full speed at native: room to make it sharp
         changes.append(_change("sharpness", "Picture sharpness", "1x native (the Wii's 640×528, stretched)",
                                "2x native, sharper textures at an angle", "looks",
                                "At 1x Dolphin draws the game at the Wii's own size and stretches it to your screen, "
