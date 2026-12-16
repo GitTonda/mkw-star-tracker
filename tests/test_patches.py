@@ -13,12 +13,20 @@ class PatchesTest(unittest.TestCase):
                 for ln in lines:
                     self.assertRegex(ln, r"^[0-9A-F]{8} [0-9A-F]{8}$")
         self.assertEqual(len(patches.SPEEDOMETER["RMCE01"]), 80)   # as published: 80 lines per region
+        # spot checks against the authors' posts
+        self.assertEqual(patches.NO_SUN_FILTER["RMCE01"], ["002572BF 00000000"])
+        self.assertEqual(patches.NO_SUN_GLARE["RMCP01"], ["0454D260 48000060", "0454B690 4082000C"])
+        self.assertEqual(patches.SKIP_FLYOVER["RMCK01"], ["045954F8 480000AC"])
+        ids = [p["id"] for p in patches.PATCHES]
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertEqual(len({p["name"] for p in patches.PATCHES}), len(ids))   # each its own $Name in the ini
 
     def test_status_follows_the_settings_file(self):
         p = patches.by_id("speedometer")
         text = set_gecko("", p["name"], p["author"], p["codes"]["RMCP01"], True)
         st = {x["id"]: x["on"] for x in patches.status(text, "RMCP01")}
-        self.assertEqual(st, {"speedometer": True})
+        self.assertTrue(st.pop("speedometer"))
+        self.assertFalse(any(st.values()))
 
 
 class PackInstallTest(unittest.TestCase):
@@ -73,3 +81,12 @@ class FoundPackTest(unittest.TestCase):
                 z.writestr("beach.png", b"x")
             (d / "half.zip").write_bytes(b"PK\x03\x04 still downloading")
             self.assertEqual([p.name for p in patches.packs_in(d)], ["RMC.zip"])
+
+
+class WiiLinkTest(unittest.TestCase):
+    def test_accepts_only_gecko_lines(self):
+        self.assertEqual(patches.fetch_wiilink("RMCP01", get="220eddE4 4800007C\n\n060EDFF8 00000058\n"),
+                         ["220EDDE4 4800007C", "060EDFF8 00000058"])
+        with self.assertRaises(ValueError):
+            patches.fetch_wiilink("RMCP01", get="<html>Just a moment...</html>")
+        self.assertEqual(patches.WIILINK["url"].format(id3="RMCP01"[:4]), "https://wfc.wiilink.ca/patches/RMCPD00.txt")

@@ -50,6 +50,11 @@ class Recommend(unittest.TestCase):
         eff = dict(BASE, **{"Video_Settings.InternalResolution": "4"})
         self.assertNotIn("resolution", self.ids(tweaks.recommend(eff, LIVE_SC, [], platform="linux")))
         self.assertIn("resolution", self.ids(tweaks.recommend(eff, LIVE_SC, [SLOW], platform="linux")))
+        auto = dict(BASE, **{"Video_Settings.InternalResolution": "0"})   # Dolphin's "Auto (window size)"
+        rec = tweaks.recommend(auto, LIVE_SC, [SLOW], platform="linux")
+        self.assertEqual([c["sets"] for c in rec["changes"] if c["id"] == "resolution"],
+                         [{("Video_Settings", "InternalResolution"): "1"}])
+        self.assertNotIn("sharpness", self.ids(tweaks.recommend(auto, LIVE_SC, [{"avg": 100}], platform="linux")))
 
     def test_page_never_sees_raw_settings(self):
         pub = tweaks.public(tweaks.recommend(BASE, LIVE_SC, [], platform="linux"))

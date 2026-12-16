@@ -341,19 +341,145 @@ SPEEDOMETER = {
     ],
 }
 
+# No Sun Filter [Anarion]: https://mariokartwii.com/showthread.php?tid=174
+NO_SUN_FILTER = {
+        "RMCE01": ["002572BF 00000000"],
+        "RMCP01": ["002575DF 00000000"],
+        "RMCJ01": ["00256F7F 00000000"],
+        "RMCK01": ["0025739F 00000000"],
+    }
+
+# No Sun Glare [Anarion]: https://mariokartwii.com/showthread.php?tid=760
+NO_SUN_GLARE = {
+        "RMCE01": ["04547D24 48000060", "04546154 4082000C"],
+        "RMCP01": ["0454D260 48000060", "0454B690 4082000C"],
+        "RMCJ01": ["0454CBE0 48000060", "0454B010 4082000C"],
+        "RMCK01": ["0453B2B8 48000060", "045396E8 4082000C"],
+    }
+
+# No Background Blur [davidevgen]: https://mariokartwii.com/showthread.php?tid=485
+NO_BG_BLUR = {
+        "RMCE01": ["04257E64 30000000"],
+        "RMCP01": ["04258184 30000000"],
+        "RMCJ01": ["04257B24 30000000"],
+        "RMCK01": ["04257F44 30000000"],
+    }
+
+# No Fog [Ro]: https://mariokartwii.com/showthread.php?tid=2106
+NO_FOG = {
+        "RMCE01": ["045A30C8 4E800020"],
+        "RMCP01": ["045ADFF0 4E800020"],
+        "RMCJ01": ["045AD970 4E800020"],
+        "RMCK01": ["0459C048 4E800020"],
+    }
+
+# No Lightning Flash v2 [Ro]: https://mariokartwii.com/showthread.php?tid=2101
+NO_LIGHTNING_FLASH = {
+        "RMCE01": ["04549C74 4E800020"],
+        "RMCP01": ["0454F1B0 4E800020"],
+        "RMCJ01": ["0454EB30 4E800020"],
+        "RMCK01": ["0453D208 4E800020"],
+    }
+
+# Disable Camera Shake [Sponge]: https://mariokartwii.com/showthread.php?tid=2358
+NO_CAMERA_SHAKE = {
+        "RMCE01": ["0459EA08 4E800020"],
+        "RMCP01": ["045A9A40 4E800020"],
+        "RMCJ01": ["045A93C0 4E800020"],
+        "RMCK01": ["04597A98 4E800020"],
+    }
+
+# No Background Music [davidevgen]: https://mariokartwii.com/showthread.php?tid=45
+NO_MUSIC = {
+        "RMCE01": ["0489D940 30000000"],
+        "RMCP01": ["048A1D48 30000000"],
+        "RMCJ01": ["048A0EA8 30000000"],
+        "RMCK01": ["048901A8 30000000"],
+    }
+
+# Disable Opening Camera [2325]: https://mariokartwii.com/showthread.php?tid=2605
+SKIP_FLYOVER = {
+        "RMCE01": ["0459C468 480000AC"],
+        "RMCP01": ["045A74A0 480000AC"],
+        "RMCJ01": ["045A6E20 480000AC"],
+        "RMCK01": ["045954F8 480000AC"],
+    }
+
 PATCHES = [
-    {"id": "speedometer", "name": "Pretty Speedometer", "author": "stebler",
+    {"id": "speedometer", "name": "Pretty Speedometer", "author": "stebler", "cat": "race", "glyph": "speedo",
      "title": "Speedometer in the race HUD",
      "why": "Shows your speed in the corner of the screen during races, in the game's own lettering. "
             "Handy for feeling where mini-turbos and boosts really pay.",
      "source": "https://mariokartwii.com/showthread.php?tid=1730", "codes": SPEEDOMETER},
+    {"id": "no_sun_filter", "name": "No Sun Filter", "author": "Anarion", "cat": "look", "glyph": "sun",
+     "title": "No sun filter",
+     "why": "Removes the warm yellow haze over the sunny courses, for clean, true colours.",
+     "source": "https://mariokartwii.com/showthread.php?tid=174", "codes": NO_SUN_FILTER},
+    {"id": "no_sun_glare", "name": "No Sun Glare", "author": "Anarion", "cat": "look", "glyph": "glare",
+     "title": "No sun glare",
+     "why": "Removes the lens flare and glare when you drive towards the sun.",
+     "source": "https://mariokartwii.com/showthread.php?tid=760", "codes": NO_SUN_GLARE},
+    {"id": "no_bg_blur", "name": "No Background Blur", "author": "davidevgen", "cat": "look", "glyph": "blur",
+     "title": "Sharp backgrounds",
+     "why": "The blurry far-away scenery on most courses becomes sharp and clear.",
+     "source": "https://mariokartwii.com/showthread.php?tid=485", "codes": NO_BG_BLUR},
+    {"id": "no_fog", "name": "No Fog", "author": "Ro", "cat": "look", "glyph": "fog",
+     "title": "No fog",
+     "why": "Courses have no fog, so you see further down the track.",
+     "source": "https://mariokartwii.com/showthread.php?tid=2106", "codes": NO_FOG},
+    {"id": "no_lightning_flash", "name": "No Lightning Flash v2", "author": "Ro", "cat": "look", "glyph": "flash",
+     "title": "No lightning flash",
+     "why": "The screen no longer flashes white when someone uses the Lightning. Easier on the eyes.",
+     "source": "https://mariokartwii.com/showthread.php?tid=2101", "codes": NO_LIGHTNING_FLASH},
+    {"id": "no_camera_shake", "name": "Disable Camera Shake", "author": "Sponge", "cat": "look", "glyph": "shake",
+     "title": "No camera shake",
+     "why": "The screen stops shaking from POW Blocks and Bob-omb explosions.",
+     "source": "https://mariokartwii.com/showthread.php?tid=2358", "codes": NO_CAMERA_SHAKE},
+    {"id": "no_music", "name": "No Background Music", "author": "davidevgen", "cat": "sound", "glyph": "music",
+     "title": "No music",
+     "why": "Turns off the course, menu and online music. Sound effects and voices stay, so you can play your own music.",
+     "source": "https://mariokartwii.com/showthread.php?tid=45", "codes": NO_MUSIC},
+    {"id": "skip_flyover", "name": "Disable Opening Camera", "author": "2325", "cat": "race", "glyph": "flyover",
+     "title": "Skip the course fly-over",
+     "why": "No camera tour of the course before each race: straight to the countdown.",
+     "source": "https://mariokartwii.com/showthread.php?tid=2605", "codes": SKIP_FLYOVER},
 ]
+
+# Online play on WiiLink WFC, the free community server that supports Dolphin. Its code is a small
+# loader that fetches the rest from WiiLink's server, so we download the current one when the player
+# presses Get, from WiiLink's own page (https://wfc.wiilink.ca/online/mariokartwii), per disc region.
+WIILINK = {"id": "wiilink", "name": "WiiLink WFC", "author": "WiiLink Team", "cat": "online", "glyph": "globe",
+           "title": "Play online (WiiLink WFC)",
+           "why": "Nintendo's online servers closed in 2014. WiiLink WFC is a free community server that brings "
+                  "online races back, and it works in Dolphin. Star Tracker downloads WiiLink's own code for your disc.",
+           "source": "https://wfc.wiilink.ca/online/mariokartwii",
+           "url": "https://wfc.wiilink.ca/patches/{id3}D00.txt"}
+
+
+def fetch_wiilink(game_id: str, get=None) -> list[str]:
+    """WiiLink's current loader code for this disc, checked line by line."""
+    import re
+    import urllib.request
+    url = WIILINK["url"].format(id3=game_id[:4])
+    if get is None:
+        req = urllib.request.Request(url, headers={"User-Agent": "StarTracker"})
+        with urllib.request.urlopen(req, timeout=20) as r:   # noqa: S310 - fixed https URL
+            get = r.read(64_000).decode("ascii", "replace")
+    lines = [ln.strip().upper() for ln in get.splitlines() if ln.strip()]
+    if not lines or len(lines) > 2000 or not all(re.fullmatch(r"[0-9A-F]{8} [0-9A-F]{8}", ln) for ln in lines):
+        raise ValueError("WiiLink's download didn't look like a Gecko code. Try again later.")
+    return lines
 
 # Custom textures: Dolphin looks in <user>/Load/Textures/<game id> first, then <first 3 letters>.
 TEXTURE_PACKS = [
     {"name": "Mario Kart Wii texture pack (Game Restorers)", "url": "https://sites.google.com/view/anton-retro/guides/pc/mario-kart-wii-texture-pack"},
     {"name": "Mario Kart Wii HD Remaster (Dolphin forums)", "url": "https://forums.dolphin-emu.org/Thread-mario-kart-wii-hd-remaster"},
 ]
+
+
+def links() -> set[str]:
+    """Every page the shop may open."""
+    return {p["source"] for p in PATCHES} | {t["url"] for t in TEXTURE_PACKS} | {WIILINK["source"]}
 
 
 def by_id(pid: str) -> dict | None:
@@ -365,7 +491,8 @@ def status(game_ini_text: str, game_id: str) -> list[dict]:
     from .dolphincfg import gecko_state
     _, enabled = gecko_state(game_ini_text)
     return [{"id": p["id"], "title": p["title"], "why": p["why"], "author": p["author"], "source": p["source"],
-             "on": p["name"] in enabled, "available": game_id in p["codes"]} for p in PATCHES]
+             "cat": p["cat"], "glyph": p["glyph"], "on": p["name"] in enabled, "available": game_id in p["codes"]}
+            for p in PATCHES]
 
 
 def texture_dirs(load_dir: Path, game_id: str) -> list[Path]:

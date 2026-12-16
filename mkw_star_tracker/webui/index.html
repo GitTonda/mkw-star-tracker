@@ -425,6 +425,45 @@ details.race[open] .chev { transform: rotate(90deg); color: var(--ink) }
 .patch .ft { font-size: 14px; color: var(--ink-2) }
 .patch .by { font-size: 12.5px; color: var(--ink-3) }
 .patch .toggle { background: var(--plate) }
+/* shop */
+.shopintro { max-width: 70ch }
+.shopbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 0 14px }
+.shopbar .filters span { color: var(--ink-3); margin-left: 4px }
+.shopnote { color: var(--good); margin: -4px 0 12px }
+.shopgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px }
+.scard { background: var(--plate); display: grid; grid-template-rows: auto 1fr auto; min-width: 0; position: relative;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%) }
+.scard.wide { grid-column: span 2; grid-template-columns: 160px 1fr; grid-template-rows: 1fr auto }
+.scard.wide .sart { grid-row: span 2; height: auto }
+.scard.wide .sfoot { grid-column: 2 }
+@media (max-width: 700px) { .scard.wide { grid-column: auto; grid-template-columns: 1fr } .scard.wide .sart { grid-row: auto; height: 104px } .scard.wide .sfoot { grid-column: auto } }
+.sart { height: 104px; display: grid; place-items: center; position: relative; overflow: hidden;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--sc) 22%, var(--plate-2)), var(--plate-2) 70%) }
+.sart::before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(-60deg, transparent 0 18px, color-mix(in srgb, var(--sc) 7%, transparent) 18px 20px) }
+.sart svg { width: 58px; height: 58px; fill: none; stroke: var(--sc); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; position: relative;
+  transition: transform var(--t2) var(--snap) }
+.sart svg .x { stroke: var(--ink); opacity: .8 }
+.scard:hover .sart svg { transform: scale(1.08) rotate(-4deg) }
+.sbody { padding: 14px 16px 6px; display: flex; flex-direction: column; gap: 7px; min-width: 0 }
+.scat { font: italic 700 12px/1 var(--cond); text-transform: uppercase; letter-spacing: .12em; color: var(--sc) }
+.sbody h3 { margin: 0 }
+.sbody p { margin: 0; color: var(--ink-2); font-size: 14.5px; line-height: 1.45 }
+.sbody .by { font-size: 12.5px; color: var(--ink-3) }
+.sbody .ok { font-size: 13.5px; color: var(--good) }
+.sbody .err { font-size: 13.5px; color: var(--bad) }
+.sbody .acts { margin-top: 4px }
+.sbody .found { display: flex; flex-direction: column; gap: 6px }
+.sbody .found > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--plate-2); padding: 8px 8px 8px 12px; border-left: 3px solid var(--gold); font-size: 14px }
+.sfoot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 16px 16px }
+.price { font: italic 800 18px/1 var(--cond); text-transform: uppercase; letter-spacing: .06em; color: var(--gold) }
+.owned { font: italic 700 14px/1 var(--cond); text-transform: uppercase; letter-spacing: .08em; color: var(--good) }
+.btn.get { background: var(--gold); color: var(--bg); min-width: 92px }
+.btn[disabled] { opacity: .45; cursor: var(--cur-no) }
+.scard.got { box-shadow: inset 3px 0 0 var(--good) }
+.scard.got .sart { background: linear-gradient(135deg, color-mix(in srgb, var(--good) 20%, var(--plate-2)), var(--plate-2) 70%) }
+.shoplink { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; background: var(--plate); padding: 14px 18px; color: var(--ink); text-decoration: none; border-left: 3px solid var(--gold) }
+.shoplink span { color: var(--ink-2) }
+.shoplink:hover { background: var(--plate-2) }
 .patch .found { display: flex; flex-direction: column; gap: 6px; margin-top: 4px }
 .patch .found > div { display: flex; align-items: center; justify-content: space-between; gap: 14px; background: var(--plate); padding: 8px 8px 8px 12px; border-left: 3px solid var(--gold); font-size: 14px }
 .patch .found b { font: inherit; text-transform: none; letter-spacing: 0; color: var(--ink) }
@@ -675,7 +714,7 @@ dialog.side[open] { animation: sideIn 420ms var(--out) }
     <button class="iconbtn" id="settingsBtn" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.4 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.4-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.2-.8.2-1.2Z"/></svg><span class="dot" id="settingsBadge" hidden></span></button>
   </div>
   <nav class="tabs" id="tabs" aria-label="Sections"><span class="hl" id="tabHl" aria-hidden="true"></span>
-    <a href="#now" class="on">Now</a><a href="#progress">Progress</a><a href="#cups">Cups</a><a href="#courses">Courses</a><a href="#garage">Garage</a><a href="#overlay">Overlay</a><a href="#run">Run better</a></nav>
+    <a href="#now" class="on">Now</a><a href="#progress">Progress</a><a href="#cups">Cups</a><a href="#courses">Courses</a><a href="#garage">Garage</a><a href="#overlay">Overlay</a><a href="#run">Run better</a><a href="#shop">Shop</a></nav>
 </header>
 
 <main id="main">
@@ -690,6 +729,7 @@ dialog.side[open] { animation: sideIn 420ms var(--out) }
   <div class="pg" data-page="garage"><section id="garage"></section></div>
   <div class="pg" data-page="overlay"><section id="overlay"></section></div>
   <div class="pg" data-page="run"><section id="run"></section></div>
+  <div class="pg" data-page="shop"><section id="shop"></section></div>
 </main>
 <dialog class="side" id="settings" aria-labelledby="settingsTitle"><div class="dlg" id="settingsBody"></div></dialog>
 <dialog id="mapDlg" aria-labelledby="mapTitle"><div class="dlg" id="mapBody"></div></dialog>
@@ -1455,6 +1495,67 @@ function renderGarage() {
 }
 
 // ---------- run better ----------
+const SHOP_CATS = [["all", "Everything"], ["look", "Look"], ["sound", "Sound"], ["race", "Race"], ["online", "Online"]];
+const SHOP_C = {look: "#CBBB8A", sound: "#AFA3C9", race: "#8DB79A", online: "#8FAFC9"};
+const GLYPH = {
+  sun: `<circle cx="24" cy="24" r="8"/><path d="M24 6v5M24 37v5M6 24h5M37 24h5M11.3 11.3l3.5 3.5M33.2 33.2l3.5 3.5M11.3 36.7l3.5-3.5M33.2 14.8l3.5-3.5"/><path d="M8 40 40 8" class="x"/>`,
+  glare: `<circle cx="17" cy="17" r="6"/><path d="M17 5v4M17 25v4M5 17h4M25 17h4"/><circle cx="31" cy="31" r="3"/><circle cx="38" cy="38" r="1.6"/><path d="M8 40 40 8" class="x"/>`,
+  blur: `<path d="M4 38 17 18l8 11 6-8 13 17Z"/><circle cx="34" cy="11" r="4"/>`,
+  fog: `<path d="M6 16c5-4 9 4 14 0s9 4 14 0 6 2 8 1M6 25c5-4 9 4 14 0s9 4 14 0 6 2 8 1M6 34c5-4 9 4 14 0s9 4 14 0 6 2 8 1"/><path d="M8 40 40 8" class="x"/>`,
+  flash: `<path d="M27 4 12 27h11l-3 17 16-24H25Z"/><path d="M8 40 40 8" class="x"/>`,
+  shake: `<rect x="9" y="12" width="30" height="22" rx="2"/><path d="M4 18v10M44 18v10M18 40h12"/><path d="M8 40 40 8" class="x"/>`,
+  music: `<path d="M18 34V10l20-4v24"/><circle cx="13" cy="34" r="5"/><circle cx="33" cy="30" r="5"/><path d="M8 40 40 8" class="x"/>`,
+  flyover: `<rect x="5" y="15" width="22" height="18" rx="2"/><path d="m27 21 8-5v16l-8-5"/><path d="M37 24h8m-4-4 4 4-4 4"/>`,
+  speedo: `<path d="M8 32a16 16 0 1 1 32 0"/><path d="m24 32 9-10"/><circle cx="24" cy="32" r="2.5"/><path d="M12 32h3M33 32h3M24 16v3"/>`,
+  globe: `<circle cx="24" cy="24" r="17"/><path d="M7 24h34M24 7c-6 5-6 29 0 34M24 7c6 5 6 29 0 34"/>`,
+  textures: `<rect x="7" y="7" width="15" height="15"/><rect x="26" y="7" width="15" height="15"/><rect x="7" y="26" width="15" height="15"/><rect x="26" y="26" width="15" height="15"/><path d="M33 29v8M29 33h8"/>`,
+};
+let shopCat = "all";
+function renderShop() {
+  const R = S.run_better;
+  section("shop", {R, c: shopCat}, ({R}) => {
+    let html = `<div class="eyebrow" style="--c:var(--gold)">Shop</div><h2>Add-ons for the game</h2>
+      <p class="note shopintro">Free extras made by the Mario Kart Wii modding community. None of them changes races, items or your scores. Get one, then restart the game in Dolphin.</p>`;
+    if (!R || !R.found || !R.patches) return html + `<p class="note">${R && R.found === false ? "Dolphin's settings folder wasn't found. Start Dolphin once, then come back here." : "Checking Dolphin…"}</p>`;
+    const T = R.textures || {}, W = R.wiilink;
+    const count = c => (c === "all" ? R.patches.filter(x => x.available).length + 1 + (W ? 1 : 0) : R.patches.filter(x => x.available && x.cat === c).length + (c === "look" ? 1 : 0) + (c === "online" && W ? 1 : 0));
+    const got = R.patches.filter(x => x.on).length + (T.on ? 1 : 0) + (W && W.on ? 1 : 0);
+    html += `<div class="shopbar"><div class="filters" role="group" aria-label="Category">${SHOP_CATS.map(([k, l]) => `<button data-shopcat="${k}" aria-pressed="${shopCat === k}">${l} <span>${count(k)}</span></button>`).join("")}</div>
+      <span class="tag" style="--c:var(--good)"><i></i>${got} in your game</span></div>`;
+    if (R.note) html += `<p class="shopnote">${esc(R.note)}</p>`;
+    const art = (g, c) => `<div class="sart" style="--sc:${c}" aria-hidden="true"><svg viewBox="0 0 48 48">${GLYPH[g] || ""}</svg></div>`;
+    const credit = (by, src) => `<span class="by">By ${esc(by)} · <button class="lnk" data-open="patch:${esc(src)}">Where it comes from</button></span>`;
+    const show = c => shopCat === "all" || shopCat === c;
+    const cards = [];
+    R.patches.filter(x => x.available && show(x.cat)).forEach(x => cards.push(`<article class="scard${x.on ? " got" : ""}" style="--sc:${SHOP_C[x.cat]}">${art(x.glyph, SHOP_C[x.cat])}
+      <div class="sbody"><span class="scat">${esc((SHOP_CATS.find(c => c[0] === x.cat) || [])[1] || "")}</span><h3>${esc(x.title)}</h3><p>${esc(x.why)}</p>${credit(x.author, x.source)}</div>
+      <div class="sfoot">${x.on ? `<span class="owned">In your game ✓</span><button class="btn ghost" data-patch="${esc(x.id)}" data-on="0">Remove</button>`
+        : `<span class="price">Free</span><button class="btn get" data-patch="${esc(x.id)}" data-on="1">Get</button>`}</div></article>`));
+    if (show("look")) {
+      const busy = T.install && T.install.busy;
+      cards.push(`<article class="scard wide${T.on ? " got" : ""}" style="--sc:${SHOP_C.look}">${art("textures", SHOP_C.look)}
+        <div class="sbody"><span class="scat">Look</span><h3>HD textures</h3>
+          <p>Fan-made sharper textures in place of the game's own. Download a pack from its author's page, then install it here: Star Tracker puts it in the right folder.</p>
+          <span class="by">Get a pack: ${(T.packs || []).map(k => `<button class="lnk" data-open="patch:${esc(k.url)}">${esc(k.name)}</button>`).join(" · ")}</span>
+          ${T.pack ? `<span class="ok">Installed: ${esc(T.pack.source)}, ${(+T.pack.textures).toLocaleString()} textures.</span>` : T.files ? `<span class="ok">${T.files.toLocaleString()} custom textures in the folder.</span>` : ""}
+          ${busy ? `<div class="meter" style="--c:var(--gold);max-width:320px"><b style="--w:${T.install.total ? Math.round(T.install.done / T.install.total * 100) : 3}%"></b></div>` : ""}
+          ${T.install && T.install.note ? `<span class="${T.install.error ? "err" : "ok"}">${esc(T.install.note)}</span>` : ""}
+          ${(T.found || []).length && !busy ? `<div class="found">${T.found.map(f => `<div><span><b>${esc(f.name)}</b> in Downloads · ${f.mb.toLocaleString()} MB</span><button class="btn" data-patch="pack_found:${esc(f.path)}">Install it</button></div>`).join("")}</div>` : ""}
+          <div class="acts"><button class="btn ghost" data-patch="pack_zip" ${busy ? "disabled" : ""}>Install a .zip</button><button class="btn ghost" data-patch="pack_folder" ${busy ? "disabled" : ""}>…or a folder</button>
+            ${T.pack ? `<button class="btn ghost" data-patch="pack_remove" data-confirm="Remove the texture pack Star Tracker installed? You can install it again from the zip.">Remove pack</button>` : ""}
+            <button class="btn ghost" data-open="textures">Open the folder</button></div></div>
+        <div class="sfoot">${T.on ? `<span class="owned">In your game ✓</span><button class="btn ghost" data-patch="textures" data-on="0">Switch off</button>`
+          : `<span class="price">Free</span><button class="btn get" data-patch="textures" data-on="1" ${T.files ? "" : "disabled title=\"Install a pack first\""}>Switch on</button>`}</div></article>`);
+    }
+    if (W && show("online")) cards.push(`<article class="scard${W.on ? " got" : ""}" style="--sc:${SHOP_C.online}">${art("globe", SHOP_C.online)}
+      <div class="sbody"><span class="scat">Online</span><h3>${esc(W.title)}</h3><p>${esc(W.why)}</p>${credit(W.author, W.source)}
+        <span class="by">If the game says your console can't connect, WiiLink may need data from a real Wii: their guide explains it.</span></div>
+      <div class="sfoot">${W.busy ? `<span class="price">Downloading…</span>` : W.on ? `<span class="owned">In your game ✓</span><button class="btn ghost" data-patch="wiilink" data-on="0">Remove</button>`
+        : `<span class="price">Free</span><button class="btn get" data-patch="wiilink" data-on="1">Get</button>`}</div></article>`);
+    return html + `<div class="shopgrid">${cards.join("")}</div>`;
+  });
+}
+
 function renderRun() {
   const R = S.run_better;
   section("run", R, R => {
@@ -1484,24 +1585,7 @@ function renderRun() {
         ${R.note ? `<p style="color:var(--good)">${esc(R.note)}</p>` : ""}
         ${ok ? `<div class="oklist">${ok}</div>` : ""}</div>`;
     }
-    const sw = (key, on, label) => `<button class="toggle" data-patch="${esc(key)}" data-on="${on ? 0 : 1}" role="switch" aria-checked="${!!on}" aria-label="${esc(label)}"><span class="knob"></span><span>On</span><span>Off</span></button>`;
-    const T = R.textures;
-    const patches = R.found && R.patches ? `<div class="panel" data-in style="--i:2"><div class="head"><h3>Game patches</h3></div>
-      <p class="note">Small add-ons for the game itself. None of them changes races, items or the hidden score. Switch one, then restart the game in Dolphin.</p>
-      <div class="list" style="gap:2px">${R.patches.filter(x => x.available).map(x => `<div class="patch"><div><b>${esc(x.title)}</b><span class="ft">${esc(x.why)}</span>
-        <span class="by">Code by ${esc(x.author)}. <button class="lnk" data-open="patch:${esc(x.source)}">Where it comes from</button></span></div>${sw(x.id, x.on, x.title)}</div>`).join("")}
-      ${T ? `<div class="patch"><div><b>HD textures</b><span class="ft">${T.files ? `${T.files.toLocaleString()} custom textures found for this game.` : "No texture pack installed yet."}
-        Dolphin can swap the game's textures for sharper fan-made ones. Download a pack from its author's page, then install it here: Star Tracker puts it in the right folder and switches it on.</span>
-        <span class="by">Get a pack: ${(T.packs || []).map(k => `<button class="lnk" data-open="patch:${esc(k.url)}">${esc(k.name)}</button>`).join(" · ")}</span>
-        ${T.pack ? `<span class="ft" style="color:var(--good)">Installed by Star Tracker: ${esc(T.pack.source)}, ${(+T.pack.textures).toLocaleString()} textures (${esc(T.pack.installed)}).</span>` : ""}
-        ${T.install && T.install.busy ? `<div class="meter" style="--c:var(--gold);max-width:320px"><b style="--w:${T.install.total ? Math.round(T.install.done / T.install.total * 100) : 3}%"></b></div>` : ""}
-        ${T.install && T.install.note ? `<span class="ft" style="color:${T.install.error ? "var(--bad)" : "var(--ink)"}">${esc(T.install.note)}</span>` : ""}
-        ${(T.found || []).length && !(T.install && T.install.busy) ? `<div class="found">${T.found.map(f => `<div><span><b>${esc(f.name)}</b> in Downloads · ${f.mb.toLocaleString()} MB</span><button class="btn" data-patch="pack_found:${esc(f.path)}">Install it</button></div>`).join("")}</div>` : ""}
-        <div class="acts" style="margin-top:4px"><button class="btn${(T.found || []).length ? " ghost" : ""}" data-patch="pack_zip" ${T.install && T.install.busy ? "disabled" : ""}>Install a downloaded pack (.zip)</button>
-          <button class="btn ghost" data-patch="pack_folder" ${T.install && T.install.busy ? "disabled" : ""}>…or an unzipped folder</button>
-          ${T.pack ? `<button class="btn ghost" data-patch="pack_remove" data-confirm="Remove the texture pack Star Tracker installed? You can install it again from the zip.">Remove pack</button>` : ""}
-          <button class="btn ghost" data-open="textures">Open the folder</button></div></div>${sw("textures", T.on, "HD textures")}</div>` : ""}</div>
-      </div>` : "";
+    const patches = R.found ? `<a class="shoplink" href="#shop" data-in style="--i:2"><b>Game patches and HD textures moved to the Shop</b><span>Speedometer, no sun filter, no music and more →</span></a>` : "";
     const sys = (R.system || []).map((a, i) => `<div class="panel" data-in style="--i:${i + 3}"><h3>${esc(a.title)}</h3><p class="note" style="color:var(--ink-2)">${esc(a.text)}</p>
       ${a.copy ? `<div class="snip"><code>${esc(a.copy)}</code><button class="btn ghost" data-copy="${esc(a.copy)}">Copy</button></div>` : ""}
       ${a.open ? `<div class="acts"><button class="btn ghost" data-open="${esc(a.open)}">Open the setting</button></div>` : ""}</div>`).join("");
@@ -1785,7 +1869,7 @@ async function loadOutlines() {
 function render() {
   setNames(S.names);
   renderTop(); renderUpdate(); renderSetup(); renderSettings(); renderHeroText(); renderStage();
-  renderProgress(); renderCups(); renderCourses(); renderTT(); renderGarage(); renderOverlay(); handleGoto(); renderRun(); renderMove(); handleEvents(); moveHl();
+  renderProgress(); renderCups(); renderCourses(); renderTT(); renderGarage(); renderOverlay(); handleGoto(); renderRun(); renderShop(); renderMove(); handleEvents(); moveHl();
   const hk = JSON.stringify((S.history || []).slice(0, 1).map(c => [c.id, c.races.length]));
   if (hk !== mapHistKey) { const first = !mapHistKey; mapHistKey = hk; if (!first && $("mapDlg").open) requestMap(); }
   loadOutlines();
@@ -1816,6 +1900,7 @@ document.addEventListener("click", e => {
   if (t.dataset.moveOpen !== undefined) { $("settings").close(); $("moveDlg").showModal(); renderMove(true); return; }
   if (t.dataset.move) { post("transfer", {action: t.dataset.move}); return; }
   if (t.dataset.ttgo) { const c = $("ttc" + t.dataset.ttgo); if (c) { c.scrollIntoView({block: "center", behavior: RM ? "auto" : "smooth"}); c.classList.remove("ping"); void c.offsetWidth; c.classList.add("ping"); } return; }
+  if (t.dataset.shopcat) { shopCat = t.dataset.shopcat; renderShop(); return; }
   if (t.dataset.patch && t.dataset.confirm && !confirm(t.dataset.confirm)) return;
   if (t.dataset.patch) { post("patch", {id: t.dataset.patch, on: t.dataset.on === "1"}); t.setAttribute("aria-checked", t.dataset.on === "1"); return; }
   if (t.dataset.unpick !== undefined) { picked = null; render(); return; }

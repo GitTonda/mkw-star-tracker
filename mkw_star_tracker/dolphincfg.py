@@ -202,6 +202,21 @@ def _gecko_name(line: str) -> str:
     return re.sub(r"\s*\[[^\]]*\]\s*$", "", n).strip()
 
 
+def drop_gecko(text: str, name: str) -> str:
+    """Take one code's block (its $ line and its lines) out of [Gecko]; other codes stay as they are."""
+    rows = text.splitlines()
+    start, end = _section_span(rows, "Gecko")
+    if start is None:
+        return text
+    out, skip = rows[:start + 1], False
+    for r in rows[start + 1:end]:
+        if r.strip().startswith("$"):
+            skip = _gecko_name(r) == name
+        if not skip:
+            out.append(r)
+    return "\n".join(out + rows[end:]) + "\n"
+
+
 def set_gecko(text: str, name: str, author: str, code: list[str], on: bool) -> str:
     """Write the code into [Gecko] if it isn't there, and switch it on or off in [Gecko_Enabled].
     The code's own lines are written as given, never merged with other codes' lines."""
