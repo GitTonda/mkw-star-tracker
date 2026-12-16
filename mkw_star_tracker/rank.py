@@ -122,32 +122,64 @@ class PaceTracker:
     - After a full lap: the time the last lap took (track sections cancel out).
     - Before that: everything since 5% into the race (skips the standing start).
     Samples are (race_timer, race_completion); completion only counts forward.
+
+    The game's completion isn't always smooth: on some courses (Bowser's Castle) it jumps
+    ahead or back for a moment, and a read can catch it mid-update. A reading that moves
+    faster than any kart can is held back until it has lasted HOLD_FRAMES; the projection
+    uses the last trusted completion, so one bad number can't swing it by hundreds of points.
     """
 
     START_SKIP = 0.05    # laps
     MIN_SPAN = 0.12      # laps of data needed before projecting
+    MAX_RATE = 0.0015    # laps per frame: a lap in 11 s, far faster than any real lap
+    SLACK = 0.02         # laps of jitter allowed on top of that
+    MAX_BACK = 0.3       # laps a respawn can put you back
+    HOLD_FRAMES = 45     # an odd reading that lasts this long is real (a respawn, a shortcut)
 
     def __init__(self) -> None:
-        self.key = None
-        self.t: list[int] = []
-        self.c: list[float] = []
+        self.reset()
 
     def reset(self, key=None) -> None:
         self.key, self.t, self.c = key, [], []
+        self.cur: float | None = None   # the last trusted completion, and when
+        self.cur_t = 0
+        self._odd: tuple[int, float] | None = None   # (since, value) of a reading not trusted yet
+
+    def _trust(self, timer: int, completion: float) -> bool:
+        if self.cur is None:
+            return True
+        move = completion - self.cur
+        if -self.MAX_BACK <= move <= self.MAX_RATE * max(1, timer - self.cur_t) + self.SLACK:
+            return True
+        since, val = self._odd or (timer, completion)
+        if self._odd is None or abs(completion - val) > 0.05:   # a new odd reading: start timing it
+            self._odd = (timer, completion)
+            return False
+        return timer - since >= self.HOLD_FRAMES
 
     def add(self, key, timer: int, completion: float) -> None:
         if key != self.key or (self.t and timer < self.t[-1]):
             self.reset(key)
+        if not self._trust(timer, completion):
+            return
+        self.cur, self.cur_t, self._odd = completion, timer, None
         if completion < 1.0 + self.START_SKIP:
             return
+        if self.c and completion < self.c[-1] - self.MAX_BACK:   # a jump back that lasted: start over from here
+            self.t, self.c = [], []
         if not self.c or completion > self.c[-1]:
             self.t.append(timer)
             self.c.append(completion)
+
+    def completion(self, raw: float) -> float:
+        """The completion to use now: the trusted one, if there is one."""
+        return self.cur if self.cur is not None else raw
 
     def project(self, timer: int, completion: float, laps: int) -> int | None:
         """Projected race_timer at the finish line, or None if too little data."""
         if not self.c or laps <= 0:
             return None
+        completion = self.completion(completion)
         import bisect
         i = bisect.bisect_left(self.c, completion - 1.0)  # one lap back, if we have it
         i = min(i, len(self.c) - 1)

@@ -10,7 +10,7 @@ from mkw_star_tracker.ttview import TTTracker, build, outcome, target
 from mkw_star_tracker.view import BEHIND, DONE, OK, Tracker
 
 LUIGI = 8
-STAFF, UNLOCK, EXPERT, WR = TIMES["Luigi Circuit"]
+STAFF, UNLOCK, EXPERT = TIMES["Luigi Circuit"]
 
 
 def snap(**kw):
@@ -42,7 +42,7 @@ class TargetTest(unittest.TestCase):
     def test_next_target(self):
         self.assertEqual(target(LUIGI, None), ("staff", STAFF, 0))
         self.assertEqual(target(LUIGI, STAFF - 1)[1], UNLOCK)
-        self.assertEqual(target(LUIGI, WR - 5), ("best", WR - 5, 4))
+        self.assertEqual(target(LUIGI, EXPERT - 5), ("best", EXPERT - 5, 3))
 
     def test_outcomes(self):
         self.assertEqual(outcome(LUIGI, UNLOCK - 10, STAFF + 500)[:3], ("new best", "unlocked expert", DONE))
@@ -146,13 +146,51 @@ class GameModeTest(unittest.TestCase):
         g, d = self._game(2)
         d.ptr.side_effect = lambda a: 0x80001000
         d.u8.return_value = 1
-        d.u32.return_value = 0
+        d.u32.side_effect = lambda a: 0x80002000 if a == gamemod.RACE_MANAGER["RMCE01"] else 0   # a race is on
         reads = {0x2C: bytearray(0x2C), 0xC: bytes(0xC), 0x44: bytes(0x44), 0x1A: bytes(0x1A), 4: bytes(4), 12: bytes(12)}
         reads[0x2C][0x08:0x0C] = (2).to_bytes(4, "big")
         d.read.side_effect = lambda a, n: bytes(reads[n])
         s = g.snapshot()
         self.assertTrue(s.in_tt)
         self.assertFalse(s.in_gp)
+
+    def test_menus_are_read_when_no_race_runs(self):
+        g, d = self._game(0)
+        d.ptr.side_effect = lambda a: 0x80001000
+        d.u32.return_value = 0   # no RaceManager: the menus
+        settings = bytearray(0x2C)
+        settings[0x04:0x08] = (2).to_bytes(4, "big")     # 150cc
+        settings[0x08:0x0C] = (0).to_bytes(4, "big")     # Grand Prix
+        settings[0x20:0x24] = (0xFFFFFFFF).to_bytes(4, "big")   # no cup yet
+        player = bytearray(0x10)
+        player[0x08:0x0C] = (23).to_bytes(4, "big")      # Flame Runner
+        player[0x0C:0x10] = (22).to_bytes(4, "big")      # Funky Kong
+        d.read.side_effect = lambda a, n: bytes(settings if n == 0x2C else player)
+        s = g.snapshot()
+        self.assertTrue(s.in_menu)
+        self.assertFalse(s.in_gp or s.in_tt)
+        self.assertEqual((s.menu_mode, s.menu_class, s.menu_cup, s.menu_vehicle, s.menu_character), (0, 2, -1, 23, 22))
+
+
+
+class MenuHoldTest(unittest.TestCase):
+    def test_a_loading_screen_mid_cup_is_not_the_menus(self):
+        from mkw_star_tracker.view import RaceResult, Session
+        se = Session()
+        se.dolphin = mock.Mock(hooked=True, pid=1, method="test")
+        se.game_id = "RMCE01"
+        se.tracker.cup_key = (5, 0, False)
+        se.tracker.results[0] = RaceResult(0, 27, 1, 250)
+        se.game = mock.Mock()
+        se.game.snapshot.return_value = gamemod.Snapshot(game_id="RMCE01", in_menu=True)
+        with mock.patch("mkw_star_tracker.view.time.monotonic", return_value=100.0):
+            self.assertIsNone(se.poll().menu)        # race 1 -> 2: a loading screen
+        with mock.patch("mkw_star_tracker.view.time.monotonic", return_value=104.0):
+            self.assertIsNone(se.poll().menu)
+        with mock.patch("mkw_star_tracker.view.time.monotonic", return_value=107.0):
+            v = se.poll()                             # still gone after 6 s: the player quit
+        self.assertEqual((v.menu["last"]["races"], v.menu["last"]["complete"]), (1, False))
+        self.assertEqual(se.tracker.cup_closed, True)   # the quit cup is closed in history
 
 
 class GpUntouchedTest(unittest.TestCase):

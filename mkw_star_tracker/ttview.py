@@ -1,6 +1,6 @@
 """Time Trial view: how a run is going against the next target on that course.
 
-The target is the first one of staff ghost, expert unlock time, expert ghost and world record
+The target is the first one of staff ghost, expert unlock time and expert ghost
 that the save's best time hasn't beaten yet (your own best once they're all beaten). During the
 run the projected finish is compared with it; each lap gets a flash with its time and how it
 compares with the pace the target needs; the finish says what the run achieved."""
@@ -12,18 +12,18 @@ from .rank import FPS, PaceTracker
 from .timetrials import TIMES, fmt
 from .view import BEHIND, DONE, OK, WARN, View
 
-SHORT = ("staff", "expert unlock", "expert", "world record")
+SHORT = ("staff", "expert unlock", "expert")
 TIGHT_S = 0.3   # within this of the target either way: yellow
 
 
 def target(course_id: int, best_ms: int | None) -> tuple[str, int, int]:
-    """(name, ms, level) of the next target: level = targets the best time already beats (0..4)."""
+    """(name, ms, level) of the next target: level = targets the best time already beats (0..3)."""
     marks = TIMES.get(course_name(course_id))
     if not marks:
         return ("best", best_ms or 0, 0)
     level = sum(1 for m in marks if best_ms is not None and best_ms <= m)
-    if level == 4:
-        return ("best", best_ms, 4)
+    if level == len(marks):
+        return ("best", best_ms, level)
     return (SHORT[level], marks[level], level)
 
 
@@ -38,7 +38,7 @@ def outcome(course_id: int, ms: int, best_ms: int | None) -> tuple[str, str, str
     if beaten:
         i = max(beaten)
         sub, flash = (("beat staff", "Staff beaten"), ("unlocked expert", "Expert unlocked"),
-                      ("beat expert", "Expert beaten"), ("world record", "World record!"))[i]
+                      ("beat expert", "Expert beaten"))[i]
         return "new best", sub, DONE if i >= 1 else OK, flash
     if best_ms is None or ms < best_ms:
         return "new best", ("first time" if best_ms is None else f"{signed_s((ms - best_ms) / 1000)} vs best"), OK, "New best"

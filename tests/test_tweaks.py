@@ -20,6 +20,14 @@ class Recommend(unittest.TestCase):
         self.assertEqual(tweaks.recommend(BASE, LIVE_SC, [], platform="win32")["changes"][2]["sets"],
                          {("Core", "GFXBackend"): "D3D"})
 
+    def test_windows_needs_borderless_fullscreen_for_the_overlay(self):
+        rec = tweaks.recommend(BASE, LIVE_SC, [], platform="win32")
+        b = next(c for c in rec["changes"] if c["id"] == "borderless")
+        self.assertEqual(b["sets"], {("Video_Settings", "BorderlessFullscreen"): "True"})
+        done = tweaks.recommend({**BASE, "Video_Settings.BorderlessFullscreen": "True"}, LIVE_SC, [], platform="win32")
+        self.assertIn("borderless", [o["id"] for o in done["ok"]])
+        self.assertNotIn("borderless", self.ids(tweaks.recommend(BASE, LIVE_SC, [], platform="linux")))
+
     def test_tuned_setup_needs_nothing(self):
         eff = dict(BASE, **{"Core.CPUThread": "True", "Core.GFXBackend": "Vulkan", "Video_Settings.ShaderCompilationMode": "2"})
         rec = tweaks.recommend(eff, {"dual_core": True, "backend": "Vulkan"}, [SLOW], platform="linux")

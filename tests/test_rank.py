@@ -88,6 +88,35 @@ class PaceTrackerTest(unittest.TestCase):
         p.add("b", 50, 1.06)
         self.assertEqual(len(p.c), 1)
 
+    def test_completion_spikes_do_not_swing_projection(self):
+        """Bowser's Castle: completion jumps ahead or back for a frame or two."""
+        def run(spikes):
+            p = PaceTracker()
+            t, c, projs = 0, 1.0, []
+            while c < 3.5:
+                t += 2; c += 2 / 2400
+                raw = c
+                if spikes and t % 600 in (0, 2):
+                    raw = c + 1.4 if (t // 600) % 2 else c - 0.9   # a bogus reading
+                p.add("r", t, raw)
+                if c > 1.5:
+                    projs.append(p.project(t, raw, 3))
+            return projs
+        clean, noisy = run(False), run(True)
+        worst = max(abs(a - b) for a, b in zip(clean, noisy) if a and b)
+        self.assertLess(worst, 30)   # under half a second, where it used to be whole laps
+
+    def test_lasting_jump_back_is_accepted(self):
+        """A respawn really puts you back: after a moment the tracker follows."""
+        p = PaceTracker()
+        t, c = 0, 1.0
+        while c < 2.0:
+            t += 2; c += 2 / 2400; p.add("r", t, c)
+        c -= 0.25   # fell, respawned behind
+        for _ in range(40):
+            t += 2; c += 2 / 2400; p.add("r", t, c)
+        self.assertAlmostEqual(p.completion(0), c, places=3)
+
 
 if __name__ == "__main__":
     unittest.main()

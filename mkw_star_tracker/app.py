@@ -24,11 +24,12 @@ import urllib.request
 import webbrowser
 from pathlib import Path
 
-from . import KOFI, REPO, __version__, config, launcher, overlaycfg, savefile, updater
+from . import KOFI, REPO, __version__, config, launcher, names, overlaycfg, savefile, updater
 from .history import History, Recorder
 from .krt import course_name
 from .overlay import Overlay, _import_tk, open_root
-from .rank import THREE_STAR_RACE_SCORE
+from .krt import krt_frames
+from .rank import RACE_MAX, THREE_STAR_RACE_SCORE, RaceStats, clamp, raw_race_score
 from .view import CUP_NAMES, Session
 from .web import Bridge, WebServer
 
@@ -284,8 +285,11 @@ class App:
         elif self._suppress_until_menu:
             self._suppress_until_menu = False
         auto = bool(self.cfg.get("auto_overlay", True))
+        if v.menu is not None:
+            self._menu_card(v)
+        in_menu = v.menu is not None and opts.get("show_menu", True) and (v.menu.get("card") or v.menu.get("last"))
         want = (auto and not self._suppress_until_menu and kind_ok
-                and (v.header or now - self._last_in_race < opts["hide_after_s"]))
+                and (v.header or in_menu or now - self._last_in_race < opts["hide_after_s"]))
         if self._demo(now):
             pass
         elif want:
@@ -402,6 +406,8 @@ class App:
         for key in ("auto_overlay", "update_checks", "star_cursor"):
             if isinstance(body.get(key), bool):
                 self.cfg[key] = body[key]
+        if body.get("name_lang") == "auto" or body.get("name_lang") in names.LANGS:
+            self.cfg["name_lang"] = body["name_lang"]
         if body.get("update_checks") is True:
             self.updater.checked_at = 0.0  # turned back on: check soon
         if isinstance(body.get("autostart"), bool):
@@ -676,6 +682,100 @@ class App:
             lines.append(f"History: {self.session.history_error.replace(home, '~')}")
         return "\n".join(lines)
 
+    # ---------- names in the game's language ----------
+    def lang(self) -> str:
+        """The language for game names: the setting, or the game's own (disc region + Wii language)."""
+        setting = self.cfg.get("name_lang", "auto")
+        if setting in names.LANGS:
+            return setting
+        now = time.monotonic()
+        if now >= getattr(self, "_wii_lang_at", 0):
+            self._wii_lang_at = now + 30
+            from . import dolphincfg
+            p = dolphincfg.paths(self.cfg.get("dolphin_last_exe"))
+            self._wii_lang = names.wii_language(p.game_settings.parent / "Wii" / "shared2" / "sys" / "SYSCONF") if p else None
+        save = self.saves.save
+        gid = self.session.game_id.strip() or (f"RMC{({'USA': 'E', 'PAL': 'P', 'JPN': 'J', 'KOR': 'K'}).get(save.region, 'E')}01"
+                                               if save else "RMCE01")
+        return names.auto_lang(gid, getattr(self, "_wii_lang", None))
+
+    def _auto_lang(self) -> str:
+        keep = self.cfg.get("name_lang")
+        self.cfg["name_lang"] = "auto"
+        try:
+            return self.lang()
+        finally:
+            self.cfg["name_lang"] = keep
+
+    def show(self, kind: str, name: str) -> str:
+        return names.show(kind, name, self.lang())
+
+    def cup_label(self, cup: int, cls: int) -> str:
+        return f"{self.show('cup', CUP_NAMES[cup])} {CLASS_LABELS[cls]}"
+
+    # ---------- the overlay in the menus: what to do next ----------
+    def _menu_card(self, v) -> None:
+        """Adds to v.menu what the overlay shows there: the cup just left, the next target, the setup."""
+        m = v.menu
+        if m.get("last"):
+            m["last_label"] = self.cup_label(m["last"]["cup"], m["last"]["cls"])
+        save = self.saves.save
+        lic = save.licenses[max(0, min(self.license_slot, len(save.licenses) - 1))] if save and save.licenses else None
+        key = (tuple(sorted((k, v_) for k, v_ in m.items() if k.startswith(("mode", "class", "mirror", "course", "character", "vehicle")))),
+               self.saves.mtime, self.license_slot, self.lang())
+        if getattr(self, "_card_key", None) != key:
+            self._card_key = key
+            try:
+                self._card = self._card_for(m, lic) if lic else None
+            except Exception:   # the overlay just shows less
+                log.exception("menu card")
+                self._card = None
+        m["card"] = self._card
+
+    def _card_for(self, m: dict, lic) -> dict | None:
+        from .coach import CUP_COURSES
+        from .hud import RANK_SHORT
+        inv = self._inventory(lic)
+        mode = m["mode"]
+        if mode in (2, 5) and inv:   # Time Trials: the closest target, or the course picked
+            rows = inv["tt"]["rows"]
+            course = m["course"]
+            row = rows[course] if 0 <= course < len(rows) and rows[course]["next"] else None
+            if row is None:
+                timed = [r for r in rows if r["ms"] and r["next"]]
+                row = min(timed, key=lambda r: r["next"]["gap_ms"]) if timed else next((r for r in rows if r["next"]), None)
+            if not row:
+                return {"number": "★", "word": "every ghost", "sub": "all expert ghosts beaten", "state": "gold"}
+            nx = row["next"]
+            p = inv["picks"].get(row["course_id"], [None] * 4)[2]
+            sub = f"{nx['name'].lower()} {nx['time']}" + (f" · {self.show('vehicle', p['yours'][1])}" if p else "")
+            number = f"{nx['gap_ms'] / 1000:.2f}" if nx["gap_ms"] is not None else nx["time"]
+            return {"number": number, "word": self.show("course", row["course"]), "sub": sub, "state": "tight"}
+        # Grand Prix (or anything else): the next cup to 3-star, in the class being picked if there is one
+        cls = 3 if m["mirror"] else m["class"]
+        classes = [cls] if 0 <= cls < 4 else [0, 1, 2, 3]
+        todo = [c for c in lic.cups if c.engine_class in classes and not c.three_stars]
+        if not todo:
+            if 0 <= cls < 4:
+                return {"number": "3★", "word": f"all {CLASS_LABELS[cls]}", "sub": "every cup at 3 stars", "state": "gold"}
+            return None
+        best = min(todo, key=lambda c: (c.rank if c.completed else 9, c.engine_class, c.cup))
+        number = RANK_SHORT[best.rank] if best.completed and best.rank < len(RANK_SHORT) else "–"
+        sub = ""
+        w = None
+        if inv:
+            from .picks import cup_pick
+            w = cup_pick(inv["picks"], CUP_COURSES[best.cup], best.engine_class)
+        bad = False
+        if w:
+            d, veh = w
+            sub = f"{self.show('vehicle', veh)} · {self.show('character', d)}"
+            have_c, have_v = names.character_name(m["character"]), names.vehicle_name(m["vehicle"])
+            if have_v and have_c and (have_c, have_v) != (d, veh) and mode == 0:
+                sub, bad = f"take {sub}", True
+        return {"number": number, "word": self.cup_label(best.cup, best.engine_class), "sub": sub,
+                "state": "gold", "sub_bad": bad}
+
     # ---------- snapshot for the page ----------
     def _snapshot(self, v) -> dict:
         d = self.session.dolphin
@@ -694,6 +794,9 @@ class App:
             "window": self.window_kind,
             "overlay": overlaycfg.state(self.cfg) | {"demo": time.monotonic() < self._demo_until},
             "goto": {"id": self._goto[0], "page": self._goto[1]},
+            "names": names.table(self.lang()),
+            "lang": {"setting": self.cfg.get("name_lang", "auto") if self.cfg.get("name_lang") in names.LANGS else "auto",
+                     "auto": self._auto_lang(), "options": names.LANGS},
             "settings": {"auto_overlay": bool(self.cfg.get("auto_overlay", True)),
                          "update_checks": bool(self.cfg.get("update_checks", True)),
                          "star_cursor": bool(self.cfg.get("star_cursor", True))},
@@ -717,7 +820,7 @@ class App:
             sp = measure(self.session.speed.samples[-120:])  # the last ~12 s
             state["live"]["speed"] = round(sp.avg) if sp else None
         state["events"] = self.events[-20:]
-        state["coach"], state["milestones"] = self._coach(lic, hist)
+        state["coach"] = self._coach(lic, hist)
         state["update"] = self.updater.status()
         state["app"] = {"version": __version__, "os": _os_name(),
                         "autostart": _autostart() if sys.platform == "win32" else None}
@@ -803,23 +906,22 @@ class App:
         e["at"] = time.time()
         self.events = (self.events + [e])[-40:]
 
-    def _coach(self, lic, hist) -> tuple[dict | None, list]:
-        """Next target + milestones, if the coach module is there (cached with history)."""
+    def _coach(self, lic, hist) -> dict | None:
+        """Next target, if the coach module is there (cached with history)."""
         key = (self.history_version, self.saves.mtime, self.license_slot)
         if getattr(self, "_coach_cache", (None,))[0] == key:
-            return self._coach_cache[1], self._coach_cache[2]
-        target, badges = None, []
+            return self._coach_cache[1]
+        target = None
         try:
             from . import coach
             cups = self.history.recent_cups(limit=500)
             stats = self.history.course_stats()
             if lic:
                 target = coach.next_target(lic, cups, stats)
-            badges = coach.milestones(lic, cups)
         except Exception:  # the page simply hides these sections
             pass
-        self._coach_cache = (key, target, badges)
-        return target, badges
+        self._coach_cache = (key, target)
+        return target
 
     def _history(self) -> tuple[list, list]:
         if self._hist_cache[0] == self.history_version:
@@ -835,9 +937,18 @@ class App:
                 "id": c.id, "cup": c.cup, "cls": cls, "name": f"{CUP_NAMES[c.cup]} Cup {CLASS_LABELS[cls]}",
                 "when": day, "status": c.status, "final_rank": c.final_rank,
                 "races": [{"n": r.race_number, "course": course_name(r.course), "course_id": r.course,
-                           "hidden": r.hidden, "position": r.position} for r in c.races],
+                           "hidden": r.hidden, "position": r.position, "calc": r.hidden_calc,
+                           "game": r.hidden_game, "points": r.points, "time_ms": r.finish_ms,
+                           "frames": r.race_frames, "first_s": round(r.frames_in_first / 59.94, 1),
+                           "walls": r.walls, "hits": r.hits, "falls": r.falls, "offroad": r.offroad_frames // 3,
+                           "mts": r.mini_turbos, "items": r.item_hits, "rocket": r.rocket, "ai": r.ai_bonus,
+                           "raw": raw_score(r, c.engine_class)}
+                          for r in c.races],
                 "why": _why(c),
             })
+        raws: dict = {}   # (course, class) -> the scores before the game's 250 cap, where they can be worked out
+        for eclass, _mirror, r in self.history.all_races():
+            raws.setdefault((r.course, eclass), []).append(raw_score(r, eclass))
         courses = []
         self._course_best = {}
         mapped = self.history.mapped_courses()
@@ -848,6 +959,8 @@ class App:
                             "races": s.races,
                             "best": s.best, "average": s.average, "share": s.share_250,
                             "leak": leak if pts else "", "leak_pts": pts or 0,
+                            "raw_best": max((x for x in raws.get((s.course, s.engine_class), []) if x is not None), default=None),
+                            "raw_avg": _raw_avg(raws.get((s.course, s.engine_class), [])),
                             "mapped": mapped.get((s.course, False), 0),
                             "mapped_mirror": mapped.get((s.course, True), 0)})
         self._hist_cache = (self.history_version, cups, courses)
@@ -871,6 +984,27 @@ def _open_path(path: Path) -> None:
         opener = "open" if sys.platform == "darwin" else "xdg-open"
         if shutil.which(opener):
             subprocess.Popen([opener, str(path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def raw_score(r, eclass: int) -> int | None:
+    """A race's hidden score before the game caps it at 250, so a race with points to spare shows them.
+    Worked out from the stored counters; None when that doesn't agree with what was recorded
+    (older races kept the clock running after the finish), so a made-up surplus never shows."""
+    krt = krt_frames(r.course, eclass)
+    if not krt or not r.race_frames:
+        return None
+    st = RaceStats(frames=r.race_frames, frames_in_first=r.frames_in_first, rocket_start=bool(r.rocket),
+                   mini_turbos=r.mini_turbos, item_hits=r.item_hits, offroad_frames=r.offroad_frames,
+                   wall_hits=r.walls, object_hits=r.hits, falls=r.falls, ai_bonus=r.ai_bonus)
+    raw = raw_race_score(st, krt)
+    if clamp(raw) != r.hidden_calc:
+        return None
+    return raw if raw > RACE_MAX else r.hidden
+
+
+def _raw_avg(xs: list) -> float | None:
+    xs = [x for x in xs if x is not None]
+    return round(sum(xs) / len(xs), 1) if xs else None
 
 
 def _why(c) -> str:

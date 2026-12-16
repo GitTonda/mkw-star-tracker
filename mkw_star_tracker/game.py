@@ -28,6 +28,7 @@ SCN_SETTINGS = 0xB48
 P_TYPE = 0x10            # 0 = real local (human)
 P_GP_SCORE = 0xDA        # GP points so far
 P_STAR_RANK_SCORE = 0xDE # hidden score so far (s16)
+P_VEHICLE, P_CHARACTER = 0x08, 0x0C   # RaceConfig::Player (SeekyCt/mkw-structures)
 # RaceConfig::Settings
 S_COURSE, S_CLASS, S_MODE, S_CUP, S_RACE_NUM, S_LAPS, S_FLAGS = 0x00, 0x04, 0x08, 0x20, 0x24, 0x25, 0x28
 MODE_GP, MODE_TT, MODE_GHOST = 0, 2, 5   # RaceConfig mode: Grand Prix, Time Trial, ghost race (Pulsar Identifiers.hpp)
@@ -75,7 +76,16 @@ class Snapshot:
     gp_rank_score: int = 0  # cumulative hidden score, from the game
     stats: RaceStats = field(default_factory=RaceStats)
     pos: tuple[float, float, float] | None = None  # the kart in course space (x, y up, z), when readable
-    finish_ms: int = 0      # the game's own finish time, once finished (Time Trials)
+    finish_ms: int = 0      # the game's own finish time, once finished
+    # In the menus (no race running): what the player is setting up, as far as chosen so far
+    in_menu: bool = False
+    menu_mode: int = -1     # MODE_GP, MODE_TT, ...
+    menu_class: int = -1    # 0 50cc .. 2 150cc (menu_mirror for Mirror)
+    menu_mirror: bool = False
+    menu_cup: int = -1
+    menu_course: int = -1
+    menu_character: int = -1
+    menu_vehicle: int = -1
 
 
 class Game:
@@ -151,6 +161,9 @@ class Game:
             return snap
 
         rc = d.ptr(RACE_CONFIG[gid])
+        if d.u32(RACE_MANAGER[gid]) == 0:   # no race running: the menus
+            self.invalidate()
+            return self._menu(snap, rc)
         st = d.read(rc + RC_RACE_SCENARIO + SCN_SETTINGS, 0x2C)
         course, eclass, mode = struct.unpack_from(">III", st, S_COURSE)
         if mode not in (MODE_GP, MODE_TT, MODE_GHOST):
@@ -189,7 +202,7 @@ class Game:
         snap.position = p[RMP_POSITION]
         frames, first = struct.unpack_from(">II", p, RMP_FRAMES)
         snap.finished = bool(struct.unpack_from(">I", p, RMP_FLAGS)[0] & RMP_FLAG_FINISHED)
-        if tt and snap.finished:
+        if snap.finished:   # Time Trials, and the race time a Grand Prix race keeps in history
             snap.finish_ms = self._timer_ms(struct.unpack_from(">I", p, RMP_FINISH_TIME)[0])
 
         if gp is None:
@@ -215,6 +228,24 @@ class Game:
             auto_drift=self.auto_drift,
         )
         return self._position(snap, dyn)
+
+    def _menu(self, snap: Snapshot, rc: int) -> Snapshot:
+        """The menu scenario: the game fills it in as the player picks mode, class, driver and kart."""
+        d = self.d
+        snap.in_menu = True
+        st = d.read(rc + RC_MENU_SCENARIO + SCN_SETTINGS, 0x2C)
+        course, eclass, mode = struct.unpack_from(">III", st, S_COURSE)
+        snap.menu_mode = mode if mode < 16 else -1
+        snap.menu_class = eclass if eclass < 3 else -1
+        snap.menu_mirror = bool(struct.unpack_from(">I", st, S_FLAGS)[0] & FLAG_MIRROR)
+        cup = struct.unpack_from(">I", st, S_CUP)[0]
+        snap.menu_cup = cup if cup < 8 else -1
+        snap.menu_course = course if course < 32 else -1
+        p = d.read(rc + RC_MENU_SCENARIO + SCN_PLAYERS, 0x10)   # player 1
+        veh, ch = struct.unpack_from(">II", p, P_VEHICLE)
+        snap.menu_vehicle = veh if veh < 36 else -1
+        snap.menu_character = ch if ch < 48 else -1
+        return snap
 
     def _position(self, snap: Snapshot, dyn) -> Snapshot:
         if dyn is not None:

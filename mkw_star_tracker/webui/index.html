@@ -102,7 +102,7 @@ button { font: inherit; color: inherit }
 .edge::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: var(--c, var(--good)); transition: background var(--t2), width var(--t1) var(--out) }
 .panel { background: var(--plate); padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 12px; min-width: 0 }
 .head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap }
-.head > h2, .head > h3 { flex: 1 }
+.head > h2, .head > h3, .head > div:first-child { flex: 1; min-width: 0 }
 .meter { height: 8px; background: var(--plate-2); position: relative }
 .meter b { position: absolute; left: 0; top: 0; bottom: 0; width: var(--w, 0%); background: var(--c, var(--good)); transition: width 700ms var(--out), background var(--t2) }
 .meter u { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--ink); left: 80% }
@@ -154,15 +154,15 @@ button { font: inherit; color: inherit }
 @media (max-width: 420px) { .pg[data-page="cups"] .list, .pg[data-page="courses"] .list { grid-template-columns: 1fr } }
 .tabs a.live::after { content: ""; position: absolute; top: 8px; right: 6px; width: 6px; height: 6px; background: var(--bad); animation: blink 1.2s steps(2, jump-none) infinite }
 .filterbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap }
-main { max-width: 1160px; margin: 0 auto; padding: 24px max(16px, 3vw) 80px; display: flex; flex-direction: column; gap: 40px }
+main { max-width: 1480px; margin: 0 auto; padding: 24px max(16px, 3vw) 80px; display: flex; flex-direction: column; gap: 40px }
 section { display: flex; flex-direction: column; gap: 16px; min-width: 0 }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px }
 @media (max-width: 860px) { .two { grid-template-columns: 1fr } }
 
 /* hero */
-.hero { display: grid; grid-template-columns: 1fr 1.25fr; gap: 20px; align-items: center }
+.hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 48px; align-items: start }
 @media (max-width: 920px) { .hero { grid-template-columns: 1fr } }
-.hero-text { display: flex; flex-direction: column; gap: 14px; padding-top: 6px }
+.hero-text { display: flex; flex-direction: column; gap: 16px; padding-top: 18px; max-width: 620px }
 .hero-text h1 .accent { color: var(--c, var(--good)) }
 .hero-text h1 .muted { color: var(--ink-3) }
 .stats { display: flex; flex-wrap: wrap; gap: 2px }
@@ -181,21 +181,25 @@ section { display: flex; flex-direction: column; gap: 16px; min-width: 0 }
 .losses b { font: italic 800 22px/1 var(--cond); color: var(--bad) }
 .losses b.z { color: var(--ink-3) }
 .losses div > span { font: italic 600 12px/1 var(--cond); text-transform: uppercase; letter-spacing: .1em; color: var(--ink-2) }
-.tower { border-collapse: collapse; width: 100% }
-.tower td { padding: 7px 8px; border-top: 1px solid var(--line); font-size: 14px }
-.tower tr:first-child td { border-top: 0 }
+.tower { border-collapse: collapse; width: 100%; display: block }
+.tower tbody { display: block }
+/* each row is one box (a grid), so the current row's sweep runs across it once, in every engine */
+.tower tr { display: grid; grid-template-columns: 34px minmax(0, 1fr) 44px 64px 24px; align-items: center; border-top: 1px solid var(--line) }
+.tower tr:first-child { border-top: 0 }
+.tower td { padding: 7px 8px; font-size: 14px }
 .tower .rn { font: italic 700 16px/1 var(--cond); width: 34px; color: var(--ink-3) }
 .tower .pos { font: italic 800 17px/1 var(--cond); width: 44px }
 .tower .sc { font: italic 700 18px/1 var(--cond); text-align: right; width: 64px }
 .tower .st { width: 24px; text-align: right; font-weight: 600 }
-.tower tr.cur td { background: linear-gradient(100deg, var(--plate-2) 40%, #262b33 50%, var(--plate-2) 60%) 0 0 / 300% 100%; animation: scan 3s linear infinite }
+.tower tr.cur { background: linear-gradient(100deg, var(--plate-2) 40%, #262b33 50%, var(--plate-2) 60%) 0 0 / 300% 100%; animation: scan 3s linear infinite }
+.tower tr.cur td { background: none }
 .tower tr.cur .rn { color: var(--ink) }
 .tower .later td { color: var(--ink-3) }
 .ok { color: var(--good) } .bad { color: var(--bad) }
 .target { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center }
 .target .icon { width: 40px; height: 40px; color: var(--gold) }
 
-/* milestones */
+/* badge grid (Run better: on your PC) */
 .badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px }
 .badge { background: var(--plate); padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; position: relative; overflow: hidden; transition: transform var(--t2) var(--out) }
 .badge:hover { transform: translateX(4px) }
@@ -223,6 +227,12 @@ section { display: flex; flex-direction: column; gap: 16px; min-width: 0 }
 .cupname { display: flex; align-items: center; gap: 10px; font: italic 700 16px/1 var(--cond); text-transform: uppercase; letter-spacing: .06em }
 .cupname .icon { color: var(--ink-2); transition: transform var(--t2) var(--snap), color var(--t1) }
 .sheet tbody tr:hover .cupname .icon { transform: rotate(-12deg) scale(1.2); color: var(--gold) }
+.sheet tr.rowdone { background: linear-gradient(100deg, rgba(255,155,200,.07), rgba(169,228,255,.08), rgba(185,255,176,.06)) }
+.sheet tr.rowdone td:first-child { box-shadow: inset 3px 0 0 #FFE9A3 }
+.holo-name, .sheet th.holo-th { background: linear-gradient(115deg, #FFE9A3, #FF9BC8, #A9E4FF, #B9FFB0, #FFE9A3) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: holo 5s linear infinite }
+.rk.nx { box-shadow: inset 0 0 0 2px var(--gold); animation: breathe 1.8s ease-in-out infinite }
+.ttstrip.gpstrip { grid-template-columns: repeat(4, minmax(0, 1fr)) }
+@media (max-width: 760px) { .ttstrip.gpstrip { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--ink-2) }
 .legend span { display: flex; align-items: center; gap: 6px }
 .legend i { width: 12px; height: 12px; display: inline-block }
@@ -240,6 +250,19 @@ section { display: flex; flex-direction: column; gap: 16px; min-width: 0 }
 .result .n { font: italic 700 15px/1 var(--cond); color: var(--ink-3); width: 30px }
 .result .p, .result .h { font: italic 700 16px/1 var(--cond); text-align: right; width: 54px }
 .why { font-size: 13px; color: var(--ink-2) }
+.selrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; font-size: 14px }
+.selrow select { background: var(--plate-2); color: var(--ink); border: 1px solid var(--line); padding: 6px 8px; font: inherit; cursor: var(--cur-hot) }
+.result tr.rd td { border-top: 0; padding: 0 4px 8px }
+.lnk { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: left; cursor: var(--cur-hot); text-decoration: underline dotted var(--ink-3); text-underline-offset: 3px }
+.lnk:hover { color: var(--gold) }
+.det { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-bottom: 5px }
+.kv { font-size: 11px; color: var(--ink-3); text-transform: uppercase; letter-spacing: .06em; font-family: var(--cond); font-style: italic; font-weight: 600 }
+.kv b { font: italic 700 15px/1 var(--cond); color: var(--ink); margin-right: 4px; letter-spacing: 0; text-transform: none }
+.kv small { color: var(--ink-3); text-transform: none }
+.chips { display: flex; flex-wrap: wrap; gap: 3px }
+.chip { background: var(--plate-2); padding: 3px 7px; font: italic 600 11px/1 var(--cond); text-transform: uppercase; letter-spacing: .05em; color: var(--ink-2); display: inline-flex; gap: 5px; align-items: baseline }
+.chip b { font: italic 800 13px/1 var(--cond); letter-spacing: 0 }
+.chip.bad b { color: var(--bad) } .chip.good b { color: var(--good) } .chip.z { opacity: .45 }
 .empty { background: var(--plate); padding: 18px; display: flex; flex-direction: column; gap: 4px; color: var(--ink-2) }
 .empty b { font: italic 700 17px/1.1 var(--cond); text-transform: uppercase; letter-spacing: .05em; color: var(--ink) }
 .course { display: grid; grid-template-columns: 96px 1fr auto; gap: 14px; align-items: center; background: var(--plate); padding: 10px 14px; border: 0; width: 100%; text-align: left; cursor: var(--cur-hot); transition: transform var(--t2) var(--out), background var(--t1) }
@@ -257,24 +280,15 @@ section { display: flex; flex-direction: column; gap: 16px; min-width: 0 }
 .ttgoals { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px }
 .ttgoals .panel { display: flex; flex-direction: column; gap: 8px }
 .ttgoals .big { font-size: 44px }
-.ttcups { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 10px }
-.ttcups .panel { display: flex; flex-direction: column; gap: 4px }
-.ttrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 10px 0; border-top: 1px solid var(--line) }
-.ttrow:first-of-type { border-top: 0 }
-.ttrow h4 { margin: 0; font: italic 700 15px/1.1 var(--cond); text-transform: uppercase; letter-spacing: .03em }
-.ttrow .tm { font: italic 800 22px/1 var(--cond); text-align: right }
-.ttrow .tm.none { font-size: 13px; font-weight: 600; color: var(--ink-3) }
-.ttrow .sub { grid-column: 1 / -1; font-size: 12.5px; color: var(--ink-2) }
-.ttrow .sub b { color: var(--ink); font-weight: 600 }
-.ladder { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px }
+.ladder { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px }
 .ladder i { height: 6px; background: var(--plate-2); transform: skewX(-14deg); position: relative }
 .ladder i.on { background: var(--gold) }
-.ladder i.wr.on { background: var(--good) }
-.ladder-key { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; font: italic 600 11px/1.2 var(--cond); text-transform: uppercase; letter-spacing: .05em; color: var(--ink-3) }
-.ladder-key span:last-child { text-align: left }
-.legendbar { margin-top: 10px; max-width: 420px; display: flex; flex-direction: column; gap: 6px }
-.ttnext { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px }
-
+/* completion: a beaten course, a finished cup and a full counter wear the 3-star foil */
+.foil, .ttc.done .ladder i.on, .meter.holo b, .ttcup.done::before { background: linear-gradient(115deg, #F2C94C 0%, #FFE9A3 14%, #FF9BC8 28%, #A9E4FF 42%, #B9FFB0 56%, #FFE9A3 70%, #F2C94C 84%, #FFD36B 100%) 0 0 / 300% 100%; animation: holo 5s linear infinite }
+.ttcup { position: relative; overflow: hidden }
+.ttcup.done::before { content: ""; position: absolute; left: 0; top: 0; right: 0; height: 3px }
+.ttcup.done::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(100deg, transparent 40%, rgba(255,255,255,.08) 50%, transparent 60%); transform: translateX(-120%); animation: sheen 6s var(--out) infinite }
+.goal.full { box-shadow: inset 0 0 0 1px rgba(255,233,163,.35) }
 /* overlay: customise, with a live preview of the plate */
 .ovl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 440px); gap: 14px; align-items: start; margin-top: 14px }
 .ovl .stagebox { position: sticky; top: 130px; display: flex; flex-direction: column; gap: 12px }
@@ -313,7 +327,148 @@ section { display: flex; flex-direction: column; gap: 16px; min-width: 0 }
 .picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px }
 .picks .panel { display: flex; flex-direction: column; gap: 8px }
 .picks .cuphead { display: flex; align-items: center; gap: 10px }
-.ttcups .cuphead svg, .picks .cuphead svg { width: 30px; height: 30px; flex: none }
+@media (max-width: 900px) { .ovl { grid-template-columns: 1fr } .ovl .stagebox { position: static } }
+/* every cup wears its own colour, as on the game's cup select */
+.cuphead { display: flex; align-items: center; gap: 10px }
+.cuphead svg { width: 28px; height: 28px; flex: none; color: var(--cc, var(--ink)) }
+.cuphead h3 { margin: 0 }
+.cupc { --c: var(--cc) }
+.eyebrow.small { font-size: 12px }
+
+/* cups: one card per cup, one line per race, the rest a click away */
+.cupcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 600px), 1fr)); gap: 12px }
+.cupcard { display: flex; flex-direction: column; gap: 10px }
+.cupcard .when { font-size: 14px; color: var(--ink-2); margin: -4px 0 0 }
+.cupcard .when b { color: var(--ink); font-weight: 600 }
+.races { display: flex; flex-direction: column }
+.rrow { display: grid; grid-template-columns: 30px minmax(0, 1fr) 44px 84px 92px 18px; gap: 10px; align-items: center; padding: 9px 6px; border-top: 1px solid var(--line); font-size: 15px }
+.rrow .n { font: italic 700 15px/1 var(--cond); color: var(--ink-3) }
+.rrow .pos { font: italic 700 16px/1 var(--cond) }
+.rrow .tm { font: italic 600 16px/1 var(--cond); color: var(--ink-2); text-align: right }
+.rrow .hs { font: italic 800 22px/1 var(--cond); text-align: right; white-space: nowrap }
+.rrow .hs small, .spare { font: italic 700 13px/1 var(--cond); margin-left: 3px; color: var(--gold) }
+.rrow.todo { color: var(--ink-3) }
+.rrow .chev { width: 14px; height: 14px; color: var(--ink-3); transition: transform var(--t2) var(--out) }
+details.race > summary { list-style: none; cursor: var(--cur-hot) }
+details.race > summary::-webkit-details-marker { display: none }
+details.race > summary:hover { background: var(--plate-2) }
+details.race[open] > summary { background: var(--plate-2) }
+details.race[open] .chev { transform: rotate(90deg); color: var(--ink) }
+.rbody { background: var(--plate-2); padding: 4px 12px 14px 46px; display: flex; flex-direction: column; gap: 10px; animation: drop 220ms var(--out) }
+@keyframes drop { from { opacity: 0; transform: translateY(-6px) } }
+.rbody .kvs { display: flex; flex-wrap: wrap; gap: 6px 22px }
+.rbody .kv { font-size: 12px; color: var(--ink-2) }
+.rbody .kv b { font-size: 18px }
+.rbody .chips { gap: 4px }
+.rbody .chip { font-size: 12px; padding: 5px 9px; background: var(--plate) }
+.rbody .chip b { font-size: 15px }
+.rbody .btn { align-self: flex-start }
+.cupcard .why { font-size: 14px; color: var(--ink-2) }
+@media (max-width: 640px) { .rrow { grid-template-columns: 26px minmax(0, 1fr) 40px 74px 18px } .rrow .tm { display: none } .rbody { padding-left: 12px } }
+
+/* courses: two cups side by side, a wide row per course */
+.cgroup { display: flex; flex-direction: column; gap: 10px }
+.cupgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 620px), 1fr)); gap: 12px }
+.cpanel { display: flex; flex-direction: column; gap: 6px }
+.cpanel .cuphead { justify-content: space-between; gap: 14px; flex-wrap: wrap }
+.cpanel .cuphead > span { display: flex; align-items: center; gap: 10px }
+.whole { font-size: 13px; color: var(--ink-2); display: flex; align-items: baseline; gap: 6px }
+
+.crow { display: grid; grid-template-columns: 92px minmax(0, 1fr) minmax(0, 220px) 104px; gap: 14px; align-items: center; background: none; border: 0; border-top: 1px solid var(--line); padding: 10px 6px; width: 100%; text-align: left; color: inherit; font: inherit; cursor: var(--cur-hot); transition: background var(--t1) }
+.crow:hover { background: var(--plate-2) }
+.crow .mini { background: var(--bg); aspect-ratio: 16/10; display: grid; place-items: center; overflow: hidden; }
+.crow .mini svg { width: 88%; height: 88% }
+.crow h4 { margin: 0 0 6px; font: italic 700 17px/1.1 var(--cond); text-transform: uppercase; letter-spacing: .03em; color: var(--ink) }
+.crow .leak { font-size: 13px; color: var(--ink-2) }
+.crow .leak b { font: italic 800 15px/1 var(--cond); color: var(--bad) }
+.crow .leak.clean b { color: var(--good) }
+.crow .meter { height: 6px; margin-top: 8px }
+.crow .meter i { position: absolute; top: 0; bottom: 0; left: 80%; width: var(--x, 0%); background: var(--gold) }
+.crow .setup { font-size: 13px; color: var(--ink-2) }
+.crow .setup .pick b { font-size: 15px }
+.crow .sc { text-align: right; font: italic 800 30px/1 var(--cond) }
+.crow .sc small { display: block; font: italic 600 12px/1.2 var(--cond); color: var(--ink-2); letter-spacing: .04em; margin-top: 4px; text-transform: uppercase }
+.crow .sc .spare { display: block; margin: 3px 0 0; font-size: 14px }
+.crow.none h4 { color: var(--ink-2) }
+/* alive: the map redraws under the pointer, spare points shine, the closest course to 250 breathes, mastered ones go holo */
+.crow { position: relative; transition: background var(--t1), transform var(--t2) var(--out) }
+.crow:hover { transform: translateX(4px) }
+.crow .mini svg { transition: transform var(--t3) var(--out) }
+.crow:hover .mini svg, .ttc:hover .tmap svg { transform: scale(1.08) rotate(-3deg) }
+.crow:hover .trk-line, .ttc:hover .trk-line { stroke: var(--gold); animation: redraw 1s var(--out) }
+@keyframes redraw { from { stroke-dashoffset: var(--len, 0) } to { stroke-dashoffset: 0 } }
+.crow .meter i { overflow: hidden }
+.crow .meter i::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 20%, rgba(255,255,255,.8) 50%, transparent 80%); transform: translateX(-120%); animation: sheen 3.5s var(--out) infinite; animation-delay: calc(var(--i, 0) * 200ms) }
+.crow .meter.nx u { animation: tickpulse 1.6s ease-in-out infinite }
+@keyframes tickpulse { 50% { box-shadow: 0 0 0 3px rgba(242,201,76,.45); background: var(--gold) } }
+.crow .nxtag { font: italic 700 11px/1 var(--cond); text-transform: uppercase; letter-spacing: .08em; color: var(--gold); margin-left: 6px; animation: breathe-t 1.6s ease-in-out infinite }
+@keyframes breathe-t { 50% { opacity: .45 } }
+.crow.mastered { background: linear-gradient(100deg, rgba(255,155,200,.05), rgba(169,228,255,.06), rgba(185,255,176,.04)) }
+.crow.mastered h4 { background: linear-gradient(115deg, #FFE9A3, #FF9BC8, #A9E4FF, #B9FFB0, #FFE9A3) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: holo 5s linear infinite }
+.crow .star { color: #F2C94C; -webkit-text-fill-color: #F2C94C; margin-right: 5px }
+.cpanel { position: relative; overflow: hidden }
+.cpanel.done::before { content: ""; position: absolute; left: 0; top: 0; right: 0; height: 3px; background: linear-gradient(115deg, #F2C94C 0%, #FFE9A3 14%, #FF9BC8 28%, #A9E4FF 42%, #B9FFB0 56%, #FFE9A3 70%, #F2C94C 84%, #FFD36B 100%) 0 0 / 300% 100%; animation: holo 5s linear infinite }
+.cpanel.done::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(100deg, transparent 40%, rgba(255,255,255,.06) 50%, transparent 60%); transform: translateX(-120%); animation: sheen 6s var(--out) infinite }
+@media (max-width: 700px) { .crow { grid-template-columns: 72px minmax(0, 1fr) 84px } .crow .setup { grid-column: 2 / -1; grid-row: 2 } }
+
+/* time trials: the cups as rows, the four courses across, like the progress table above */
+.ttstrip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px }
+.ttstrip > div { background: var(--plate); padding: 14px 18px; display: flex; flex-direction: column; gap: 8px }
+.ttstrip h4 { margin: 0; font: italic 700 14px/1 var(--cond); text-transform: uppercase; letter-spacing: .08em; color: var(--ink-2) }
+.ttstrip .big { font-size: 38px }
+.ttstrip .note { margin: 0; font-size: 13px }
+.ttstrip .goal.full { box-shadow: inset 0 0 0 1px rgba(255,233,163,.35) }
+@media (max-width: 760px) { .ttstrip { grid-template-columns: 1fr } }
+.ttnear { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 14px; color: var(--ink-2) }
+.ttnear .chip { font-size: 12px; padding: 6px 10px }
+.ttnear .chip b { color: var(--gold); font-size: 15px }
+.ttgrid { display: grid; grid-template-columns: 170px repeat(4, minmax(0, 1fr)); gap: 2px }
+.ttgrid .sep { grid-column: 1 / -1; padding: 14px 0 4px }
+.ttcup { background: var(--plate); padding: 12px 14px; display: flex; align-items: center; gap: 10px; position: relative; overflow: hidden }
+.ttcup h3 { margin: 0; font-size: 17px }
+.ttcup .rk { margin-left: auto; min-width: 28px; height: 22px; font-size: 13px }
+.ttc { background: var(--plate); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; min-width: 0; position: relative }
+.ttc h4 { margin: 0; font: italic 700 13px/1.15 var(--cond); text-transform: uppercase; letter-spacing: .04em; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.ttc .tm { font: italic 800 22px/1 var(--cond) }
+.ttc .tm.none { font-size: 15px; font-weight: 600; color: var(--ink-3) }
+.ttc .gap { font-size: 12.5px; color: var(--ink-2) }
+.ttc .gap b { color: var(--gold); font-weight: 700 }
+.ttc .ladder { grid-column: auto }
+.ttc.done { background: linear-gradient(100deg, rgba(255,155,200,.10), rgba(169,228,255,.11), rgba(185,255,176,.08)), var(--plate) }
+.ttc.done h4 { background: linear-gradient(115deg, #FFE9A3, #FF9BC8, #A9E4FF, #B9FFB0, #FFE9A3) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: holo 5s linear infinite }
+.ttc .star { color: #F2C94C; margin-right: 4px }
+.ttdone { display: flex; align-items: center; gap: 18px; padding: 18px 22px; margin-top: 10px; position: relative; overflow: hidden;
+  background: linear-gradient(100deg, rgba(255,155,200,.12), rgba(169,228,255,.12), rgba(185,255,176,.10)), var(--plate); box-shadow: inset 0 0 0 1px rgba(255,233,163,.35) }
+.ttdone::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 40%, rgba(255,255,255,.10) 50%, transparent 60%); transform: translateX(-120%); animation: sheen 4s var(--out) infinite; pointer-events: none }
+.ttdone div { display: flex; flex-direction: column; gap: 4px; color: var(--ink-2) }
+.holo-t { font: italic 800 26px/1 var(--cond); text-transform: uppercase; letter-spacing: .03em; background: linear-gradient(115deg, #FFE9A3, #FF9BC8, #A9E4FF, #B9FFB0, #FFE9A3) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: holo 5s linear infinite }
+/* alive: each course carries its map, the next bar to fill breathes, filled bars catch the light */
+.ttc { overflow: hidden; transition: background var(--t1), transform var(--t2) var(--out) }
+.ttc > :not(.tmap) { position: relative }
+.ttc .tmap { position: absolute; right: 6px; top: 6px; width: 74px; height: 50px; opacity: .22; transition: opacity var(--t2), transform var(--t3) var(--out); pointer-events: none }
+.ttc .tmap svg { width: 100%; height: 100% }
+.ttc .tmap .noplate { display: none }   /* no outline mapped yet: nothing rather than a label */
+.ttc.has .tmap { opacity: .45 }
+.ttc:hover { background: var(--plate-2); transform: translateY(-2px) }
+.ttc:hover .tmap { opacity: .9; transform: scale(1.08) rotate(-3deg) }
+.ttc.none { opacity: .72 }
+.ttc.none:hover { opacity: 1 }
+.ladder i.on { overflow: hidden }
+.ladder i.on::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.55) 50%, transparent 70%); transform: translateX(-120%); animation: sheen 5s var(--out) infinite; animation-delay: calc(var(--d, 0) * 180ms) }
+.ladder i.nx { box-shadow: inset 0 0 0 1px var(--gold); animation: breathe 1.8s ease-in-out infinite }
+@keyframes breathe { 50% { box-shadow: inset 0 0 0 1px rgba(242,201,76,.25); background: rgba(242,201,76,.18) } }
+.ttc.ping { animation: ping 1.2s var(--out) }
+@keyframes ping { 0%, 40% { box-shadow: inset 0 0 0 2px var(--gold); background: var(--plate-2) } }
+.ttnear button.chip { border: 0; cursor: var(--cur-hot); color: var(--ink-2); transition: transform var(--t2) var(--out), background var(--t1) }
+.ttnear button.chip:hover { transform: translateY(-2px); background: var(--plate) ; color: var(--ink) }
+@media (max-width: 980px) { .ttgrid { grid-template-columns: repeat(2, minmax(0, 1fr)) } .ttcup { grid-column: 1 / -1 } }
+
+/* garage: select screens */
+.gtabs { display: flex; gap: 2px; flex-wrap: wrap }
+.picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px }
+.picks .panel { display: flex; flex-direction: column; gap: 8px }
+.picks .cuphead { display: flex; align-items: center; gap: 10px }
+.picks .cuphead svg { width: 30px; height: 30px; flex: none }
 .picks .whole { background: var(--plate-2); padding: 8px 10px; font-size: 13px; color: var(--ink-2) }
 .picks table { width: 100%; border-collapse: collapse; font-size: 13px }
 .picks td { padding: 5px 0; vertical-align: top; border-top: 1px solid var(--line) }
@@ -321,17 +476,18 @@ section { display: flex; flex-direction: column; gap: 16px; min-width: 0 }
 .pick b { font: italic 700 15px/1.1 var(--cond); text-transform: uppercase; letter-spacing: .02em; color: var(--ink) }
 .pick small { display: block; color: var(--ink-3); font-size: 12px; margin-top: 2px }
 .course .pick { font-size: 12px }
-.sel { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 18px; align-items: start }
+.sel { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 18px; align-items: start }
 @media (max-width: 900px) { .sel { grid-template-columns: 1fr } .spec { scroll-margin-top: 130px } }
 .wcols { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 22px 18px }
 .wcol h4, .band h4 { margin: 0 0 10px; font: italic 700 13px/1 var(--cond); text-transform: uppercase; letter-spacing: .12em; color: var(--ink-3); display: flex; align-items: center; gap: 8px }
 .wcol h4 i, .band h4 i { flex: 1; height: 1px; background: var(--line) }
 .wcol h4 em, .band h4 em { font-style: italic; color: var(--ink-2); letter-spacing: .04em }
 .bands { display: flex; flex-direction: column; gap: 22px }
-.tokens { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px }
-.tok { position: relative; border: 0; cursor: var(--cur-hot); background: var(--plate); color: var(--ink); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; padding: 10px 6px 10px;
+.tokens { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px }
+@media (max-width: 1100px) { .tokens { grid-template-columns: repeat(4, minmax(0, 1fr)) } }
+.tok { position: relative; border: 0; cursor: var(--cur-hot); background: var(--plate); color: var(--ink); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; padding: 14px 6px 16px;
   clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); transition: background var(--t1), transform var(--t2) var(--snap) }
-.tok .art { width: 64px; height: 64px; transition: transform var(--t2) var(--snap) }
+.tok .art { width: 76px; height: 76px; transition: transform var(--t2) var(--snap) }
 .tok .nm { font: italic 600 12px/1.05 var(--cond); text-transform: uppercase; letter-spacing: .04em; color: var(--ink-2); text-align: center; min-height: 2.1em; display: flex; align-items: center }
 .tok:hover { background: var(--plate-2) }
 @media (max-width: 560px) { .tokens { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px } .tok { padding: 8px 4px } .tok .art { width: 50px; height: 50px } .tok .nm { font-size: 11px } }
@@ -357,6 +513,21 @@ section { display: flex; flex-direction: column; gap: 16px; min-width: 0 }
 .spec .big { width: 96px; height: 84px; display: grid; place-items: center; background: var(--plate-2); color: var(--gold);
   clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%) }
 .spec .big .art { width: 84px; height: 72px }
+/* garage, alive: unlocked tiles catch the light, the next unlocks breathe and show how close they are, full classes go holo */
+.tok, .vrow { overflow: hidden }
+.tok:not(.locked)::after, .vrow:not(.locked)::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(100deg, transparent 35%, rgba(255,255,255,.10) 50%, transparent 65%); transform: translateX(-120%) }
+.tok:not(.locked):hover::after, .vrow:not(.locked):hover::after { transform: translateX(120%); transition: transform 700ms var(--out) }
+.tok .prog, .vrow .prog { position: absolute; left: 10px; right: 10px; bottom: 6px; height: 3px; background: var(--plate-2) }
+.vrow .prog { left: 82px; bottom: 5px }
+.tok .prog b, .vrow .prog b { display: block; height: 100%; width: var(--w); background: var(--gold) }
+.tok.nx, .vrow.nx { animation: breathe 1.8s ease-in-out infinite }
+.tok.nx .nm { color: var(--gold) }
+.nxlab { position: absolute; top: 7px; left: 9px; font: italic 700 10px/1 var(--cond); text-transform: uppercase; letter-spacing: .1em; color: var(--gold) }
+.vrow .nxlab { left: auto; right: 30px; top: 9px }
+.band.full h4, .wcol.full h4 { color: transparent; background: linear-gradient(115deg, #FFE9A3, #FF9BC8, #A9E4FF, #B9FFB0, #FFE9A3) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; animation: holo 5s linear infinite }
+.band.full h4 i, .wcol.full h4 i { background: linear-gradient(90deg, #FFE9A3, #FF9BC8, #A9E4FF, #B9FFB0) }
+.band.full h4 em, .wcol.full h4 em { color: transparent }
+.ttstrip.gstrip { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 4px }
 .spec details summary { cursor: var(--cur-hot); font: italic 700 15px/1 var(--cond); text-transform: uppercase; letter-spacing: .04em; list-style: none; display: flex; justify-content: space-between; padding: 4px 0 }
 .spec details summary::after { content: "+"; color: var(--ink-3) }
 .spec details[open] summary::after { content: "−" }
@@ -495,7 +666,7 @@ dialog.side[open] { animation: sideIn 420ms var(--out) }
     <button class="iconbtn" id="settingsBtn" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.4 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.4-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.2-.8.2-1.2Z"/></svg><span class="dot" id="settingsBadge" hidden></span></button>
   </div>
   <nav class="tabs" id="tabs" aria-label="Sections"><span class="hl" id="tabHl" aria-hidden="true"></span>
-    <a href="#now" class="on">Now</a><a href="#progress">Progress</a><a href="#cups">Cups</a><a href="#courses">Courses</a><a href="#tt">Time trials</a><a href="#garage">Garage</a><a href="#overlay">Overlay</a><a href="#run">Run better</a></nav>
+    <a href="#now" class="on">Now</a><a href="#progress">Progress</a><a href="#cups">Cups</a><a href="#courses">Courses</a><a href="#garage">Garage</a><a href="#overlay">Overlay</a><a href="#run">Run better</a></nav>
 </header>
 
 <main id="main">
@@ -503,12 +674,10 @@ dialog.side[open] { animation: sideIn 420ms var(--out) }
   <div class="pg" data-page="now">
     <div id="setup" hidden></div>
     <section id="now"><div class="hero"><div class="hero-text" id="heroText"></div><div class="stage" id="stage"></div></div></section>
-    <section id="badges"></section>
   </div>
-  <div class="pg" data-page="progress"><section id="progress"></section></div>
+  <div class="pg" data-page="progress"><section id="progress"></section><section id="tt"></section></div>
   <div class="pg" data-page="cups"><section id="cups"></section></div>
-  <div class="pg" data-page="courses"><section id="courses"></section><section id="picks"></section></div>
-  <div class="pg" data-page="tt"><section id="tt"></section></div>
+  <div class="pg" data-page="courses"><section id="courses"></section></div>
   <div class="pg" data-page="garage"><section id="garage"></section></div>
   <div class="pg" data-page="overlay"><section id="overlay"></section></div>
   <div class="pg" data-page="run"><section id="run"></section></div>
@@ -526,10 +695,31 @@ dialog.side[open] { animation: sideIn 420ms var(--out) }
 "use strict";
 const A = window.StarArt;
 const $ = id => document.getElementById(id);
-const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+// Game names in the game's language (Settings → Game names): the app sends canonical → shown, and every
+// piece of text the page escapes goes through N() first, so names inside sentences change too.
+let NAMEMAP = {}, NAMERX = null, namesKey = "";
+function setNames(T) {
+  const k = JSON.stringify(T || {});
+  if (k === namesKey) return;
+  namesKey = k; NAMEMAP = {};
+  if (T) {
+    for (const kind of ["character", "vehicle", "course"]) Object.assign(NAMEMAP, T[kind] || {});
+    for (const [c, shown] of Object.entries(T.cup || {})) if (shown !== c + " Cup") NAMEMAP[c + " Cup"] = shown;
+  }
+  const keys = Object.keys(NAMEMAP).sort((a, b) => b.length - a.length).map(x => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  // no lookbehind (older WebKit throws on it); "Mario" in "Mario Kart Wii" is the game's title, not the driver
+  NAMERX = keys.length ? new RegExp(`(^|[^\\w'])(${keys.join("|")})(?![\\w']| Kart)`, "g") : null;
+}
+const N = s => NAMERX ? String(s ?? "").replace(NAMERX, (m, pre, name) => pre + (NAMEMAP[name] || name)) : String(s ?? "");
+const esc = s => N(s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const cupName = i => N(CUPS[i] + " Cup");
+const vehName = n => N(n), charName = n => N(n);
 const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const CLASSES = ["50cc", "100cc", "150cc", "Mirror"];
 const CUPS = ["Mushroom", "Flower", "Star", "Special", "Shell", "Banana", "Leaf", "Lightning"];
+const CUP_C = ["#C98F8A", "#C9A585", "#CBBB8A", "#AFA3C9", "#8DB79A", "#C2C38E", "#8FB8AD", "#8FAFC9"];   // muted: a hint of each cup   // a colour per cup
+const cupVar = cup => `--cc:${CUP_C[cup]}`;
+const CHEV = `<svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2"/></svg>`;
 const CUP_COURSES = [[8, 1, 2, 4], [0, 5, 6, 7], [9, 15, 11, 3], [14, 10, 12, 13], [16, 20, 25, 26], [27, 31, 23, 18], [21, 30, 29, 17], [24, 22, 19, 28]];
 const RANKS = ["3 stars", "2 stars", "1 star", "A", "B", "C", "D", "E", "F"];
 const SHORT = ["3★", "2★", "1★", "A", "B", "C", "D", "E", "F"];
@@ -545,7 +735,7 @@ async function post(path, body) {
 }
 // Re-render a section only when its data changed, then run its entrances.
 function section(id, data, render, el = $(id)) {
-  const key = JSON.stringify(data);
+  const key = JSON.stringify(data) + namesKey;   // a new language redraws everything
   if (last[id] === key) return false;
   last[id] = key;
   el.innerHTML = render(data);
@@ -585,7 +775,7 @@ function sweep(el, color) {
   el.classList.remove("go"); void el.offsetWidth; el.classList.add("go");
 }
 const signed = n => (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n);
-const courseName = id => A.COURSES[id] || `Course ${id}`;
+const courseName = id => N(A.COURSES[id] || `Course ${id}`);
 function trackFor(courseId, opts = {}) {
   return A.track(outlines[String(courseId)], {name: courseName(courseId), ...opts});
 }
@@ -649,7 +839,7 @@ function renderStage() {
   const L = S.live, C = S.coach, lic = S.license;
   const mode = L ? "live" : C ? "coach" : "plain";
   const course = L ? L.course_id : C ? (C.course ?? CUP_COURSES[C.cup][0]) : null;
-  const key = [mode, course, L ? L.cup_name + L.race : C ? C.name + (cupPick(C.cup, C.cls) || "") : "", JSON.stringify(outlines[String(course)] ? 1 : 0)].join("|");
+  const key = [mode, course, L ? L.cup_name + L.race : C ? C.name + (cupPick(C.cup, C.cls) || "") : "", JSON.stringify(outlines[String(course)] ? 1 : 0), namesKey].join("|");
   if (key !== stageKey) {
     stageKey = key; liveStatus = null; liveLoss = {};
     $("stage").innerHTML = mode === "live" ? liveShell(L) : mode === "coach" ? coachCard(C) : plainCard(lic);
@@ -665,7 +855,7 @@ function plainCard(lic) {
 }
 function coachCard(C) {
   const course = C.course ?? CUP_COURSES[C.cup][0];
-  return `<div class="panel edge" style="--c:var(--gold)" data-in><div class="head"><h3>Next target</h3><span class="tag" style="--c:var(--gold)"><i></i>${esc(CUPS[C.cup])} Cup</span></div>
+  return `<div class="panel edge" style="--c:var(--gold)" data-in><div class="head"><h3>Next target</h3><span class="tag" style="--c:var(--gold)"><i></i>${esc(CUPS[C.cup] + " Cup")}</span></div>
     <div class="target">${A.cupIcon(C.cup)}<div><h2>${esc(C.name)}</h2><p class="note">${esc(C.reason || "")}</p></div></div>
     <p>${esc(C.tip || "")}</p>${(w => w ? `<p class="note">Take <span class="pick"><b>${esc(w[1])}</b> with ${esc(w[0])}</span> for this cup.</p>` : "")(cupPick(C.cup, C.cls))}</div>
     <div class="trackbox" data-in style="--i:1">${trackFor(course, {kart: true, cup: C.cup})}</div>`;
@@ -688,7 +878,7 @@ function liveShell(L) {
 }
 function updateLive(L) {
   if (!$("liveBig")) return;
-  $("liveTag").textContent = `${L.cup_name} · Race ${L.race} of 4`;
+  $("liveTag").textContent = N(`${L.cup_name} · Race ${L.race} of 4`);
   const color = STATE_C[L.status] || "var(--good)";
   const panel = $("livePanel");
   if (liveStatus !== null && liveStatus !== L.status) sweep(panel, color);
@@ -725,40 +915,53 @@ function updateLive(L) {
 }
 const ordinal = n => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : {1: "st", 2: "nd", 3: "rd"}[n % 10] || "th");
 
-// ---------- milestones ----------
-function renderBadges() {
-  const M = S.milestones || [];
-  section("badges", M, M => !M.length ? "" : `<div class="head"><div><div class="eyebrow" style="--c:var(--gold)">Milestones</div><h2 style="margin-top:8px">${M.filter(m => m.earned).length} of ${M.length} earned</h2></div></div>
-    <div class="badges">${M.map((m, i) => `<div class="badge ${m.earned ? "earned" : "locked"}" data-in style="--i:${i}">
-      <span class="ic">${m.earned ? "★" : "☆"}</span><b>${esc(m.title)}</b><span>${esc(m.desc)}</span>
-      ${m.earned ? "" : `<div class="meter" style="--c:var(--gold)"><b style="--w:${Math.min(100, (m.progress / Math.max(1, m.goal)) * 100)}%"></b></div><span class="note num">${esc(m.progress)} of ${esc(m.goal)}</span>`}</div>`).join("")}</div>`);
-}
-
 // ---------- progress ----------
 function rankCell(rec) {
   if (!rec.completed) return ["–", "n"];
   return [SHORT[rec.rank] || "?", rec.trophy === 0 ? "g" : rec.trophy === 1 ? "s" : rec.trophy === 2 ? "b" : "r"];
 }
+// ?gpdemo (some cups and a class done) or ?gpdemo=all: what Progress looks like as you finish it
+function gpDemo(lic) {
+  const all = /gpdemo=all/.test(location.search);
+  const cups = [0, 1, 2, 3].map(cls => lic.cups[cls].map((rec, k) => {
+    const three = all || cls === 0 || k === 0 || k === 4 || (cls === 2 && k < 3);
+    return three ? {...rec, completed: true, rank: 0} : rec.completed ? rec : {...rec, completed: (cls + k) % 3 === 0, rank: 1 + (k % 4)};
+  }));
+  return {...lic, cups, three_star_count: cups.flat().filter(r => r.completed && r.rank === 0).length};
+}
 function renderProgress() {
-  const lic = S.license;
-  return section("progress", {lic: lic && lic.cups, n: lic && lic.three_star_count, save: S.save, classFilter, picked}, () => {
+  let lic = S.license;
+  if (lic && /gpdemo/.test(location.search)) lic = gpDemo(lic);
+  const tgt = S.coach && !S.live ? [S.coach.cls, S.coach.cup] : null;
+  return section("progress", {lic: lic && lic.cups, n: lic && lic.three_star_count, save: S.save, classFilter, picked, tgt}, () => {
     if (!lic) return `<div class="eyebrow">Progress</div><h2>Your save file</h2>
       <div class="panel save-missing" data-in><b>${esc(S.save.error || "Save file not found")}</b>
         <p class="note">Play one race so the game creates it, or paste the path to rksys.dat if your Dolphin keeps its files somewhere else.</p>
         <form id="saveForm"><input name="path" placeholder="/path/to/rksys.dat" aria-label="Path to rksys.dat"><button class="btn">Use this file</button></form></div>`;
     const filters = ["All", ...CLASSES].map((label, i) => { const on = (classFilter === null && i === 0) || classFilter === i - 1;
       return `<button data-class="${i - 1}" aria-pressed="${on}">${label}</button>`; }).join("");
-    const head = `<tr><th>Cup</th>${CLASSES.map((c, i) => `<th class="${classFilter === i ? "on" : ""}">${c}</th>`).join("")}</tr>`;
-    const body = CUPS.map((cup, k) => `<tr><td><span class="cupname">${A.cupIcon(k)}${cup}</span></td>${[0, 1, 2, 3].map(cls => {
+    const three = (cls, k) => lic.cups[cls][k].completed && lic.cups[cls][k].rank === 0;
+    const colDone = [0, 1, 2, 3].map(cls => CUPS.every((_, k) => three(cls, k)));
+    const rowDone = CUPS.map((_, k) => [0, 1, 2, 3].every(cls => three(cls, k)));
+    const n = lic.three_star_count;
+    const banner = n >= 32 ? `<div class="ttdone" data-in><span class="rk g three" style="cursor:var(--cur);min-width:54px;height:34px;font-size:20px">3★</span>
+      <div><b class="holo-t">Every cup at 3 stars</b><span>All 32, in every class and in Mirror. The Grand Prix is complete.</span></div></div>` : "";
+    const strip = `<div class="ttstrip gpstrip" data-in>${[0, 1, 2, 3].map(cls => { const c = CUPS.filter((_, k) => three(cls, k)).length;
+      return `<div class="goal ${c >= 8 ? "full" : ""}"><h4>${CLASSES[cls]}</h4><div><span class="big num">${c}</span><span class="bigw"> of 8</span></div>
+        <div class="meter ${c >= 8 ? "holo" : ""}" style="--c:var(--gold)"><b style="--w:${Math.max(2, Math.round(c / 8 * 100))}%"></b></div>
+        <p class="note">${c >= 8 ? "Every cup at 3 stars." : `${8 - c} cup${8 - c === 1 ? "" : "s"} to go.`}</p></div>`; }).join("")}</div>`;
+    const head = `<tr><th>Cup</th>${CLASSES.map((c, i) => `<th class="${classFilter === i ? "on" : ""} ${colDone[i] ? "holo-th" : ""}">${colDone[i] ? "★ " : ""}${c}</th>`).join("")}</tr>`;
+    const body = CUPS.map((cup, k) => `<tr class="${rowDone[k] ? "rowdone" : ""}"><td><span class="cupname">${A.cupIcon(k)}<span class="${rowDone[k] ? "holo-name" : ""}">${cup}</span></span></td>${[0, 1, 2, 3].map(cls => {
       const rec = lic.cups[cls][k], [txt, kind] = rankCell(rec);
       const isPicked = picked && picked[0] === cls && picked[1] === k;
       const label = `${cup} Cup ${CLASSES[cls]}: ${rec.completed ? RANKS[rec.rank] : "not finished yet"}`;
-      return `<td class="${classFilter !== null && classFilter !== cls ? "dim" : ""}"><button class="rk ${kind} ${rec.completed && rec.rank === 0 ? "three" : ""} ${isPicked ? "picked" : ""}" style="--i:${cls * 8 + k}" data-cell="${cls},${k}" aria-label="${esc(label)}" aria-pressed="${!!isPicked}">${txt}</button></td>`;
+      const isTgt = tgt && tgt[0] === cls && tgt[1] === k && !three(cls, k);
+      return `<td class="${classFilter !== null && classFilter !== cls ? "dim" : ""}"><button ${isTgt ? 'title="Your next target" ' : ""}class="rk ${kind} ${isTgt ? "nx" : ""} ${rec.completed && rec.rank === 0 ? "three" : ""} ${isPicked ? "picked" : ""}" style="--i:${cls * 8 + k}" data-cell="${cls},${k}" aria-label="${esc(label)}" aria-pressed="${!!isPicked}">${txt}</button></td>`;
     }).join("")}</tr>`).join("");
     return `<div class="head"><div><div class="eyebrow" style="--c:var(--gold)">Progress</div><h2 style="margin-top:8px"><span class="num">${lic.three_star_count}</span> of 32 cups at 3 stars</h2>
         <p class="note">The best rank your save holds for every cup. Pick one to see your attempts.</p></div>
         <div class="filters" role="group" aria-label="Engine class">${filters}</div></div>
-      <div class="panel sheet" data-in><table><thead>${head}</thead><tbody>${body}</tbody></table></div>
+      ${banner}${strip}<div class="panel sheet" data-in><table><thead>${head}</thead><tbody>${body}</tbody></table></div>
       <div class="legend"><span><i style="background:var(--gold)"></i>Gold trophy</span><span><i style="background:var(--silver)"></i>Silver</span><span><i style="background:var(--bronze)"></i>Bronze</span></div>`;
   });
 }
@@ -768,47 +971,92 @@ function classFilters() {
   return `<div class="filters" role="group" aria-label="Engine class">${["All", ...CLASSES].map((label, i) => { const on = (classFilter === null && i === 0) || classFilter === i - 1;
     return `<button data-class="${i - 1}" aria-pressed="${on}">${label}</button>`; }).join("")}</div>`;
 }
+const openRaces = new Set();   // races opened on the Cups page stay open when the page redraws
+document.addEventListener("toggle", e => { const d = e.target; if (d.matches && d.matches("details[data-k]")) d.open ? openRaces.add(d.dataset.k) : openRaces.delete(d.dataset.k); }, true);
+const spare = raw => raw > 250 ? `<small class="spare" title="The game counts at most 250 a race: this is what you had beyond it">+${raw - 250}</small>` : "";
 function renderCups() {
   const cls = picked ? picked[0] : classFilter, cup = picked ? picked[1] : null;
   const cups = (S.history || []).filter(c => (cls === null || c.cls === cls) && (cup === null || c.cup === cup));
-  return section("cups", {cups, title: picked ? `${CUPS[picked[1]]} Cup ${CLASSES[picked[0]]}` : "Recent cups", classFilter, picked}, d => {
-    let html = `<div class="head"><div style="flex:1"><div class="eyebrow">History</div><h2 style="margin-top:8px">${esc(d.title)}</h2></div>
+  const liveId = S.live && S.history && S.history[0] && S.history[0].status === "playing" ? S.history[0].id : null;
+  return section("cups", {cups, liveId, title: picked ? `${N(CUPS[picked[1]] + " Cup")} ${CLASSES[picked[0]]}` : "Recent cups", classFilter, picked}, d => {
+    let html = `<div class="head"><div><div class="eyebrow">History</div><h2 style="margin-top:8px">${esc(d.title)}</h2>
+      <p class="note">Every race of your last cups. Open a race for its time, its mistakes and its bonuses.</p></div>
       <div class="filterbar">${picked ? `<button class="btn ghost" data-unpick>Show all cups</button>` : classFilters()}</div></div>`;
     if (!d.cups.length) return html + `<div class="empty" data-in><b>No cups recorded yet</b><span>Play a Grand Prix with the app open and every race lands here.</span></div>`;
-    return html + `<div class="list">` + d.cups.slice(0, 12).map((c, i) => {
-      let result, color = "var(--ink-3)", rk = "";
-      if (c.status === "complete" && c.final_rank !== null) { result = RANKS[c.final_rank]; color = c.final_rank === 0 ? "var(--gold)" : c.final_rank <= 2 ? "var(--silver)" : "var(--bad)"; rk = `<span class="rk ${c.final_rank === 0 ? "g three" : c.final_rank <= 2 ? "s" : "r"}" style="cursor:var(--cur)">${SHORT[c.final_rank]}</span>`; }
-      else if (c.status === "abandoned") result = `left after ${c.races.length} race${c.races.length === 1 ? "" : "s"}`;
-      else result = "in progress";
+    return html + `<div class="cupcards">` + d.cups.slice(0, 12).map((c, i) => {
+      let result, rk = "";
+      if (c.status === "complete" && c.final_rank !== null) { result = RANKS[c.final_rank]; rk = `<span class="rk ${c.final_rank === 0 ? "g three" : c.final_rank <= 2 ? "s" : "r"}" style="cursor:var(--cur)">${SHORT[c.final_rank]}</span>`; }
+      else if (c.status === "playing" && c.id === d.liveId) { result = "playing now"; rk = `<span class="tag live" style="--c:var(--bad)"><i></i>Live</span>`; }
+      else result = `left after ${c.races.length} race${c.races.length === 1 ? "" : "s"}`;
+      const total = c.races.reduce((a, r) => a + (r.hidden || 0), 0);
       const byN = {}; c.races.forEach(r => byN[r.n] = r);
       const rows = [0, 1, 2, 3].map(n => { const r = byN[n];
-        if (!r) return `<tr><td class="n">R${n + 1}</td><td style="color:var(--ink-3)">${esc(courseName((CUP_COURSES[c.cup] || [])[n]))}</td><td class="p"></td><td class="h"></td></tr>`;
-        const ok = r.hidden >= 250 && r.position === 1;
-        return `<tr><td class="n">R${n + 1}</td><td>${esc(r.course)}</td><td class="p">${r.position ? ordinal(r.position) : ""}</td><td class="h num ${ok ? "ok" : "bad"}">${r.hidden ?? "–"}</td></tr>`; }).join("");
-      return `<article class="panel edge card" style="--c:${color};--i:${i}" data-in><div class="head"><h3>${esc(c.name)}</h3>${rk}</div>
-        <p class="note">${esc(c.when)} · ${esc(result)}</p><table class="result">${rows}</table>${c.why ? `<p class="why">${esc(c.why)}</p>` : ""}</article>`;
+        if (!r) return `<div class="rrow todo"><span class="n">R${n + 1}</span><span>${esc(courseName((CUP_COURSES[c.cup] || [])[n]))}</span><span></span><span></span><span class="hs">–</span><span></span></div>`;
+        const col = r.hidden >= 250 && r.position === 1 ? "var(--good)" : r.hidden >= 200 ? "var(--tight)" : "var(--bad)";
+        const k = `${c.id}:${n}`;
+        return `<details class="race" data-k="${k}" ${openRaces.has(k) ? "open" : ""}><summary class="rrow"><span class="n">R${n + 1}</span><span>${esc(r.course)}</span>
+          <span class="pos" style="color:${r.position === 1 ? "var(--gold)" : "var(--ink)"}">${r.position ? ordinal(r.position) : ""}</span>
+          <span class="tm num">${r.time_ms ? clockMs(r.time_ms) : ""}</span><span class="hs num" style="color:${col}">${r.hidden ?? "–"}${spare(r.raw)}</span>${CHEV}</summary>
+          <div class="rbody">${raceDetail(r)}<button class="btn ghost" data-map="${r.course_id}" data-mirror="${c.cls === 3 ? 1 : 0}">Course map</button></div></details>`; }).join("");
+      return `<article class="panel edge cupcard" style="${cupVar(c.cup)};--c:${c.status === "complete" ? (c.final_rank === 0 ? "var(--gold)" : c.final_rank <= 2 ? "var(--silver)" : "var(--bad)") : "var(--line)"};--i:${i}" data-in>
+        <div class="cuphead">${A.cupIcon(c.cup)}<h3>${esc(c.name)}</h3><span style="margin-left:auto">${rk}</span></div>
+        <p class="when">${esc(c.when)}, ${esc(result)}. <b class="num">${total}</b> of 1000 hidden, ${c.races.reduce((a, r) => a + (r.points || 0), 0)} points.</p>
+        <div class="races">${rows}</div>${c.why ? `<p class="why">${esc(c.why)}</p>` : ""}</article>`;
     }).join("") + `</div>`;
   });
 }
 
+// every number of one race: clock, time in 1st, what cost points, what earned them
+const clockMs = ms => `${Math.floor(ms / 60000)}:${((ms % 60000) / 1000).toFixed(3).padStart(6, "0")}`;
+function raceDetail(r) {
+  const time = r.time_ms ? clockMs(r.time_ms) : "–";   // races from before 1.7 didn't keep the clock
+  const cost = [["Walls", r.walls * 20, r.walls], ["Hits", r.hits * 30, r.hits], ["Falls", r.falls * 70, r.falls], ["Off-road", r.offroad, 0]];
+  const gain = [["Rocket start", r.rocket ? 25 : 0, 0], ["Mini-turbos", r.mts * 2, r.mts], ["Item hits", r.items * 5, r.items], ["AI bonus", r.ai, 0]];
+  const chip = ([n, v, times], cls) => `<span class="chip ${v ? cls : "z"}"><b class="num">${v ? (cls === "bad" ? "−" : "+") + v : 0}</b>${n}${times ? ` ×${times}` : ""}</span>`;
+  const mismatch = r.game !== null && r.game !== undefined && r.calc !== r.game;
+  return `<div class="kvs"><span class="kv"><b class="num">${time}</b>time</span><span class="kv"><b class="num">${r.first_s}s</b>in 1st</span>
+    <span class="kv"><b class="num">${r.points}</b>points</span><span class="kv" title="${mismatch ? `Star Tracker worked out ${r.calc}, the game gave ${r.game}` : r.game !== null && r.game !== undefined ? "Confirmed by the game" : "Worked out by Star Tracker"}"><b class="num">${r.hidden}</b>hidden${r.raw > 250 ? ` <small>(${r.raw} before the 250 cap)</small>` : ""}${mismatch ? ` <small>(calc ${r.calc})</small>` : ""}</span></div>
+    <div class="chips">${cost.map(x => chip(x, "bad")).join("")}</div><div class="chips">${gain.map(x => chip(x, "good")).join("")}</div>`;
+}
+
 // ---------- courses, time trials ----------
 function renderCourses() {
-  const cls = picked ? picked[0] : classFilter;
-  const rows = (S.courses || []).filter(c => cls === null || c.cls === cls).slice(0, 12);
-  return section("courses", {rows, o: outlinesV, classFilter, picked, P: S.inventory && S.inventory.picks}, ({rows}) => {
-    let html = `<div class="head"><div style="flex:1"><div class="eyebrow" style="--c:var(--bad)">Courses</div><h2 style="margin-top:8px">Where points go</h2></div>${classFilters()}</div>`;
-    if (!rows.length) return html + `<div class="empty" data-in><b>Nothing yet</b><span>Your weakest courses show up here after a few races.</span></div>`;
-    return html + `<div class="list">` + rows.map((k, i) => {
-      const avg = Math.round(k.average), col = k.average >= 250 ? "var(--good)" : k.average >= 200 ? "var(--tight)" : "var(--bad)";
-      const pct = Math.max(2, Math.min(100, k.average / 312.5 * 100));
-      return `<button class="course" data-in style="--i:${i}" data-map="${k.course_id}" data-mirror="${!k.mapped && k.mapped_mirror ? 1 : 0}" aria-label="Map of ${esc(k.course)}">
-        <div class="mini">${trackFor(k.course_id, {thin: 0.02, empty: "no map yet"})}</div>
-        <div class="meta"><h3>${esc(k.course)} <span class="note" style="font-size:12px">${CLASSES[k.cls]}</span></h3>
-          <span>${k.leak ? `${esc(k.leak)} −${Math.round(k.leak_pts)} avg` : "Clean so far"}</span>
-          ${pickFor(k.course_id, k.cls) ? `<span>Take ${pickHTML(pickFor(k.course_id, k.cls), true)}</span>` : ""}
-          <div class="meter" style="--c:${col}" role="img" aria-label="Average ${avg} of 250"><b style="--w:${pct}%"></b><u></u></div></div>
-        <div class="avg num" style="color:${col}">${avg}<small>avg / 250</small></div></button>`;
-    }).join("") + `</div>`;
+  const cls = picked ? picked[0] : classFilter, pcls = Math.min(cls ?? 2, 2);
+  const byCourse = {};   // one line per course: the class picked, or every class together
+  for (const k of S.courses || []) {
+    if (cls !== null && k.cls !== cls) continue;
+    const c = byCourse[k.course_id] || (byCourse[k.course_id] = {races: 0, sum: 0, raw: 0, best: -999, rawBest: -999, leaks: {}, mapped: 0, mapped_mirror: 0});
+    c.races += k.races; c.sum += k.average * k.races; c.best = Math.max(c.best, k.best);
+    c.raw += (k.raw_avg ?? k.average) * k.races; c.rawBest = Math.max(c.rawBest, k.raw_best ?? k.best);
+    if (k.leak) c.leaks[k.leak] = (c.leaks[k.leak] || 0) + k.leak_pts * k.races;
+    c.mapped += k.mapped; c.mapped_mirror += k.mapped_mirror;
+  }
+  return section("courses", {byCourse, o: outlinesV, classFilter, picked, P: S.inventory && S.inventory.picks}, ({byCourse}) => {
+    const done = Object.keys(byCourse).length;
+    let html = `<div class="head"><div><div class="eyebrow" style="--c:var(--bad)">Courses</div><h2 style="margin-top:8px">Every course, cup by cup</h2>
+      <p class="note">${done} of 32 raced${cls !== null ? ` in ${CLASSES[cls]}` : ""}. The big number is your average hidden score, counted past the game's 250 cap so you see what you have to spare. Click a course for its map.</p></div>${classFilters()}</div>`;
+    const avgOf = cid => byCourse[cid] ? Math.round(byCourse[cid].raw / byCourse[cid].races) : null;
+    const nxt = Object.keys(byCourse).map(Number).filter(c => avgOf(c) < 250).sort((a, b) => avgOf(b) - avgOf(a))[0];   // closest to 250
+    const course = (cid, i) => {
+      const k = byCourse[cid], p = pickFor(cid, pcls);
+      const avg = avgOf(cid), best = k ? k.rawBest : null, mastered = avg !== null && avg >= 250, isNx = cid === nxt;
+      const col = avg === null ? "var(--ink-3)" : avg >= 250 ? "var(--good)" : avg >= 200 ? "var(--tight)" : "var(--bad)";
+      const leak = k && Object.entries(k.leaks).sort((a, b) => b[1] - a[1])[0];
+      const leakTxt = !k ? "Not raced yet" : leak && leak[1] / k.races >= 1 ? `<b class="num">−${Math.round(leak[1] / k.races)}</b> a race on ${esc(leak[0].toLowerCase())}` : `<b>Clean</b> so far`;
+      const meter = k ? `<div class="meter ${isNx ? "nx" : ""}" style="--c:${col}" role="img" aria-label="Average ${avg}, 250 needed"><b style="--w:${Math.max(2, Math.min(80, avg / 312.5 * 100))}%"></b>${avg > 250 ? `<i style="--x:${Math.min(20, (avg - 250) / 312.5 * 100)}%"></i>` : ""}<u></u></div>` : "";
+      return `<button class="crow ${k ? "" : "none"} ${mastered ? "mastered" : ""}" data-in style="--i:${i}" data-map="${cid}" data-mirror="${k && !k.mapped && k.mapped_mirror ? 1 : 0}" aria-label="Map of ${esc(courseName(cid))}">
+        <div class="mini">${trackFor(cid, {thin: 0.02, empty: ""})}</div>
+        <div><h4>${mastered ? '<span class="star" aria-hidden="true">★</span>' : ""}${esc(courseName(cid))}${isNx ? '<span class="nxtag">closest to 250</span>' : ""}</h4><div class="leak ${k && !(leak && leak[1] / k.races >= 1) ? "clean" : ""}">${leakTxt}${k ? `, ${k.races} race${k.races === 1 ? "" : "s"}` : ""}</div>${meter}</div>
+        <div class="setup">${p ? pickHTML(p, true) : ""}</div>
+        <div class="sc num" style="color:${col}">${avg === null ? "–" : Math.min(avg, 250)}${avg > 250 ? `<span class="spare">+${avg - 250} spare</span>` : avg !== null && avg < 250 ? `<span class="spare" style="color:${col}">${250 - avg} short</span>` : ""}<small>${k ? `best ${Math.min(best, 250)}${best > 250 ? ` +${best - 250}` : ""}` : "avg"}</small></div></button>`;
+    };
+    const cupPanel = cup => { const w = cupPick(cup, pcls);
+      const done = CUP_COURSES[cup].every(c => avgOf(c) !== null && avgOf(c) >= 250);
+      return `<div class="panel cpanel ${done ? "done" : ""}" data-in style="${cupVar(cup)};--i:${cup}"><div class="cuphead"><span>${A.cupIcon(cup)}<h3>${esc(CUPS[cup] + " Cup")}</h3></span>
+        ${w ? `<span class="whole">Whole cup: <span class="pick"><b>${esc(w[1])}</b> with ${esc(w[0])}</span></span>` : ""}</div>
+        ${CUP_COURSES[cup].map((cid, k) => course(cid, cup + k)).join("")}</div>`; };
+    return html + `<div class="cgroup"><div class="eyebrow small" style="--c:var(--good)">Nitro cups</div><div class="cupgrid">${[0, 1, 2, 3].map(cupPanel).join("")}</div>
+      <div class="eyebrow small" style="--c:var(--gold);margin-top:14px">Retro cups</div><div class="cupgrid">${[4, 5, 6, 7].map(cupPanel).join("")}</div></div>`;
   });
 }
 // ---------- which kart where ----------
@@ -825,49 +1073,54 @@ function pickHTML(p, short) {
   return `<span class="pick"><b>${esc(v)}</b> with ${esc(d)}${p.same ? ` <span class="tag" style="--c:var(--gold);font-size:10px;padding:2px 6px"><i></i>Record setup</span>`
     : short ? "" : `<small>The record uses ${v === rv ? esc(rd) : d === rd ? esc(rv) : `${esc(rv)} with ${esc(rd)}`}</small>`}</span>`;
 }
-function renderPicks() {
-  const cls = (picked ? picked[0] : classFilter) ?? 2;
-  section("picks", {P: S.inventory && S.inventory.picks, cls}, ({P, cls}) => {
-    if (!P) return "";
-    return `<div class="head" style="margin-top:22px"><div style="flex:1"><div class="eyebrow" style="--c:var(--gold)">Which kart where</div>
-        <h2 style="margin-top:8px">The best setup for every course</h2>
-        <p class="note">What the world record on each course uses (150cc Time Trials), or the closest one you own that ${CLASSES[cls]} allows${cls === 0 ? " (karts only)" : cls === 1 ? " (bikes only)" : ""}. In a Grand Prix you choose once, so each cup gets one setup.</p></div></div>
-      <div class="picks">${CUPS.map((name, cup) => { const w = cupPick(cup, cls);
-        return `<div class="panel" data-in style="--i:${cup}"><div class="cuphead">${A.cupIcon(cup)}<h3>${esc(name)} Cup</h3></div>
-          ${w ? `<div class="whole">Whole cup: <span class="pick"><b>${esc(w[1])}</b> with ${esc(w[0])}</span></div>` : ""}
-          <table>${CUP_COURSES[cup].map(cid => `<tr><td>${esc(courseName(cid))}</td><td>${pickHTML(pickFor(cid, cls))}</td></tr>`).join("")}</table></div>`; }).join("")}</div>`;
+let ttSeen = null;   // expert ghosts unlocked when the page last looked: a new one gets a burst
+// ?ttdemo (some cups done) or ?ttdemo=all: what the page looks like as you finish it
+function ttDemo(T) {
+  const all = /ttdemo=all/.test(location.search), doneCups = all ? [0, 1, 2, 3, 4, 5, 6, 7] : [0, 1, 4];
+  const rows = T.rows.map(r => {
+    const cup = CUP_COURSES.findIndex(c => c.includes(r.course_id));
+    const lvl = doneCups.includes(cup) ? 3 : (r.course_id % 3) + 1;
+    const ex = r.marks[2] || r.marks[r.marks.length - 1];
+    return {...r, level: lvl, ms: 1, time: lvl === 3 ? ex.time : r.marks[lvl - 1].time,
+      next: lvl === 3 ? null : {name: r.marks[lvl].name, time: r.marks[lvl].time, gap_ms: 300 + r.course_id * 97}};
   });
+  return {...T, rows, courses: 32, experts: 32, next_courses: null, next_expert: null};
 }
 function renderTT() {
-  const T = S.inventory && S.inventory.tt;
-  section("tt", T, T => {
+  let T = S.inventory && S.inventory.tt;
+  if (T && /ttdemo/.test(location.search)) T = ttDemo(T);
+  if (T && ttSeen !== null && T.experts > ttSeen) { toast(`Expert ghost unlocked · ${T.experts} of 32`, "var(--gold)"); finish("Expert ghost unlocked"); }
+  if (T) ttSeen = T.experts;
+  section("tt", {T, o: outlinesV}, ({T}) => {
     let html = `<div class="eyebrow" style="--c:var(--good)">Time trials</div>`;
     if (!T) return html + `<h2>Your times</h2><p class="note">Star Tracker reads them from your save file. Play once so the game creates it.</p>`;
     const secs = ms => (ms / 1000).toFixed(3);
-    const goal = (n, total, label, nx, i) => `<div class="panel edge" data-in style="--c:var(--gold);--i:${i}"><h3>${label}</h3>
+    const beaten = T.rows.filter(r => r.level === 3).length;
+    const goal = (n, label, nx) => `<div class="goal ${n >= 32 ? "full" : ""}"><h4>${label}</h4>
       <div><span class="big num">${n}</span><span class="bigw"> of 32</span></div>
-      ${nx ? `<div class="meter" style="--c:var(--gold)"><b style="--w:${Math.round(nx.have / nx.need * 100)}%"></b></div><p class="note">${nx.need - nx.have} more for <b style="color:var(--ink)">${esc(nx.name)}</b> (at ${nx.need}).</p>` : `<p class="note">Everything this unlocks is yours.</p>`}</div>`;
-    const raced = T.rows.filter(r => r.ms && r.next).sort((a, b) => a.next.gap_ms - b.next.gap_ms).slice(0, 3);
-    const next = raced.length ? `<h3 style="margin-top:4px">Closest next targets</h3><div class="ttnext">${raced.map((r, i) => `<div class="panel" data-in style="--i:${i + 2}">
-        <h4 style="margin:0;font:italic 700 16px/1.1 var(--cond);text-transform:uppercase">${esc(r.course)}</h4>
-        <p class="note" style="margin:6px 0 0">${esc(r.next.name)} at <b style="color:var(--ink)" class="num">${esc(r.next.time)}</b>: <b style="color:var(--gold)" class="num">${secs(r.next.gap_ms)} s</b> to find.</p></div>`).join("")}</div>` : "";
-    const row = r => {
-      const p = pickFor(r.course_id, 2);
-      const sub = !r.ms ? `No time yet. The staff ghost does <b class="num">${esc(r.marks[0].time)}</b>.`
-        : r.next ? `Next: ${esc(r.next.name.toLowerCase())} <b class="num">${esc(r.next.time)}</b>, <span class="num" style="color:var(--gold)">${secs(r.next.gap_ms)} s</span> to go.`
-        : `Faster than the world record.`;
-      return `<div class="ttrow"><h4>${esc(r.course)}</h4><div class="tm num ${r.ms ? "" : "none"}">${r.ms ? esc(r.time) : "No time"}</div>
-        <div class="ladder" role="img" aria-label="${r.level} of 4 targets beaten">${r.marks.map((m, k) => `<i class="${k === 3 ? "wr " : ""}${k < r.level ? "on" : ""}" title="${esc(m.name)} ${esc(m.time)}"></i>`).join("")}</div>
-        <div class="sub">${sub}${p ? `<br>Setup: ${pickHTML(p, true)}` : ""}</div></div>`;
+      <div class="meter ${n >= 32 ? "holo" : ""}" style="--c:var(--gold)"><b style="--w:${Math.max(2, Math.round(n / 32 * 100))}%"></b></div>
+      <p class="note">${n >= 32 ? "All 32. Done." : nx ? `${nx.need - nx.have} more for <b style="color:var(--ink)">${esc(nx.name)}</b>.` : `${32 - n} to go.`}</p></div>`;
+    const near = T.rows.filter(r => r.ms && r.next).sort((a, b) => a.next.gap_ms - b.next.gap_ms).slice(0, 4);
+    let i = 0;
+    const cell = r => {
+      const done = r.level === 3;
+      const gap = !r.ms ? `Staff ghost <b class="num">${esc(r.marks[0].time)}</b>` : r.next ? `<b class="num">${secs(r.next.gap_ms)} s</b> to ${esc(r.next.name.toLowerCase())}` : "Expert ghost beaten";
+      return `<div class="ttc ${done ? "done" : ""} ${r.ms ? "has" : "none"}" id="ttc${r.course_id}" data-in style="--i:${i++ % 12}" title="${esc(r.marks.map(m => `${m.name} ${m.time}`).join("\n"))}"><div class="tmap" aria-hidden="true">${trackFor(r.course_id, {thin: 0.03, empty: ""})}</div><h4>${done ? '<span class="star" aria-hidden="true">★</span>' : ""}${esc(courseName(r.course_id))}</h4>
+        <div class="tm num ${r.ms ? "" : "none"}">${r.ms ? esc(r.time) : "No time"}</div>
+        <div class="ladder" role="img" aria-label="${r.level} of 3 targets beaten">${r.marks.map((m, k) => `<i class="${k < r.level ? "on" : k === r.level && r.ms ? "nx" : ""}" style="--d:${k + r.course_id}"></i>`).join("")}</div>
+        <div class="gap">${gap}</div></div>`;
     };
-    return html + `<h2 style="margin-top:8px"><span class="num">${T.courses}</span> of 32 courses with a time</h2>
-      <p class="note">Each course has four targets: the staff ghost, the time that unlocks its expert ghost, the expert ghost, and the world record.</p>
-      <div class="ttgoals">${goal(T.experts, 32, "Expert ghosts unlocked", T.next_expert, 0)}${goal(T.courses, 32, "Courses with a time", T.next_courses, 1)}</div>
-      ${next}
-      <div class="legendbar" aria-hidden="true"><div class="ladder"><i class="on"></i><i class="on"></i><i class="on"></i><i class="wr on"></i></div>
-        <div class="ladder-key"><span>Staff ghost</span><span>Expert unlocked</span><span>Expert ghost</span><span>World record</span></div></div>
-      <div class="ttcups">${CUPS.map((name, cup) => `<div class="panel" data-in style="--i:${cup}"><div class="cuphead" style="display:flex;gap:10px;align-items:center">${A.cupIcon(cup)}<h3>${esc(name)} Cup</h3></div>
-        ${CUP_COURSES[cup].map(cid => row(T.rows[cid])).join("")}</div>`).join("")}</div>`;
+    const cupRow = c => { const all = CUP_COURSES[c].every(cid => T.rows[cid].level === 3);
+      return `<div class="ttcup ${all ? "done" : ""}" style="${cupVar(c)}">${A.cupIcon(c).replace("<svg", `<svg style="width:24px;height:24px;color:${CUP_C[c]};flex:none"`)}<h3>${esc(CUPS[c])}</h3>${all ? `<span class="rk g three" style="cursor:var(--cur)">★</span>` : ""}</div>
+        ${CUP_COURSES[c].map(cid => cell(T.rows[cid])).join("")}`; };
+    if (beaten === 32) html += `<div class="ttdone" data-in><span class="rk g three" style="cursor:var(--cur);min-width:54px;height:34px;font-size:20px">★</span>
+      <div><b class="holo-t">Every expert ghost beaten</b><span>All 32 courses, every target. Time Trials is complete.</span></div></div>`;
+    return html + `<div class="head"><div><h2 style="margin-top:8px"><span class="num">${beaten}</span> of 32 expert ghosts beaten</h2>
+      <p class="note">Three bars per course: the staff ghost, the time that unlocks the expert ghost, and the expert ghost. Fill all three and the course turns holographic.</p></div></div>
+      <div class="ttstrip" data-in>${goal(T.courses, "Courses with a time", T.next_courses)}${goal(T.experts, "Expert ghosts unlocked", T.next_expert)}${goal(beaten, "Expert ghosts beaten")}</div>
+      ${near.length ? `<div class="ttnear">Closest next: ${near.map(r => `<button class="chip" data-ttgo="${r.course_id}"><b class="num">${secs(r.next.gap_ms)} s</b>${esc(courseName(r.course_id))}</button>`).join("")}</div>` : ""}
+      <div class="ttgrid"><div class="sep eyebrow small" style="--c:var(--good)">Nitro cups</div>${[0, 1, 2, 3].map(cupRow).join("")}
+        <div class="sep eyebrow small" style="--c:var(--gold)">Retro cups</div>${[4, 5, 6, 7].map(cupRow).join("")}</div>`;
   });
 }
 
@@ -875,7 +1128,7 @@ function renderTT() {
 // The controls keep their own copy of the options (OV) and send changes after a short pause;
 // the page is redrawn from the app's copy only when that differs (a profile loaded, the other window).
 let OV = null, ovTimer = null, ovSample = "spare", ovPending = {};
-const OV_SAMPLES = [["spare", "Spare"], ["tight", "Tight"], ["short", "Short"], ["flash", "Wall"], ["result", "3 stars"], ["tt", "Time Trial"], ["lap", "Lap"]];
+const OV_SAMPLES = [["spare", "Spare"], ["tight", "Tight"], ["short", "Short"], ["flash", "Wall"], ["result", "3 stars"], ["tt", "Time Trial"], ["lap", "Lap"], ["menu", "Menu"], ["left", "Cup left"]];
 const OV_COLORS = [["good", "Ahead"], ["tight", "Tight"], ["bad", "Short"], ["gold", "Gold"], ["plate", "Plate"], ["ink", "Text"], ["line", "Border"]];
 const OV_FLASH = [["wall", "Wall"], ["hit", "Hit"], ["fall", "Fall"], ["offroad", "Off-road"], ["result", "Race result"], ["lap", "Time Trial lap"], ["tt_result", "Time Trial result"]];
 function mix(a, b, f) {
@@ -900,6 +1153,8 @@ function ovSampleHud(o, k) {
   if (k === "short") { const [n, w, st] = gp("−12", "−0.55", "short", "bad"); return {n, w, st, cup, sub: "best 2 stars", subBad: true}; }
   if (k === "flash") { const [n, w, st] = gp("+9", "+0.41", "spare", "tight"); return {n, w, st, cup, flash: o.flash.wall ? "Wall −25" : "", fst: "bad"}; }
   if (k === "result") return {n: "3★", w: "cup", st: "gold", cup: ["ok", "ok", "ok", "ok"], sub: "3 stars", result: true, flash: o.flash.result ? "3 stars" : "", fst: "gold"};
+  if (k === "menu") return {n: "B", w: cupName(5) + " 50cc", st: "gold", sub: `${vehName("Flame Runner")} · ${charName("Funky Kong")}`};
+  if (k === "left") return {n: "2/4", w: "left", st: "tight", cup: ["ok", "x", "", ""], sub: cupName(5) + " 50cc"};
   if (k === "tt") return o.tt_number === "projected" ? {n: "1:24.241", w: "pace", st: "good", sub: "vs expert"} : {n: "+0.42", w: "spare", st: "good", sub: "vs expert"};
   return {n: o.tt_number === "projected" ? "1:24.541" : "+0.12", w: o.tt_number === "projected" ? "pace" : "spare", st: "tight", sub: "vs expert", flash: o.flash.lap ? "Lap 2 0:28.104 +0.12" : "", fst: "tight"};
 }
@@ -1004,6 +1259,8 @@ function drawOverlayPage() {
         <div class="group"><h3>When</h3>
           ${ovsw("show_gp", o.show_gp, "In Grand Prix")}
           ${ovsw("show_tt", o.show_tt, "In Time Trials")}
+          ${ovsw("show_menu", o.show_menu, "In the menus: next target and setup")}
+          ${ovrng("menu_last_s", o.menu_last_s, 3, 30, 1, "Cup result in the menus", v => v + " s")}
           ${ovrng("hide_after_s", o.hide_after_s, 5, 300, 5, "Stays after a race", OV_FMT.hide_after_s)}
           ${ovrng("flash_s", o.flash_s, .5, 6, .5, "Flash length", OV_FMT.flash_s)}
           ${ovrng("tight_pts", o.tight_pts, 0, 60, 1, "Yellow under (Grand Prix)", OV_FMT.tight_pts)}
@@ -1094,13 +1351,19 @@ function statMax(kind) {   // vehicles: the game's bars run to 80; drivers: the 
 }
 const LOCK = '<svg class="lk" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v10H6zM8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>';
 const artFor = (it, cls) => it.kind === "character" ? A.helmet({...it, mono: mono(it.name)}, cls) : A.vehicle(it, cls);
+// how far a locked item is: its best counted condition (races played, cups won…), 0..1
+const unlockFrac = it => it.unlocked ? 1 : Math.max(0, ...(it.conds || []).filter(c => c.need > 1).map(c => Math.min(1, c.have / c.need)));
+const nextIds = () => (S.inventory && S.inventory.next) || [];
+const progHTML = it => { const f = unlockFrac(it); return !it.unlocked && f > 0 ? `<span class="prog" aria-hidden="true"><b style="--w:${Math.max(4, Math.round(f * 100))}%"></b></span>` : ""; };
 function tokenHTML(it) {
-  return `<button class="tok ${it.unlocked ? "" : "locked"}" data-gsel="${esc(it.id)}" aria-pressed="${garageSel === it.id}" aria-label="${esc(it.name)}${it.unlocked ? "" : ", locked"}">
-    ${it.unlocked ? "" : LOCK}${artFor(it)}<span class="nm">${esc(it.name)}</span></button>`;
+  const nx = !it.unlocked && nextIds().includes(it.id);
+  return `<button class="tok ${it.unlocked ? "" : "locked"} ${nx ? "nx" : ""}" data-gsel="${esc(it.id)}" aria-pressed="${garageSel === it.id}" aria-label="${esc(it.name)}${it.unlocked ? "" : ", locked"}${nx ? ", next to unlock" : ""}">
+    ${nx ? '<span class="nxlab">Next</span>' : ""}${it.unlocked ? "" : LOCK}${artFor(it)}<span class="nm">${esc(it.name)}</span>${progHTML(it)}</button>`;
 }
 function rowHTML(it) {
   if (it.kind === "mode") return `<button class="vrow ${it.unlocked ? "" : "locked"}" data-gsel="${esc(it.id)}" aria-pressed="${garageSel === it.id}">${it.unlocked ? "" : LOCK}${A.kindIcon("mode", "art")}<span><b>${esc(it.name)}</b><span class="q">${it.unlocked ? "Open" : "Locked"}</span></span></button>`;
-  return `<button class="vrow ${it.unlocked ? "" : "locked"}" data-gsel="${esc(it.id)}" aria-pressed="${garageSel === it.id}" aria-label="${esc(it.name)}${it.unlocked ? "" : ", locked"}">${it.unlocked ? "" : LOCK}${artFor(it)}<span><b>${esc(it.name)}</b><span class="q">${esc(strength(it))}</span></span></button>`;
+  const nx = !it.unlocked && nextIds().includes(it.id);
+  return `<button class="vrow ${it.unlocked ? "" : "locked"} ${nx ? "nx" : ""}" data-gsel="${esc(it.id)}" aria-pressed="${garageSel === it.id}" aria-label="${esc(it.name)}${it.unlocked ? "" : ", locked"}">${nx ? '<span class="nxlab">Next</span>' : ""}${it.unlocked ? "" : LOCK}${artFor(it)}<span><b>${esc(it.name)}</b><span class="q">${esc(strength(it))}</span></span>${progHTML(it)}</button>`;
 }
 function strength(it) {   // what it's best at, by its bars (weight aside)
   const st = it.stats || {}, k = STATS.filter(([k]) => k !== "weight").sort((a, b) => (st[b[0]] || 0) - (st[a[0]] || 0))[0];
@@ -1126,13 +1389,18 @@ function specHTML(it) {
     it.kind === "kart" ? "Kart" : it.kind === "bike" ? "Bike" : it.kind === "character" ? "Driver" : "", it.drift ? `${it.drift} drift` : ""].filter(Boolean)
     .map(f => `<span class="tag" style="--c:var(--ink-3)"><i></i>${esc(f)}</span>`).join("");
   const n = it.kind === "mode" ? 0 : recordCount(it.name);
-  const rec = n ? `<p class="rec">The world record on ${n} course${n === 1 ? "" : "s"} uses ${isChar ? "this driver" : "this vehicle"}. See Courses → Which kart where.</p>` : "";
+  const rec = n ? `<p class="rec">The world record on ${n} course${n === 1 ? "" : "s"} uses ${isChar ? "this driver" : "this vehicle"}. Courses shows where it's the pick.</p>` : "";
   return `<div class="spec enter" id="spec"><div class="top"><div class="big">${it.kind === "mode" ? A.kindIcon("mode") : artFor(it)}</div>
       <div><h2>${esc(it.name)}</h2><div class="facts">${facts}</div></div></div>
     ${how}${rec}${bars}${hid}</div>`;
 }
 function renderGarage() {
-  const G = S.inventory;
+  let G = S.inventory;
+  if (G && /garagedemo/.test(location.search)) {   // ?garagedemo=all: everything unlocked, ?garagedemo: the drivers done
+    const all = /garagedemo=all/.test(location.search);
+    const items = G.items.map(i => all || i.kind === "character" ? {...i, unlocked: true} : i);
+    G = {...G, items, unlocked: all ? G.total : G.unlocked + G.items.filter(i => i.kind === "character" && !i.unlocked).length, next: all ? [] : G.next};
+  }
   const items = G ? G.items : [];
   if (G && !garageSel) { const first = items.find(i => i.id === (G.next || [])[0]) || items.find(i => i.kind === "character"); garageSel = first && first.id; }
   section("garage", {G, garageTab, garageSel}, () => {
@@ -1156,12 +1424,20 @@ function renderGarage() {
       const cols = (isChar ? [...WEIGHTS, ["Mii", "Mii"]] : WEIGHTS).map(([w, label]) => {
         const here = list.filter(i => i.weight === w);
         if (!here.length) return "";
-        return `<div class="${isChar ? "band" : "wcol"}"><h4>${label}<i></i><em class="num">${here.filter(i => i.unlocked).length}/${here.length}</em></h4>${isChar ? `<div class="tokens">${here.map(tokenHTML).join("")}</div>` : `<div class="vlist">${here.map(rowHTML).join("")}</div>`}</div>`;
+        const full = here.every(i => i.unlocked);
+        return `<div class="${isChar ? "band" : "wcol"} ${full ? "full" : ""}"><h4>${full ? "★ " : ""}${label}<i></i><em class="num">${here.filter(i => i.unlocked).length}/${here.length}</em></h4>${isChar ? `<div class="tokens">${here.map(tokenHTML).join("")}</div>` : `<div class="vlist">${here.map(rowHTML).join("")}</div>`}</div>`;
       }).join("");
       grid = `<div class="${isChar ? "bands" : "wcols"}">${cols}</div>`;
     }
     const next = (G.next || []).map(id => items.find(i => i.id === id)).filter(Boolean);
+    const strip = `<div class="ttstrip gstrip" data-in>${[["character", "Drivers"], ["kart", "Karts"], ["bike", "Bikes"]].map(([k, l]) => {
+      const n = items.filter(i => i.kind === k && i.unlocked).length, t = items.filter(i => i.kind === k).length;
+      return `<div class="goal ${n >= t ? "full" : ""}"><h4>${l}</h4><div><span class="big num">${n}</span><span class="bigw"> of ${t}</span></div>
+        <div class="meter ${n >= t ? "holo" : ""}" style="--c:var(--gold)"><b style="--w:${Math.max(2, Math.round(n / t * 100))}%"></b></div></div>`; }).join("")}</div>`;
+    const banner = G.unlocked >= G.total ? `<div class="ttdone" data-in><span class="rk g three" style="cursor:var(--cur);min-width:54px;height:34px;font-size:20px">★</span>
+      <div><b class="holo-t">Garage complete</b><span>Every driver, kart, bike and mode is yours.</span></div></div>` : "";
     return html + `<div class="head"><h2 style="flex:1"><span class="num">${G.unlocked}</span> of ${G.total} unlocked</h2><div class="filters gtabs" role="group" aria-label="Show">${tabs}</div></div>
+      ${banner}${strip}
       ${next.length ? `<p class="note">Closest to unlock: ${next.map(n => `<button class="btn ghost" style="padding:5px 12px;font-size:12px" data-gsel="${esc(n.id)}" data-gtabto="${esc(n.kind)}">${esc(n.name)}</button>`).join(" ")}</p>` : ""}
       <div class="sel"><div>${grid}</div>${specHTML(sel)}</div>`;
   });
@@ -1247,7 +1523,7 @@ function renderMove(force) {
 }
 
 // ---------- toasts, finish ----------
-let seenEvents = null, seenBadges = null;
+let seenEvents = null;
 function toast(text, color = "var(--good)") {
   const el = document.createElement("div");
   el.className = "toast"; el.style.setProperty("--c", color);
@@ -1264,7 +1540,7 @@ function finish(title) {
     s.className = "s"; s.style.setProperty("--dx", Math.cos(a) * d + "px"); s.style.setProperty("--dy", Math.sin(a) * d * .7 + "px"); s.style.setProperty("--r", (Math.random() * 360 | 0) + "deg");
     f.appendChild(s);
   }
-  $("flagTitle").textContent = title;
+  $("flagTitle").textContent = N(title);
   f.classList.remove("go"); void f.offsetWidth; f.classList.add("go");
   setTimeout(() => f.classList.remove("go"), 2900);
 }
@@ -1286,13 +1562,6 @@ function handleEvents() {
       else toast(`${esc(e.name)} · ${RANKS[e.rank]}`, "var(--ink-3)");
     }
   }
-  const earned = (S.milestones || []).filter(m => m.earned).map(m => m.id);
-  if (seenBadges === null) seenBadges = new Set(earned);
-  for (const id of earned) if (!seenBadges.has(id)) {
-    seenBadges.add(id);
-    const m = S.milestones.find(x => x.id === id);
-    toast(`Milestone · ${esc(m.title)}`, "var(--gold)"); finish(m.title);
-  }
 }
 
 // ---------- tabs: follow the section in view, slide the highlight ----------
@@ -1305,6 +1574,7 @@ function moveHl() {
 const PAGES = tabs.map(a => a.getAttribute("href").slice(1));
 let page = null;
 function showPage(name, first = false) {
+  if (name === "tt") { showPage("progress", first); requestAnimationFrame(() => $("tt").scrollIntoView({block: "start"})); return; }   // old links
   if (!PAGES.includes(name)) name = "now";
   if (name === page) return;
   page = name;
@@ -1323,6 +1593,7 @@ function showPage(name, first = false) {
 }
 tabs.forEach(a => a.addEventListener("click", e => { e.preventDefault(); showPage(a.getAttribute("href").slice(1)); }));
 addEventListener("hashchange", () => showPage(location.hash.slice(1)));
+document.addEventListener("change", e => { const t = e.target; if (t.matches && t.matches("select[data-lang]")) post("settings", {name_lang: t.value}); });
 showPage(location.hash.slice(1), true);
 addEventListener("resize", moveHl);
 // Animations on hidden pages, or while the window is hidden, are paused.
@@ -1372,7 +1643,11 @@ function settingsHTML() {
     <div class="group"><h3>Overlay</h3>${sw("auto_overlay", st.auto_overlay, "Show it during races")}
       <p class="note">Drag it to move it, drag its corner to resize it, double-click it for details, right-click it for more.</p>
       <div class="acts"><a class="btn ghost" href="#overlay" data-ovgo>Customise it</a><button class="btn ghost" data-setting-action="reset_overlay">Reset size and position</button></div></div>
-    <div class="group"><h3>Look</h3>${sw("star_cursor", st.star_cursor !== false, "Star cursor and click effects")}</div>
+    <div class="group"><h3>Look</h3>${sw("star_cursor", st.star_cursor !== false, "Star cursor and click effects")}
+      ${S.lang ? `<label class="selrow"><span>Game names</span><select data-lang aria-label="Language of game names">
+        <option value="auto"${S.lang.setting === "auto" ? " selected" : ""}>Like the game (${esc(S.lang.options[S.lang.auto])})</option>
+        ${Object.entries(S.lang.options).map(([k, n]) => `<option value="${k}"${S.lang.setting === k ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label>
+      <p class="note">Characters, karts, bikes, courses and cups, as the game calls them in that language.</p>` : ""}</div>
     ${S.play ? `<div class="group"><h3>Game</h3><p class="note">${S.play.path ? `Play starts ${esc(S.play.game)}${S.play.picked ? "" : ", found in Dolphin's game folders"}.` : esc(S.play.error)}</p>${S.play.dolphin ? gameForm(S.play) : ""}<p class="note">Dolphin closes on its own when you stop the game.</p></div>` : ""}
     ${a.autostart !== null && a.autostart !== undefined ? `<div class="group"><h3>Windows</h3>${sw("autostart", a.autostart, "Start with Windows")}</div>` : ""}
     <div class="group"><h3>Updates</h3>${sw("update_checks", st.update_checks, "Check once a day")}
@@ -1481,8 +1756,9 @@ async function loadOutlines() {
   try { outlines = await (await fetch("/api/outlines", {cache: "no-store"})).json(); outlinesV = S.outlines_v; stageKey = ""; render(); } catch (e) {}
 }
 function render() {
-  renderTop(); renderUpdate(); renderSetup(); renderSettings(); renderHeroText(); renderStage(); renderBadges();
-  renderProgress(); renderCups(); renderCourses(); renderPicks(); renderTT(); renderGarage(); renderOverlay(); handleGoto(); renderRun(); renderMove(); handleEvents(); moveHl();
+  setNames(S.names);
+  renderTop(); renderUpdate(); renderSetup(); renderSettings(); renderHeroText(); renderStage();
+  renderProgress(); renderCups(); renderCourses(); renderTT(); renderGarage(); renderOverlay(); handleGoto(); renderRun(); renderMove(); handleEvents(); moveHl();
   const hk = JSON.stringify((S.history || []).slice(0, 1).map(c => [c.id, c.races.length]));
   if (hk !== mapHistKey) { const first = !mapHistKey; mapHistKey = hk; if (!first && $("mapDlg").open) requestMap(); }
   loadOutlines();
@@ -1512,6 +1788,7 @@ document.addEventListener("click", e => {
   if (t.dataset.slot !== undefined) { post("license", {slot: Number(t.dataset.slot)}); return; }
   if (t.dataset.moveOpen !== undefined) { $("settings").close(); $("moveDlg").showModal(); renderMove(true); return; }
   if (t.dataset.move) { post("transfer", {action: t.dataset.move}); return; }
+  if (t.dataset.ttgo) { const c = $("ttc" + t.dataset.ttgo); if (c) { c.scrollIntoView({block: "center", behavior: RM ? "auto" : "smooth"}); c.classList.remove("ping"); void c.offsetWidth; c.classList.add("ping"); } return; }
   if (t.dataset.unpick !== undefined) { picked = null; render(); return; }
   if (t.dataset.gtab) { garageTab = t.dataset.gtab; render(); return; }
   if (t.dataset.gsel) {

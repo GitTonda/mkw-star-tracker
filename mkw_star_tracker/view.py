@@ -45,6 +45,8 @@ class RaceResult:
     stats: RaceStats | None = None  # counters at the finish line
     recorded: bool = False         # handed to the recorder already
     trace: RaceTrace | None = None  # where things went wrong, if the kart's position was readable
+    finish_ms: int = 0             # the race clock at the finish line, from the game
+    shown: int | None = None       # the score shown at the finish line: it stays on screen unchanged
 
     @property
     def best_score(self) -> int:
@@ -65,6 +67,8 @@ class Tracker:
         self.race_start_points: dict[int, int] = {}
         self.input_bonus: int | None = None  # detected Wheel/auto-drift bonus (0/10/25/35)
         self.pace = PaceTracker()
+        self.proj: list[int] = []   # recent projected finish frames, smoothed before showing
+        self._proj_key = None
         self.trace = RaceTrace()
         self._trace_key: tuple | None = None
         # Events for the history recorder: ("race_done", RaceResult, cup_key),
@@ -131,6 +135,8 @@ class Tracker:
                                                    clamp(raw_race_score(st, krt)), base,
                                                    stats=st, trace=None if trace.empty else trace)
             res.position = s.position
+            if not res.finish_ms and s.finish_ms:
+                res.finish_ms = s.finish_ms
             start = self.race_start_rank.get(k)
             if start is not None and s.gp_rank_score != start and res.game_delta is None:
                 res.game_delta = s.gp_rank_score - start
@@ -139,6 +145,30 @@ class Tracker:
                     res.recorded = True
                     self.events.append(("race_done", res, self.cup_key))
                     self._maybe_cup_done()
+
+    def steady(self, proj: int, krt: int, race: int, course: int) -> int:
+        """A projected finish, kept within reason and smoothed: the median of the last few,
+        so a single odd frame can't swing the number shown."""
+        key = (self.cup_key, race, course)
+        if key != self._proj_key:
+            self._proj_key, self.proj = key, []
+        proj = max(krt // 2, min(krt * 3, proj))
+        self.proj = (self.proj + [proj])[-7:]
+        return sorted(self.proj)[len(self.proj) // 2]
+
+    def summary(self) -> dict | None:
+        """The cup being played, for the menus: how far it got and how it ended."""
+        if not self.results or self.cup_key is None:
+            return None
+        cup, eclass, mirror = self.cup_key
+        races = [self.results.get(i) for i in range(4)]
+        marks = ["ok" if r and r.ok else "fail" if r else "pending" for r in races]
+        done = [r for r in races if r is not None]
+        hidden = sum(r.shown if r.shown is not None else r.best_score for r in done)
+        points = sum(race_points(r.position) for r in done)
+        complete = len(done) == 4
+        return {"cup": cup, "cls": 3 if mirror else eclass, "races": len(done), "marks": marks,
+                "complete": complete, "rank": gp_rank(hidden, points) if complete else None}
 
     def _calibrate(self, res: RaceResult) -> None:
         """The game's own number reveals the Wheel/auto-drift bonus we can't read:
@@ -219,6 +249,7 @@ class View:
     tt: bool = False                  # a Time Trial (ttview): slack_s against tt_target
     tt_target: str = ""               # "expert 1:33.702"
     tt_flash: tuple = (0, "", "")     # (sequence, text, status): a new sequence flashes once
+    menu: dict | None = None          # in the menus: what's being set up, and the cup just left (Session)
 
     @property
     def banner(self) -> str:
@@ -245,7 +276,9 @@ def build_view(s: Snapshot, t: Tracker, source: str = "", tight_pts: int = 15) -
     for i in range(4):
         r = t.results.get(i)
         if r is not None:
-            v.cup[i] = ("ok" if r.ok else "fail", str(r.best_score))
+            sc = r.shown if (i == s.race_number and r.shown is not None) else r.best_score
+            ok = r.position == 1 and sc >= THREE_STAR_RACE_SCORE
+            v.cup[i] = ("ok" if ok else "fail", str(sc))
             src = "confirmed by the game" if r.game_delta is not None else "calculated"
             v.details.append(f"Race {i + 1}, {course_name(r.course_id)}: {r.best_score} ({src})")
         elif i < s.race_number:
@@ -264,6 +297,9 @@ def build_view(s: Snapshot, t: Tracker, source: str = "", tight_pts: int = 15) -
         v.status, v.headline, v.sub = WARN, "?", "No target time for this course"
         return v
     st = s.stats
+    res_now = t.results.get(s.race_number)
+    if s.finished and res_now is not None and res_now.stats is not None:
+        st = res_now.stats   # after the finish the counters can still move: show the race as it ended
     # The score uses frameCounter, which includes the countdown; the HUD clock
     # starts at GO. Show every time on the HUD clock.
     off = st.frames - s.race_timer if s.stage == 2 and 0 < s.race_timer <= st.frames else 0
@@ -293,8 +329,12 @@ def build_view(s: Snapshot, t: Tracker, source: str = "", tight_pts: int = 15) -
         raw = raw_race_score(st, krt)
         res = t.results.get(s.race_number)
         score = res.best_score if res else clamp(raw)
+        if res is not None:   # what showed at the finish line stays: no jump when the game's number lands
+            if res.shown is None:
+                res.shown = score
+            score = res.shown
         v.headline, v.headline_label = str(score), "of 250"
-        confirmed = res is not None and res.game_delta is not None
+        confirmed = res is not None and res.game_delta is not None and res.game_delta == score
         if s.position != 1:
             v.status, v.sub = BEHIND, f"Finished {ordinal(s.position)}, a 3-star cup needs every win"
         elif score < THREE_STAR_RACE_SCORE:
@@ -309,9 +349,10 @@ def build_view(s: Snapshot, t: Tracker, source: str = "", tight_pts: int = 15) -
             race_proj = (t.pace.project(s.race_timer, s.race_completion, s.lap_count)
                          if t.pace.key == (t.cup_key, s.race_number, s.course_id) and s.race_timer else None)
             if race_proj is None:  # not enough recent history yet: whole-race average
-                race_proj = projected_finish_frame(s.race_timer or st.frames, s.race_completion, s.lap_count)
+                race_proj = projected_finish_frame(s.race_timer or st.frames, t.pace.completion(s.race_completion),
+                                                   s.lap_count)
             if race_proj is not None:
-                proj = race_proj + (off if s.race_timer else 0)
+                proj = t.steady(race_proj + (off if s.race_timer else 0), krt, s.race_number, s.course_id)
         v.finish_by = hud(lf) if lf is not None else ""
         if proj is None:
             # Not enough of the race done to project a pace yet.
@@ -374,6 +415,10 @@ class Session:
         from . import ttview
         self.tt = ttview.TTTracker()
         self.tt_best: dict[int, int] = {}  # course id -> best Time Trial ms from the save, set by the app
+        self._in_menu = False
+        self._menu_since: float | None = None
+        self._last_cup: dict | None = None   # the cup the player last left, shown for a while in the menus
+        self._last_cup_at = 0.0
 
     def poll(self) -> View:
         d = self.dolphin
@@ -390,6 +435,11 @@ class Session:
                 self._read_game_id()
             snap = self.game.snapshot()
             region = REGION_NAMES.get(snap.game_id, snap.game_id)
+            if snap.in_menu:
+                return self._menu(snap)
+            if self._menu_since is not None and not self._in_menu:   # how long loads take, to tune the holds
+                _log.info("race objects were gone %.1f s (a load)", time.monotonic() - self._menu_since)
+            self._in_menu, self._menu_since = False, None
             if snap.in_tt:  # Time Trials leave the Grand Prix cup alone
                 from . import ttview
                 self.tt.update(snap, self.tt_best)
@@ -420,6 +470,42 @@ class Session:
             self._idle = View(sub="Something went wrong reading the game",
                               details=[f"{type(e).__name__}: {e}"])
             return self._idle
+
+    MENU_HOLD_S = 1.5        # the race objects are gone this long: it's the menus, not a scene change
+    MENU_HOLD_CUP_S = 6.0    # mid-cup, the load between two races looks the same: wait a little longer
+
+    def _menu(self, s: Snapshot) -> View:
+        """The menus: what the player is choosing, and (for a while) how the cup just left went.
+        Between Grand Prix races the race objects vanish too, so a short gap is a loading screen."""
+        now = time.monotonic()
+        if self._menu_since is None:
+            self._menu_since = now
+        summary = self.tracker.summary()
+        mid_cup = bool(summary and not summary["complete"])
+        if now - self._menu_since < (self.MENU_HOLD_CUP_S if mid_cup else self.MENU_HOLD_S):
+            return View(sub="Loading")   # the overlay keeps what it showed
+        if not self._in_menu:   # just came out of a race
+            self._in_menu = True
+            tr = self.tracker
+            if tr.results and not tr.cup_closed:   # quit mid-cup: the cup is over, history says so now
+                tr._flush(4)
+                if not tr.cup_closed:   # (a 4th race flushed now may have completed it)
+                    tr.events.append(("cup_abandoned",))
+                tr.cup_closed = True
+                events = tr.drain_events()
+                if self.recorder is not None:
+                    try:
+                        self.recorder.handle(events, s.game_id)
+                    except Exception:
+                        _log.exception("couldn't record the cup you left")
+            if summary:
+                self._last_cup, self._last_cup_at = summary, now
+        m = {k: getattr(s, "menu_" + k) for k in ("mode", "class", "mirror", "cup", "course", "character", "vehicle")}
+        if m != getattr(self, "_menu_logged", None):   # what the menus read as, once per change (bug reports)
+            self._menu_logged = dict(m)
+            _log.info("menu: %s", m)
+        m["last"], m["last_age"] = self._last_cup, time.monotonic() - self._last_cup_at if self._last_cup else None
+        return View(sub="In the menus", menu=m)
 
     def _measure(self, s: Snapshot) -> None:
         if s.in_gp and s.stage == 2 and not s.finished and s.race_timer:

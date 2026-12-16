@@ -29,6 +29,7 @@ KEYS = {
     ("Video_Settings", "ShaderCompilationMode"): ("GFX.ini", "Settings", "0"),
     ("Video_Settings", "WaitForShadersBeforeStarting"): ("GFX.ini", "Settings", "False"),
     ("Video_Settings", "InternalResolution"): ("GFX.ini", "Settings", "1"),
+    ("Video_Settings", "BorderlessFullscreen"): ("GFX.ini", "Settings", "False"),
 }
 
 
