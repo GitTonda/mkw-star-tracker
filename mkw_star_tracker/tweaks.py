@@ -52,7 +52,8 @@ def recommend(eff: dict, live: dict, speeds: list[dict], platform: str = sys.pla
                                "2x native, sharper textures at an angle", "looks",
                                "At 1x Dolphin draws the game at the Wii's own size and stretches it to your screen, "
                                "so the 3D is blurry and HD texture packs can't show their detail. 2x is twice as sharp. "
-                               "Your races run at full speed now; if Game speed drops after this, Undo puts it back.",
+                               "Off unless you tick it: it costs your graphics chip about four times the work, which many laptops can't keep up with. "
+                               "If Game speed drops after this, Undo puts it back.",
                                {("Video_Settings", "InternalResolution"): "2",
                                 ("Video_Enhancements", "MaxAnisotropy"): "2"}))
 

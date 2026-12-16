@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.1
+
+- **Picture sharpness is no longer ticked by default** in Run better. 2x resolution is too much for many laptops, so it's now only applied if you tick it.
+
 ## 1.8.0
 
 - **Game patches in Run better.** A new group with add-ons for the game itself. None of them changes races, items or the hidden score.

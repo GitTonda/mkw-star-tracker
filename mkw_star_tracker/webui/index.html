@@ -1472,7 +1472,7 @@ function renderRun() {
     let dolphin;
     if (!R.found) dolphin = `<div class="panel" data-in style="--i:1"><h3>Dolphin's settings</h3><p class="note">Dolphin's settings folder wasn't found. Start Dolphin once, then check again here.</p></div>`;
     else {
-      const rows = (R.changes || []).map((c, i) => `<label class="tw" data-in style="--i:${i + 2}"><input type="checkbox" data-tweak="${esc(c.id)}" ${c.id === "force30" ? "" : "checked"}>
+      const rows = (R.changes || []).map((c, i) => `<label class="tw" data-in style="--i:${i + 2}"><input type="checkbox" data-tweak="${esc(c.id)}" ${c.id === "force30" || c.id === "sharpness" ? "" : "checked"}>
           <b>${esc(c.title)}</b><span class="to">${esc(c.now)} → <em>${esc(c.to)}</em></span>
           <span class="ft">${esc(c.why)}${c.impact === "big" ? " <strong style=\"color:var(--ink)\">Big difference.</strong>" : ""}</span></label>`).join("");
       const ok = (R.ok || []).map(o => `<span class="tag" style="--c:var(--good)"><i></i>${esc(o.title)} ✓</span>`).join("");
