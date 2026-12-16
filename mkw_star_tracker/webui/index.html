@@ -412,6 +412,25 @@ details.race[open] .chev { transform: rotate(90deg); color: var(--ink) }
 .ttc.done { background: linear-gradient(100deg, rgba(255,155,200,.10), rgba(169,228,255,.11), rgba(185,255,176,.08)), var(--plate) }
 .ttc.done h4 { background: linear-gradient(115deg, #FFE9A3, #FF9BC8, #A9E4FF, #B9FFB0, #FFE9A3) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: holo 5s linear infinite }
 .ttc .star { color: #F2C94C; margin-right: 4px }
+/* alive: each course carries its map, the next bar to fill breathes, filled bars catch the light */
+.ttc { overflow: hidden; transition: background var(--t1), transform var(--t2) var(--out) }
+.ttc > :not(.tmap) { position: relative }
+.ttc .tmap { position: absolute; right: 6px; top: 6px; width: 74px; height: 50px; opacity: .22; transition: opacity var(--t2), transform var(--t3) var(--out); pointer-events: none }
+.ttc .tmap svg { width: 100%; height: 100% }
+.ttc .tmap .noplate { display: none }   /* no outline mapped yet: nothing rather than a label */
+.ttc.has .tmap { opacity: .45 }
+.ttc:hover { background: var(--plate-2); transform: translateY(-2px) }
+.ttc:hover .tmap { opacity: .9; transform: scale(1.08) rotate(-3deg) }
+.ttc.none { opacity: .72 }
+.ttc.none:hover { opacity: 1 }
+.ladder i.on { overflow: hidden }
+.ladder i.on::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.55) 50%, transparent 70%); transform: translateX(-120%); animation: sheen 5s var(--out) infinite; animation-delay: calc(var(--d, 0) * 180ms) }
+.ladder i.nx { box-shadow: inset 0 0 0 1px var(--gold); animation: breathe 1.8s ease-in-out infinite }
+@keyframes breathe { 50% { box-shadow: inset 0 0 0 1px rgba(242,201,76,.25); background: rgba(242,201,76,.18) } }
+.ttc.ping { animation: ping 1.2s var(--out) }
+@keyframes ping { 0%, 40% { box-shadow: inset 0 0 0 2px var(--gold); background: var(--plate-2) } }
+.ttnear button.chip { border: 0; cursor: var(--cur-hot); color: var(--ink-2); transition: transform var(--t2) var(--out), background var(--t1) }
+.ttnear button.chip:hover { transform: translateY(-2px); background: var(--plate) ; color: var(--ink) }
 @media (max-width: 980px) { .ttgrid { grid-template-columns: repeat(2, minmax(0, 1fr)) } .ttcup { grid-column: 1 / -1 } }
 
 /* garage: select screens */
@@ -988,7 +1007,7 @@ function renderTT() {
   const T = S.inventory && S.inventory.tt;
   if (T && ttSeen !== null && T.experts > ttSeen) { toast(`Expert ghost unlocked · ${T.experts} of 32`, "var(--gold)"); finish("Expert ghost unlocked"); }
   if (T) ttSeen = T.experts;
-  section("tt", T, T => {
+  section("tt", {T, o: outlinesV}, ({T}) => {
     let html = `<div class="eyebrow" style="--c:var(--good)">Time trials</div>`;
     if (!T) return html + `<h2>Your times</h2><p class="note">Star Tracker reads them from your save file. Play once so the game creates it.</p>`;
     const secs = ms => (ms / 1000).toFixed(3);
@@ -998,12 +1017,13 @@ function renderTT() {
       <div class="meter ${n >= 32 ? "holo" : ""}" style="--c:var(--gold)"><b style="--w:${Math.max(2, Math.round(n / 32 * 100))}%"></b></div>
       <p class="note">${n >= 32 ? "All 32. Done." : nx ? `${nx.need - nx.have} more for <b style="color:var(--ink)">${esc(nx.name)}</b>.` : `${32 - n} to go.`}</p></div>`;
     const near = T.rows.filter(r => r.ms && r.next).sort((a, b) => a.next.gap_ms - b.next.gap_ms).slice(0, 4);
+    let i = 0;
     const cell = r => {
       const done = r.level === 3;
       const gap = !r.ms ? `Staff ghost <b class="num">${esc(r.marks[0].time)}</b>` : r.next ? `<b class="num">${secs(r.next.gap_ms)} s</b> to ${esc(r.next.name.toLowerCase())}` : "Expert ghost beaten";
-      return `<div class="ttc ${done ? "done" : ""}" title="${esc(r.marks.map(m => `${m.name} ${m.time}`).join("\n"))}"><h4>${done ? '<span class="star" aria-hidden="true">★</span>' : ""}${esc(courseName(r.course_id))}</h4>
+      return `<div class="ttc ${done ? "done" : ""} ${r.ms ? "has" : "none"}" id="ttc${r.course_id}" data-in style="--i:${i++ % 12}" title="${esc(r.marks.map(m => `${m.name} ${m.time}`).join("\n"))}"><div class="tmap" aria-hidden="true">${trackFor(r.course_id, {thin: 0.03, empty: ""})}</div><h4>${done ? '<span class="star" aria-hidden="true">★</span>' : ""}${esc(courseName(r.course_id))}</h4>
         <div class="tm num ${r.ms ? "" : "none"}">${r.ms ? esc(r.time) : "No time"}</div>
-        <div class="ladder" role="img" aria-label="${r.level} of 3 targets beaten">${r.marks.map((m, k) => `<i class="${k < r.level ? "on" : ""}"></i>`).join("")}</div>
+        <div class="ladder" role="img" aria-label="${r.level} of 3 targets beaten">${r.marks.map((m, k) => `<i class="${k < r.level ? "on" : k === r.level && r.ms ? "nx" : ""}" style="--d:${k + r.course_id}"></i>`).join("")}</div>
         <div class="gap">${gap}</div></div>`;
     };
     const cupRow = c => { const all = CUP_COURSES[c].every(cid => T.rows[cid].level === 3);
@@ -1012,8 +1032,8 @@ function renderTT() {
     return html + `<div class="head"><div><h2 style="margin-top:8px"><span class="num">${beaten}</span> of 32 expert ghosts beaten</h2>
       <p class="note">Three bars per course: the staff ghost, the time that unlocks the expert ghost, and the expert ghost. Fill all three and the course turns holographic.</p></div></div>
       <div class="ttstrip" data-in>${goal(T.courses, "Courses with a time", T.next_courses)}${goal(T.experts, "Expert ghosts unlocked", T.next_expert)}${goal(beaten, "Expert ghosts beaten")}</div>
-      ${near.length ? `<div class="ttnear">Closest next: ${near.map(r => `<span class="chip"><b class="num">${secs(r.next.gap_ms)} s</b>${esc(courseName(r.course_id))}</span>`).join("")}</div>` : ""}
-      <div class="ttgrid" data-in><div class="sep eyebrow small" style="--c:var(--good)">Nitro cups</div>${[0, 1, 2, 3].map(cupRow).join("")}
+      ${near.length ? `<div class="ttnear">Closest next: ${near.map(r => `<button class="chip" data-ttgo="${r.course_id}"><b class="num">${secs(r.next.gap_ms)} s</b>${esc(courseName(r.course_id))}</button>`).join("")}</div>` : ""}
+      <div class="ttgrid"><div class="sep eyebrow small" style="--c:var(--good)">Nitro cups</div>${[0, 1, 2, 3].map(cupRow).join("")}
         <div class="sep eyebrow small" style="--c:var(--gold)">Retro cups</div>${[4, 5, 6, 7].map(cupRow).join("")}</div>`;
   });
 }
@@ -1663,6 +1683,7 @@ document.addEventListener("click", e => {
   if (t.dataset.slot !== undefined) { post("license", {slot: Number(t.dataset.slot)}); return; }
   if (t.dataset.moveOpen !== undefined) { $("settings").close(); $("moveDlg").showModal(); renderMove(true); return; }
   if (t.dataset.move) { post("transfer", {action: t.dataset.move}); return; }
+  if (t.dataset.ttgo) { const c = $("ttc" + t.dataset.ttgo); if (c) { c.scrollIntoView({block: "center", behavior: RM ? "auto" : "smooth"}); c.classList.remove("ping"); void c.offsetWidth; c.classList.add("ping"); } return; }
   if (t.dataset.unpick !== undefined) { picked = null; render(); return; }
   if (t.dataset.gtab) { garageTab = t.dataset.gtab; render(); return; }
   if (t.dataset.gsel) {
