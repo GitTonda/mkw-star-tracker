@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.8.2
 
 - **The Shop.** A new tab with free add-ons for the game, made by the Mario Kart Wii modding community. Press Get, restart the game in Dolphin, and it's in. None of them changes races, items or your scores.
   - Look: no sun filter, no sun glare, sharp backgrounds, no fog, no lightning flash, no camera shake, and HD texture packs.
