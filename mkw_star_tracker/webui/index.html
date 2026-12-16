@@ -390,6 +390,25 @@ details.race[open] .chev { transform: rotate(90deg); color: var(--ink) }
 .crow .sc small { display: block; font: italic 600 12px/1.2 var(--cond); color: var(--ink-2); letter-spacing: .04em; margin-top: 4px; text-transform: uppercase }
 .crow .sc .spare { display: block; margin: 3px 0 0; font-size: 14px }
 .crow.none h4 { color: var(--ink-2) }
+/* alive: the map redraws under the pointer, spare points shine, the closest course to 250 breathes, mastered ones go holo */
+.crow { position: relative; transition: background var(--t1), transform var(--t2) var(--out) }
+.crow:hover { transform: translateX(4px) }
+.crow .mini svg { transition: transform var(--t3) var(--out) }
+.crow:hover .mini svg, .ttc:hover .tmap svg { transform: scale(1.08) rotate(-3deg) }
+.crow:hover .trk-line, .ttc:hover .trk-line { stroke: var(--gold); animation: redraw 1s var(--out) }
+@keyframes redraw { from { stroke-dashoffset: var(--len, 0) } to { stroke-dashoffset: 0 } }
+.crow .meter i { overflow: hidden }
+.crow .meter i::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 20%, rgba(255,255,255,.8) 50%, transparent 80%); transform: translateX(-120%); animation: sheen 3.5s var(--out) infinite; animation-delay: calc(var(--i, 0) * 200ms) }
+.crow .meter.nx u { animation: tickpulse 1.6s ease-in-out infinite }
+@keyframes tickpulse { 50% { box-shadow: 0 0 0 3px rgba(242,201,76,.45); background: var(--gold) } }
+.crow .nxtag { font: italic 700 11px/1 var(--cond); text-transform: uppercase; letter-spacing: .08em; color: var(--gold); margin-left: 6px; animation: breathe-t 1.6s ease-in-out infinite }
+@keyframes breathe-t { 50% { opacity: .45 } }
+.crow.mastered { background: linear-gradient(100deg, rgba(255,155,200,.05), rgba(169,228,255,.06), rgba(185,255,176,.04)) }
+.crow.mastered h4 { background: linear-gradient(115deg, #FFE9A3, #FF9BC8, #A9E4FF, #B9FFB0, #FFE9A3) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: holo 5s linear infinite }
+.crow .star { color: #F2C94C; -webkit-text-fill-color: #F2C94C; margin-right: 5px }
+.cpanel { position: relative; overflow: hidden }
+.cpanel.done::before { content: ""; position: absolute; left: 0; top: 0; right: 0; height: 3px; background: linear-gradient(115deg, #F2C94C 0%, #FFE9A3 14%, #FF9BC8 28%, #A9E4FF 42%, #B9FFB0 56%, #FFE9A3 70%, #F2C94C 84%, #FFD36B 100%) 0 0 / 300% 100%; animation: holo 5s linear infinite }
+.cpanel.done::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(100deg, transparent 40%, rgba(255,255,255,.06) 50%, transparent 60%); transform: translateX(-120%); animation: sheen 6s var(--out) infinite }
 @media (max-width: 700px) { .crow { grid-template-columns: 72px minmax(0, 1fr) 84px } .crow .setup { grid-column: 2 / -1; grid-row: 2 } }
 
 /* time trials: the cups as rows, the four courses across, like the progress table above */
@@ -1000,21 +1019,24 @@ function renderCourses() {
     const done = Object.keys(byCourse).length;
     let html = `<div class="head"><div><div class="eyebrow" style="--c:var(--bad)">Courses</div><h2 style="margin-top:8px">Every course, cup by cup</h2>
       <p class="note">${done} of 32 raced${cls !== null ? ` in ${CLASSES[cls]}` : ""}. The big number is your average hidden score, counted past the game's 250 cap so you see what you have to spare. Click a course for its map.</p></div>${classFilters()}</div>`;
+    const avgOf = cid => byCourse[cid] ? Math.round(byCourse[cid].raw / byCourse[cid].races) : null;
+    const nxt = Object.keys(byCourse).map(Number).filter(c => avgOf(c) < 250).sort((a, b) => avgOf(b) - avgOf(a))[0];   // closest to 250
     const course = (cid, i) => {
       const k = byCourse[cid], p = pickFor(cid, pcls);
-      const avg = k ? Math.round(k.raw / k.races) : null, best = k ? k.rawBest : null;
+      const avg = avgOf(cid), best = k ? k.rawBest : null, mastered = avg !== null && avg >= 250, isNx = cid === nxt;
       const col = avg === null ? "var(--ink-3)" : avg >= 250 ? "var(--good)" : avg >= 200 ? "var(--tight)" : "var(--bad)";
       const leak = k && Object.entries(k.leaks).sort((a, b) => b[1] - a[1])[0];
       const leakTxt = !k ? "Not raced yet" : leak && leak[1] / k.races >= 1 ? `<b class="num">−${Math.round(leak[1] / k.races)}</b> a race on ${esc(leak[0].toLowerCase())}` : `<b>Clean</b> so far`;
-      const meter = k ? `<div class="meter" style="--c:${col}" role="img" aria-label="Average ${avg}, 250 needed"><b style="--w:${Math.max(2, Math.min(80, avg / 312.5 * 100))}%"></b>${avg > 250 ? `<i style="--x:${Math.min(20, (avg - 250) / 312.5 * 100)}%"></i>` : ""}<u></u></div>` : "";
-      return `<button class="crow ${k ? "" : "none"}" data-in style="--i:${i}" data-map="${cid}" data-mirror="${k && !k.mapped && k.mapped_mirror ? 1 : 0}" aria-label="Map of ${esc(courseName(cid))}">
+      const meter = k ? `<div class="meter ${isNx ? "nx" : ""}" style="--c:${col}" role="img" aria-label="Average ${avg}, 250 needed"><b style="--w:${Math.max(2, Math.min(80, avg / 312.5 * 100))}%"></b>${avg > 250 ? `<i style="--x:${Math.min(20, (avg - 250) / 312.5 * 100)}%"></i>` : ""}<u></u></div>` : "";
+      return `<button class="crow ${k ? "" : "none"} ${mastered ? "mastered" : ""}" data-in style="--i:${i}" data-map="${cid}" data-mirror="${k && !k.mapped && k.mapped_mirror ? 1 : 0}" aria-label="Map of ${esc(courseName(cid))}">
         <div class="mini">${trackFor(cid, {thin: 0.02, empty: ""})}</div>
-        <div><h4>${esc(courseName(cid))}</h4><div class="leak ${k && !(leak && leak[1] / k.races >= 1) ? "clean" : ""}">${leakTxt}${k ? `, ${k.races} race${k.races === 1 ? "" : "s"}` : ""}</div>${meter}</div>
+        <div><h4>${mastered ? '<span class="star" aria-hidden="true">★</span>' : ""}${esc(courseName(cid))}${isNx ? '<span class="nxtag">closest to 250</span>' : ""}</h4><div class="leak ${k && !(leak && leak[1] / k.races >= 1) ? "clean" : ""}">${leakTxt}${k ? `, ${k.races} race${k.races === 1 ? "" : "s"}` : ""}</div>${meter}</div>
         <div class="setup">${p ? pickHTML(p, true) : ""}</div>
         <div class="sc num" style="color:${col}">${avg === null ? "–" : Math.min(avg, 250)}${avg > 250 ? `<span class="spare">+${avg - 250} spare</span>` : avg !== null && avg < 250 ? `<span class="spare" style="color:${col}">${250 - avg} short</span>` : ""}<small>${k ? `best ${Math.min(best, 250)}${best > 250 ? ` +${best - 250}` : ""}` : "avg"}</small></div></button>`;
     };
     const cupPanel = cup => { const w = cupPick(cup, pcls);
-      return `<div class="panel cpanel" data-in style="${cupVar(cup)};--i:${cup}"><div class="cuphead"><span>${A.cupIcon(cup)}<h3>${esc(CUPS[cup] + " Cup")}</h3></span>
+      const done = CUP_COURSES[cup].every(c => avgOf(c) !== null && avgOf(c) >= 250);
+      return `<div class="panel cpanel ${done ? "done" : ""}" data-in style="${cupVar(cup)};--i:${cup}"><div class="cuphead"><span>${A.cupIcon(cup)}<h3>${esc(CUPS[cup] + " Cup")}</h3></span>
         ${w ? `<span class="whole">Whole cup: <span class="pick"><b>${esc(w[1])}</b> with ${esc(w[0])}</span></span>` : ""}</div>
         ${CUP_COURSES[cup].map((cid, k) => course(cid, cup + k)).join("")}</div>`; };
     return html + `<div class="cgroup"><div class="eyebrow small" style="--c:var(--good)">Nitro cups</div><div class="cupgrid">${[0, 1, 2, 3].map(cupPanel).join("")}</div>
