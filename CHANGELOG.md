@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.7.0
 
 - **The overlay follows you into the menus.** Quitting a Grand Prix no longer leaves the last race stuck on screen.
   - It first shows how the cup you left went (its rank, or how many races you played), then your next target: the next cup to 3-star in the class you're picking, with the character and kart or bike to take. If your pick is different, it says what to switch to.
@@ -18,6 +18,9 @@
 - **Time Trials moved under Progress,** laid out like the Progress table: a row per cup, the four courses across.
 - **Points to spare.** The game counts at most 250 a race; Courses and Cups now show what you had beyond it (for example 250 +34).
 - **A cup you quit says so** instead of staying "in progress".
+- **Progress shows how far you are.** A counter per class, finished cups and classes turn holographic, the next cup to 3-star pulses, and a banner appears when all 32 are done.
+- **Courses and Time Trials feel alive.** Maps redraw under the pointer, the next target pulses, courses at 250 and beaten expert ghosts go holographic.
+- **Garage:** tiles fill the window, locked items show how close they are, the next unlocks pulse, and full weight classes turn holographic.
 
 ## 1.6.9
 
