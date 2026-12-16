@@ -494,3 +494,40 @@ def remove_pack(dest: Path) -> bool:
         return False
     shutil.rmtree(dest)
     return True
+
+
+_found_cache: dict[tuple[str, float, int], bool] = {}
+
+
+def looks_like_pack(zip_path: Path) -> bool:
+    """A finished .zip with Mario Kart Wii textures in it (an RMC folder or Dolphin's tex1_ names)."""
+    import zipfile
+    try:
+        st = zip_path.stat()
+    except OSError:
+        return False
+    key = (str(zip_path), st.st_mtime, st.st_size)
+    if key not in _found_cache:
+        ok = False
+        try:
+            if zipfile.is_zipfile(zip_path):   # a download still running has no central directory yet
+                with zipfile.ZipFile(zip_path) as z:
+                    names = z.namelist()
+                _plan(names)
+                low = [n.lower() for n in names]
+                ok = any(("rmc" in p) for n in low for p in n.split("/")[:-1]) or \
+                    sum(1 for n in low if n.rsplit("/", 1)[-1].startswith("tex1_")) >= 20
+        except (OSError, PackError, ValueError, zipfile.BadZipFile):
+            ok = False
+        _found_cache[key] = ok
+    return _found_cache[key]
+
+
+def packs_in(folder: Path, limit: int = 3) -> list[Path]:
+    """Texture pack zips sitting in a folder (Downloads), newest first."""
+    try:
+        zips = sorted((p for p in folder.iterdir() if p.suffix.lower() == ".zip" and p.is_file()),
+                      key=lambda p: p.stat().st_mtime, reverse=True)[:40]
+    except OSError:
+        return []
+    return [p for p in zips if looks_like_pack(p)][:limit]

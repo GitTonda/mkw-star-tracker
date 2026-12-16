@@ -58,3 +58,18 @@ class PackInstallTest(unittest.TestCase):
             self.assertFalse((dest / "a.png").exists())
             self.assertTrue(patches.remove_pack(dest))
             self.assertFalse(dest.exists())
+
+
+class FoundPackTest(unittest.TestCase):
+    def test_finds_finished_texture_zips_only(self):
+        import tempfile
+        import zipfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            with zipfile.ZipFile(d / "RMC.zip", "w") as z:
+                z.writestr("RMC/Kart/tex1_a.png", b"x")
+            with zipfile.ZipFile(d / "photos.zip", "w") as z:
+                z.writestr("beach.png", b"x")
+            (d / "half.zip").write_bytes(b"PK\x03\x04 still downloading")
+            self.assertEqual([p.name for p in patches.packs_in(d)], ["RMC.zip"])

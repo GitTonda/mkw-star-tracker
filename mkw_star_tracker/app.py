@@ -615,6 +615,8 @@ class App:
             tex = {"on": eff.get("Video_Settings.HiresTextures") == "True",
                    "pack": patches.installed_pack(patches.texture_dirs(paths.load, game_id)[0]),
                    "install": getattr(self, "_pack", None),
+                   "found": [{"path": str(p), "name": p.name, "mb": round(p.stat().st_size / 1e6)}
+                             for p in patches.packs_in(Path.home() / "Downloads")],
                    "files": patches.textures_installed(paths.load, game_id),
                    "folder": str(patches.texture_dirs(paths.load, game_id)[0]), "packs": patches.TEXTURE_PACKS}
             self._run_better = {"found": True, "game_id": game_id, "file": str(ini),
@@ -633,7 +635,7 @@ class App:
         try:
             if paths is None:
                 raise OSError("Dolphin's settings folder wasn't found")
-            if body.get("id") in ("pack_zip", "pack_folder", "pack_remove"):
+            if body.get("id") in ("pack_zip", "pack_folder", "pack_remove") or str(body.get("id")).startswith("pack_found:"):
                 self._pack_command(body["id"], paths, game_id)
                 return
             if body.get("id") == "textures":
@@ -654,8 +656,7 @@ class App:
 
     def _pack_command(self, what: str, paths, game_id: str) -> None:
         """Install a texture pack the player downloaded (zip or folder), or remove the one we installed."""
-        from tkinter import filedialog
-        from . import dolphincfg, patches
+        from . import dolphincfg, patches, pick
         dest = patches.texture_dirs(paths.load, game_id)[0]
         if what == "pack_remove":
             removed = patches.remove_pack(dest)
@@ -666,14 +667,11 @@ class App:
         if (getattr(self, "_pack", None) or {}).get("busy"):
             return
         start = str(Path.home() / "Downloads")
-        src = (filedialog.askopenfilename(title="Pick the texture pack you downloaded", initialdir=start,
-                                          filetypes=[("Zip archive", "*.zip"), ("All files", "*")])
-               if what == "pack_zip" else filedialog.askdirectory(title="Pick the unzipped texture pack folder", initialdir=start))
-        if not src:
-            return
-        self._pack = {"busy": True, "done": 0, "total": 0, "note": f"Installing {Path(src).name}…"}
+        title = "Pick the texture pack you downloaded" if what == "pack_zip" else "Pick the unzipped texture pack folder"
 
-        def go():
+        def install(src: str) -> None:
+            self._pack = {"busy": True, "done": 0, "total": 0, "note": f"Installing {Path(src).name}…"}
+            self.root.after(0, self._build_run_better)
             try:
                 n = patches.install_pack(Path(src), dest, progress=lambda d, t: self._pack.update(done=d, total=t))
                 dolphincfg.apply(paths, game_id, {("Video_Settings", "HiresTextures"): "True"})
@@ -683,6 +681,27 @@ class App:
                 log.exception("texture pack install failed")
                 self._pack = {"note": f"Couldn't install it: {e}", "error": True}
             self.root.after(0, self._build_run_better)
+
+        def tk_pick() -> None:   # no system picker here (Windows: Tk's is the native one); runs on the Tk thread
+            from tkinter import filedialog
+            src = (filedialog.askopenfilename(title=title, initialdir=start,
+                                              filetypes=[("Zip archive", "*.zip"), ("All files", "*")])
+                   if what == "pack_zip" else filedialog.askdirectory(title=title, initialdir=start))
+            if src:
+                threading.Thread(target=install, args=(src,), name="texture-pack", daemon=True).start()
+
+        def go() -> None:   # off the Tk thread: the picker can stay open as long as the player likes
+            if what.startswith("pack_found:"):   # one the page listed from Downloads: only from our own list
+                src = what[len("pack_found:"):]
+                if src not in {str(p) for p in patches.packs_in(Path(start))}:
+                    return
+            else:
+                src = pick.ask("file" if what == "pack_zip" else "folder", title, start)
+                if src is None:
+                    self.root.after(0, tk_pick)
+                    return
+            if src:
+                install(src)
         threading.Thread(target=go, name="texture-pack", daemon=True).start()
 
     def _open_textures(self) -> None:
