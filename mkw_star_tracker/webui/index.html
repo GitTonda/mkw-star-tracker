@@ -433,10 +433,11 @@ details.race[open] .chev { transform: rotate(90deg); color: var(--ink) }
 .shopgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px }
 .scard { background: var(--plate); display: grid; grid-template-rows: auto 1fr auto; min-width: 0; position: relative;
   clip-path: polygon(0 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%) }
-.scard.wide { grid-column: span 2; grid-template-columns: 160px 1fr; grid-template-rows: 1fr auto }
-.scard.wide .sart { grid-row: span 2; height: auto }
-.scard.wide .sfoot { grid-column: 2 }
-@media (max-width: 700px) { .scard.wide { grid-column: auto; grid-template-columns: 1fr } .scard.wide .sart { grid-row: auto; height: 104px } .scard.wide .sfoot { grid-column: auto } }
+.scard.wide { grid-column: 1 / -1; grid-template-columns: 180px minmax(0, 1fr) 200px; grid-template-rows: auto }
+.scard.wide .sart { height: auto; min-height: 150px }
+.scard.wide .sbody { padding: 16px 20px; max-width: 86ch }
+.scard.wide .sfoot { flex-direction: column; align-items: flex-end; justify-content: flex-end; padding: 16px 20px }
+@media (max-width: 860px) { .scard.wide { grid-template-columns: 1fr } .scard.wide .sart { min-height: 104px } .scard.wide .sfoot { flex-direction: row; align-items: center; justify-content: space-between } }
 .sart { height: 104px; display: grid; place-items: center; position: relative; overflow: hidden;
   background: linear-gradient(135deg, color-mix(in srgb, var(--sc) 22%, var(--plate-2)), var(--plate-2) 70%) }
 .sart::before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(-60deg, transparent 0 18px, color-mix(in srgb, var(--sc) 7%, transparent) 18px 20px) }
@@ -1551,7 +1552,7 @@ function renderShop() {
         <div class="sfoot">${T.on ? `<span class="owned">In your game ✓</span><button class="btn ghost" data-patch="textures" data-on="0">Switch off</button>`
           : `<span></span><button class="btn get" data-patch="textures" data-on="1" ${T.files ? "" : "disabled title=\"Install a pack first\""}>Switch on</button>`}</div></article>`);
     }
-    if (W && show("online")) cards.push(`<article class="scard${W.on ? " got" : ""}" style="--sc:${SHOP_C.online}">${art("globe", SHOP_C.online)}
+    if (W && show("online")) cards.push(`<article class="scard wide${W.on ? " got" : ""}" style="--sc:${SHOP_C.online}">${art("globe", SHOP_C.online)}
       <div class="sbody"><span class="scat">Online</span><h3>${esc(W.title)}</h3><p>${esc(W.why)}</p>${credit(W.author, W.source)}
         <ol class="wsteps">
           <li class="${W.certs ? "done" : ""}"><b>Wii system files</b> ${W.certs ? "✓ found" : `missing. In Dolphin: <em>Tools → Perform Online System Update → Current Region</em>. It downloads them from Nintendo once (without them the game stops with error 20100).`}</li>
