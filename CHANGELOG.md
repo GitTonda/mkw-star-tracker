@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **The Shop.** A new tab with free add-ons for the game, made by the Mario Kart Wii modding community. Press Get, restart the game in Dolphin, and it's in. None of them changes races, items or your scores.
+  - Look: no sun filter, no sun glare, sharp backgrounds, no fog, no lightning flash, no camera shake, and HD texture packs.
+  - Sound: no music, keeping sound effects and voices.
+  - Race: the speedometer, and skipping the course fly-over before each race.
+  - Online: a pointer to Wiimmfi, the free server that brings online races back.
+- **Run better catches Dolphin's "Auto" resolution.** If races slow down and Dolphin draws the game above the Wii's own size, it suggests going back to 1x.
+
 ## 1.8.1
 
 - **Picture sharpness is no longer ticked by default** in Run better. 2x resolution is too much for many laptops, so it's now only applied if you tick it.

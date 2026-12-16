@@ -467,8 +467,7 @@ class App:
             self._open_textures()
         elif isinstance(what, str) and what.startswith("patch:"):   # a patch's or texture pack's page: only our own list
             from . import patches
-            urls = {p["source"] for p in patches.PATCHES} | {t["url"] for t in patches.TEXTURE_PACKS}
-            if what[6:] in urls:
+            if what[6:] in patches.links():
                 webbrowser.open(what[6:])
 
     # ---------- move your save to another PC ----------
@@ -622,7 +621,7 @@ class App:
             self._run_better = {"found": True, "game_id": game_id, "file": str(ini),
                                 "live": live, "speeds": speeds, "can_undo": dolphincfg.can_undo(),
                                 "note": self._tweak_note, **tweaks.public(rec),
-                                "patches": patches.status(text, game_id), "textures": tex,
+                                "patches": patches.status(text, game_id), "textures": tex, "wiimmfi": patches.WIIMMFI,
                                 "cheats_on": eff.get("Core.EnableCheats") == "True"}
         except Exception:
             log.exception("run better check failed")

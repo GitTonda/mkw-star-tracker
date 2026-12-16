@@ -13,12 +13,20 @@ class PatchesTest(unittest.TestCase):
                 for ln in lines:
                     self.assertRegex(ln, r"^[0-9A-F]{8} [0-9A-F]{8}$")
         self.assertEqual(len(patches.SPEEDOMETER["RMCE01"]), 80)   # as published: 80 lines per region
+        # spot checks against the authors' posts
+        self.assertEqual(patches.NO_SUN_FILTER["RMCE01"], ["002572BF 00000000"])
+        self.assertEqual(patches.NO_SUN_GLARE["RMCP01"], ["0454D260 48000060", "0454B690 4082000C"])
+        self.assertEqual(patches.SKIP_FLYOVER["RMCK01"], ["045954F8 480000AC"])
+        ids = [p["id"] for p in patches.PATCHES]
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertEqual(len({p["name"] for p in patches.PATCHES}), len(ids))   # each its own $Name in the ini
 
     def test_status_follows_the_settings_file(self):
         p = patches.by_id("speedometer")
         text = set_gecko("", p["name"], p["author"], p["codes"]["RMCP01"], True)
         st = {x["id"]: x["on"] for x in patches.status(text, "RMCP01")}
-        self.assertEqual(st, {"speedometer": True})
+        self.assertTrue(st.pop("speedometer"))
+        self.assertFalse(any(st.values()))
 
 
 class PackInstallTest(unittest.TestCase):
