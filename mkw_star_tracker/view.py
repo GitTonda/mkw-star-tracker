@@ -437,6 +437,8 @@ class Session:
             region = REGION_NAMES.get(snap.game_id, snap.game_id)
             if snap.in_menu:
                 return self._menu(snap)
+            if self._menu_since is not None and not self._in_menu:   # how long loads take, to tune the holds
+                _log.info("race objects were gone %.1f s (a load)", time.monotonic() - self._menu_since)
             self._in_menu, self._menu_since = False, None
             if snap.in_tt:  # Time Trials leave the Grand Prix cup alone
                 from . import ttview
@@ -469,8 +471,8 @@ class Session:
                               details=[f"{type(e).__name__}: {e}"])
             return self._idle
 
-    MENU_HOLD_S = 3.0        # the race objects are gone this long: it's the menus, not a scene change
-    MENU_HOLD_CUP_S = 12.0   # mid-cup, the load between two races looks the same: wait longer
+    MENU_HOLD_S = 1.5        # the race objects are gone this long: it's the menus, not a scene change
+    MENU_HOLD_CUP_S = 6.0    # mid-cup, the load between two races looks the same: wait a little longer
 
     def _menu(self, s: Snapshot) -> View:
         """The menus: what the player is choosing, and (for a while) how the cup just left went.

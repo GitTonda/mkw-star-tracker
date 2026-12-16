@@ -185,10 +185,10 @@ class MenuHoldTest(unittest.TestCase):
         se.game.snapshot.return_value = gamemod.Snapshot(game_id="RMCE01", in_menu=True)
         with mock.patch("mkw_star_tracker.view.time.monotonic", return_value=100.0):
             self.assertIsNone(se.poll().menu)        # race 1 -> 2: a loading screen
-        with mock.patch("mkw_star_tracker.view.time.monotonic", return_value=105.0):
+        with mock.patch("mkw_star_tracker.view.time.monotonic", return_value=104.0):
             self.assertIsNone(se.poll().menu)
-        with mock.patch("mkw_star_tracker.view.time.monotonic", return_value=113.0):
-            v = se.poll()                             # still gone after 12 s: the player quit
+        with mock.patch("mkw_star_tracker.view.time.monotonic", return_value=107.0):
+            v = se.poll()                             # still gone after 6 s: the player quit
         self.assertEqual((v.menu["last"]["races"], v.menu["last"]["complete"]), (1, False))
 
 
