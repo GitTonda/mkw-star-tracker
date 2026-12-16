@@ -227,6 +227,12 @@ section { display: flex; flex-direction: column; gap: 16px; min-width: 0 }
 .cupname { display: flex; align-items: center; gap: 10px; font: italic 700 16px/1 var(--cond); text-transform: uppercase; letter-spacing: .06em }
 .cupname .icon { color: var(--ink-2); transition: transform var(--t2) var(--snap), color var(--t1) }
 .sheet tbody tr:hover .cupname .icon { transform: rotate(-12deg) scale(1.2); color: var(--gold) }
+.sheet tr.rowdone { background: linear-gradient(100deg, rgba(255,155,200,.07), rgba(169,228,255,.08), rgba(185,255,176,.06)) }
+.sheet tr.rowdone td:first-child { box-shadow: inset 3px 0 0 #FFE9A3 }
+.holo-name, .sheet th.holo-th { background: linear-gradient(115deg, #FFE9A3, #FF9BC8, #A9E4FF, #B9FFB0, #FFE9A3) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: holo 5s linear infinite }
+.rk.nx { box-shadow: inset 0 0 0 2px var(--gold); animation: breathe 1.8s ease-in-out infinite }
+.ttstrip.gpstrip { grid-template-columns: repeat(4, minmax(0, 1fr)) }
+@media (max-width: 760px) { .ttstrip.gpstrip { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--ink-2) }
 .legend span { display: flex; align-items: center; gap: 6px }
 .legend i { width: 12px; height: 12px; display: inline-block }
@@ -879,26 +885,48 @@ function rankCell(rec) {
   if (!rec.completed) return ["–", "n"];
   return [SHORT[rec.rank] || "?", rec.trophy === 0 ? "g" : rec.trophy === 1 ? "s" : rec.trophy === 2 ? "b" : "r"];
 }
+// ?gpdemo (some cups and a class done) or ?gpdemo=all: what Progress looks like as you finish it
+function gpDemo(lic) {
+  const all = /gpdemo=all/.test(location.search);
+  const cups = [0, 1, 2, 3].map(cls => lic.cups[cls].map((rec, k) => {
+    const three = all || cls === 0 || k === 0 || k === 4 || (cls === 2 && k < 3);
+    return three ? {...rec, completed: true, rank: 0} : rec.completed ? rec : {...rec, completed: (cls + k) % 3 === 0, rank: 1 + (k % 4)};
+  }));
+  return {...lic, cups, three_star_count: cups.flat().filter(r => r.completed && r.rank === 0).length};
+}
 function renderProgress() {
-  const lic = S.license;
-  return section("progress", {lic: lic && lic.cups, n: lic && lic.three_star_count, save: S.save, classFilter, picked}, () => {
+  let lic = S.license;
+  if (lic && /gpdemo/.test(location.search)) lic = gpDemo(lic);
+  const tgt = S.coach && !S.live ? [S.coach.cls, S.coach.cup] : null;
+  return section("progress", {lic: lic && lic.cups, n: lic && lic.three_star_count, save: S.save, classFilter, picked, tgt}, () => {
     if (!lic) return `<div class="eyebrow">Progress</div><h2>Your save file</h2>
       <div class="panel save-missing" data-in><b>${esc(S.save.error || "Save file not found")}</b>
         <p class="note">Play one race so the game creates it, or paste the path to rksys.dat if your Dolphin keeps its files somewhere else.</p>
         <form id="saveForm"><input name="path" placeholder="/path/to/rksys.dat" aria-label="Path to rksys.dat"><button class="btn">Use this file</button></form></div>`;
     const filters = ["All", ...CLASSES].map((label, i) => { const on = (classFilter === null && i === 0) || classFilter === i - 1;
       return `<button data-class="${i - 1}" aria-pressed="${on}">${label}</button>`; }).join("");
-    const head = `<tr><th>Cup</th>${CLASSES.map((c, i) => `<th class="${classFilter === i ? "on" : ""}">${c}</th>`).join("")}</tr>`;
-    const body = CUPS.map((cup, k) => `<tr><td><span class="cupname">${A.cupIcon(k)}${cup}</span></td>${[0, 1, 2, 3].map(cls => {
+    const three = (cls, k) => lic.cups[cls][k].completed && lic.cups[cls][k].rank === 0;
+    const colDone = [0, 1, 2, 3].map(cls => CUPS.every((_, k) => three(cls, k)));
+    const rowDone = CUPS.map((_, k) => [0, 1, 2, 3].every(cls => three(cls, k)));
+    const n = lic.three_star_count;
+    const banner = n >= 32 ? `<div class="ttdone" data-in><span class="rk g three" style="cursor:var(--cur);min-width:54px;height:34px;font-size:20px">3★</span>
+      <div><b class="holo-t">Every cup at 3 stars</b><span>All 32, in every class and in Mirror. The Grand Prix is complete.</span></div></div>` : "";
+    const strip = `<div class="ttstrip gpstrip" data-in>${[0, 1, 2, 3].map(cls => { const c = CUPS.filter((_, k) => three(cls, k)).length;
+      return `<div class="goal ${c >= 8 ? "full" : ""}"><h4>${CLASSES[cls]}</h4><div><span class="big num">${c}</span><span class="bigw"> of 8</span></div>
+        <div class="meter ${c >= 8 ? "holo" : ""}" style="--c:var(--gold)"><b style="--w:${Math.max(2, Math.round(c / 8 * 100))}%"></b></div>
+        <p class="note">${c >= 8 ? "Every cup at 3 stars." : `${8 - c} cup${8 - c === 1 ? "" : "s"} to go.`}</p></div>`; }).join("")}</div>`;
+    const head = `<tr><th>Cup</th>${CLASSES.map((c, i) => `<th class="${classFilter === i ? "on" : ""} ${colDone[i] ? "holo-th" : ""}">${colDone[i] ? "★ " : ""}${c}</th>`).join("")}</tr>`;
+    const body = CUPS.map((cup, k) => `<tr class="${rowDone[k] ? "rowdone" : ""}"><td><span class="cupname">${A.cupIcon(k)}<span class="${rowDone[k] ? "holo-name" : ""}">${cup}</span></span></td>${[0, 1, 2, 3].map(cls => {
       const rec = lic.cups[cls][k], [txt, kind] = rankCell(rec);
       const isPicked = picked && picked[0] === cls && picked[1] === k;
       const label = `${cup} Cup ${CLASSES[cls]}: ${rec.completed ? RANKS[rec.rank] : "not finished yet"}`;
-      return `<td class="${classFilter !== null && classFilter !== cls ? "dim" : ""}"><button class="rk ${kind} ${rec.completed && rec.rank === 0 ? "three" : ""} ${isPicked ? "picked" : ""}" style="--i:${cls * 8 + k}" data-cell="${cls},${k}" aria-label="${esc(label)}" aria-pressed="${!!isPicked}">${txt}</button></td>`;
+      const isTgt = tgt && tgt[0] === cls && tgt[1] === k && !three(cls, k);
+      return `<td class="${classFilter !== null && classFilter !== cls ? "dim" : ""}"><button ${isTgt ? 'title="Your next target" ' : ""}class="rk ${kind} ${isTgt ? "nx" : ""} ${rec.completed && rec.rank === 0 ? "three" : ""} ${isPicked ? "picked" : ""}" style="--i:${cls * 8 + k}" data-cell="${cls},${k}" aria-label="${esc(label)}" aria-pressed="${!!isPicked}">${txt}</button></td>`;
     }).join("")}</tr>`).join("");
     return `<div class="head"><div><div class="eyebrow" style="--c:var(--gold)">Progress</div><h2 style="margin-top:8px"><span class="num">${lic.three_star_count}</span> of 32 cups at 3 stars</h2>
         <p class="note">The best rank your save holds for every cup. Pick one to see your attempts.</p></div>
         <div class="filters" role="group" aria-label="Engine class">${filters}</div></div>
-      <div class="panel sheet" data-in><table><thead>${head}</thead><tbody>${body}</tbody></table></div>
+      ${banner}${strip}<div class="panel sheet" data-in><table><thead>${head}</thead><tbody>${body}</tbody></table></div>
       <div class="legend"><span><i style="background:var(--gold)"></i>Gold trophy</span><span><i style="background:var(--silver)"></i>Silver</span><span><i style="background:var(--bronze)"></i>Bronze</span></div>`;
   });
 }
