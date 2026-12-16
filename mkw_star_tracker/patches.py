@@ -451,8 +451,9 @@ PATCHES = [
 WIILINK = {"id": "wiilink", "name": "WiiLink WFC", "author": "WiiLink Team", "cat": "online", "glyph": "globe",
            "title": "Play online (WiiLink WFC)",
            "why": "Nintendo's online servers closed in 2014. WiiLink WFC is a free community server that brings "
-                  "online races back, and it works in Dolphin. Star Tracker downloads WiiLink's own code for your disc.",
-           "source": "https://wfc.wiilink.ca/online/mariokartwii",
+                  "online races back. On Dolphin it needs your own Wii or Wii U: WiiLink checks every emulator "
+                  "player against keys dumped from their console.",
+           "source": "https://wfc.wiilink.ca/online/mariokartwii", "guide": "https://wfc.wiilink.ca/dolphin",
            "url": "https://wfc.wiilink.ca/patches/{id3}D00.txt"}
 
 
@@ -499,7 +500,7 @@ TEXTURE_PACKS = [
 
 def links() -> set[str]:
     """Every page the shop may open."""
-    return {p["source"] for p in PATCHES} | {t["url"] for t in TEXTURE_PACKS} | {WIILINK["source"]}
+    return {p["source"] for p in PATCHES} | {t["url"] for t in TEXTURE_PACKS} | {WIILINK["source"], WIILINK["guide"]}
 
 
 def by_id(pid: str) -> dict | None:

@@ -640,7 +640,7 @@ class App:
                                 "live": live, "speeds": speeds, "can_undo": dolphincfg.can_undo(),
                                 "note": self._tweak_note, **tweaks.public(rec),
                                 "patches": patches.status(text, game_id), "textures": tex,
-                                "wiilink": {**{k: patches.WIILINK[k] for k in ("title", "why", "author", "source", "glyph", "cat")},
+                                "wiilink": {**{k: patches.WIILINK[k] for k in ("title", "why", "author", "source", "guide", "glyph", "cat")},
                                             "on": patches.WIILINK["name"] in dolphincfg.gecko_state(text)[1],
                                             "certs": patches.wii_certs_ready(paths),
                                             "busy": getattr(self, "_wiilink_busy", False)},

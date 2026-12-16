@@ -1563,8 +1563,8 @@ function renderShop() {
         <ol class="wsteps">
           <li class="${W.certs ? "done" : ""}"><b>Wii system files</b> ${W.certs ? "✓ found" : `missing. In Dolphin: <em>Tools → Perform Online System Update → Current Region</em>. It downloads them from Nintendo once (without them the game stops with error 20100).`}</li>
           <li class="${W.on ? "done" : ""}"><b>WiiLink's code</b> ${W.on ? "✓ in your game" : "press Get"}</li>
-          <li>Restart the game, then pick <em>Wii Wi-Fi Connection</em>.</li></ol>
-        <span class="by">If it still can't connect, WiiLink may need data from a real Wii: their guide explains it.</span></div>
+          <li><b>Your own Wii or Wii U</b>: WiiLink requires everyone on Dolphin to dump the keys from their own console (error 22001 without them). Dump them with BootMii, then in Dolphin: <em>Tools → Manage NAND → Import BootMii NAND Backup</em>. <button class="lnk" data-open="patch:${esc(W.guide)}">WiiLink's guide</button></li>
+          <li>Restart the game, then pick <em>Wii Wi-Fi Connection</em>.</li></ol></div>
       <div class="sfoot">${W.busy ? `<span class="owned" style="color:var(--ink-2)">Downloading…</span>` : W.on ? `<span class="owned">In your game ✓</span><button class="btn ghost" data-patch="wiilink" data-on="0">Remove</button>`
         : `<button class="btn get" data-patch="wiilink" data-on="1">Get</button>`}</div></article>`});
     const secs = SHOP_CATS.slice(1).filter(([k]) => show(k)).map(([k, l]) => {
