@@ -258,6 +258,20 @@ class History:
                              "Off-road": r["offroad"]})
                 for r in self.db.execute(q, args).fetchall()]
 
+    def all_races(self) -> list[tuple[int, bool, RaceRow]]:
+        """Every race with its class and mirror flag, for numbers the stats query can't do in SQL."""
+        rows = self.db.execute(
+            "SELECT c.engine_class, c.mirror, r.race_number, r.course, r.position, r.points, r.hidden_calc, "
+            "r.hidden_game, r.race_frames, r.frames_in_first, r.walls, r.hits, r.falls, r.offroad_frames, "
+            "r.mini_turbos, r.item_hits, r.rocket, r.ai_bonus, COALESCE(r.finish_ms, 0) finish_ms "
+            "FROM races r JOIN cups c ON c.id = r.cup_id").fetchall()
+        out = []
+        for r in rows:
+            d = dict(r)
+            cls, mirror = d.pop("engine_class"), bool(d.pop("mirror"))
+            out.append((cls, mirror, RaceRow(**d)))
+        return out
+
     def race_seconds(self) -> float:
         """Time spent racing in the races logged here (race clock, finish line to finish line)."""
         r = self.db.execute("SELECT COALESCE(SUM(race_frames), 0) FROM races").fetchone()

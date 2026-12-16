@@ -28,7 +28,8 @@ from . import KOFI, REPO, __version__, config, launcher, names, overlaycfg, save
 from .history import History, Recorder
 from .krt import course_name
 from .overlay import Overlay, _import_tk, open_root
-from .rank import THREE_STAR_RACE_SCORE
+from .krt import krt_frames
+from .rank import RACE_MAX, THREE_STAR_RACE_SCORE, RaceStats, clamp, raw_race_score
 from .view import CUP_NAMES, Session
 from .web import Bridge, WebServer
 
@@ -940,10 +941,14 @@ class App:
                            "game": r.hidden_game, "points": r.points, "time_ms": r.finish_ms,
                            "frames": r.race_frames, "first_s": round(r.frames_in_first / 59.94, 1),
                            "walls": r.walls, "hits": r.hits, "falls": r.falls, "offroad": r.offroad_frames // 3,
-                           "mts": r.mini_turbos, "items": r.item_hits, "rocket": r.rocket, "ai": r.ai_bonus}
+                           "mts": r.mini_turbos, "items": r.item_hits, "rocket": r.rocket, "ai": r.ai_bonus,
+                           "raw": raw_score(r, c.engine_class)}
                           for r in c.races],
                 "why": _why(c),
             })
+        raws: dict = {}   # (course, class) -> the scores before the game's 250 cap, where they can be worked out
+        for eclass, _mirror, r in self.history.all_races():
+            raws.setdefault((r.course, eclass), []).append(raw_score(r, eclass))
         courses = []
         self._course_best = {}
         mapped = self.history.mapped_courses()
@@ -954,6 +959,8 @@ class App:
                             "races": s.races,
                             "best": s.best, "average": s.average, "share": s.share_250,
                             "leak": leak if pts else "", "leak_pts": pts or 0,
+                            "raw_best": max((x for x in raws.get((s.course, s.engine_class), []) if x is not None), default=None),
+                            "raw_avg": _raw_avg(raws.get((s.course, s.engine_class), [])),
                             "mapped": mapped.get((s.course, False), 0),
                             "mapped_mirror": mapped.get((s.course, True), 0)})
         self._hist_cache = (self.history_version, cups, courses)
@@ -977,6 +984,27 @@ def _open_path(path: Path) -> None:
         opener = "open" if sys.platform == "darwin" else "xdg-open"
         if shutil.which(opener):
             subprocess.Popen([opener, str(path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def raw_score(r, eclass: int) -> int | None:
+    """A race's hidden score before the game caps it at 250, so a race with points to spare shows them.
+    Worked out from the stored counters; None when that doesn't agree with what was recorded
+    (older races kept the clock running after the finish), so a made-up surplus never shows."""
+    krt = krt_frames(r.course, eclass)
+    if not krt or not r.race_frames:
+        return None
+    st = RaceStats(frames=r.race_frames, frames_in_first=r.frames_in_first, rocket_start=bool(r.rocket),
+                   mini_turbos=r.mini_turbos, item_hits=r.item_hits, offroad_frames=r.offroad_frames,
+                   wall_hits=r.walls, object_hits=r.hits, falls=r.falls, ai_bonus=r.ai_bonus)
+    raw = raw_race_score(st, krt)
+    if clamp(raw) != r.hidden_calc:
+        return None
+    return raw if raw > RACE_MAX else r.hidden
+
+
+def _raw_avg(xs: list) -> float | None:
+    xs = [x for x in xs if x is not None]
+    return round(sum(xs) / len(xs), 1) if xs else None
 
 
 def _why(c) -> str:

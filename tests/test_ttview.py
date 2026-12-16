@@ -190,6 +190,7 @@ class MenuHoldTest(unittest.TestCase):
         with mock.patch("mkw_star_tracker.view.time.monotonic", return_value=107.0):
             v = se.poll()                             # still gone after 6 s: the player quit
         self.assertEqual((v.menu["last"]["races"], v.menu["last"]["complete"]), (1, False))
+        self.assertEqual(se.tracker.cup_closed, True)   # the quit cup is closed in history
 
 
 class GpUntouchedTest(unittest.TestCase):

@@ -486,6 +486,18 @@ class Session:
             return View(sub="Loading")   # the overlay keeps what it showed
         if not self._in_menu:   # just came out of a race
             self._in_menu = True
+            tr = self.tracker
+            if tr.results and not tr.cup_closed:   # quit mid-cup: the cup is over, history says so now
+                tr._flush(4)
+                if not tr.cup_closed:   # (a 4th race flushed now may have completed it)
+                    tr.events.append(("cup_abandoned",))
+                tr.cup_closed = True
+                events = tr.drain_events()
+                if self.recorder is not None:
+                    try:
+                        self.recorder.handle(events, s.game_id)
+                    except Exception:
+                        _log.exception("couldn't record the cup you left")
             if summary:
                 self._last_cup, self._last_cup_at = summary, now
         m = {k: getattr(s, "menu_" + k) for k in ("mode", "class", "mirror", "cup", "course", "character", "vehicle")}

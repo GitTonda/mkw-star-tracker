@@ -14,6 +14,10 @@
 - **Courses:** all 32, grouped by cup like the game (4 Nitro cups, then 4 Retro cups), each with its setup.
 - **Time Trials:** the world record target is gone; three targets per course, laid out like the game. Beaten expert ghosts turn holographic, and so do finished cups and full counters.
 - **Now:** the milestones are gone, and the current race in "This cup" sweeps as one row.
+- **Wider pages.** Everything uses more of the window.
+- **Time Trials moved under Progress,** laid out like the Progress table: a row per cup, the four courses across.
+- **Points to spare.** The game counts at most 250 a race; Courses and Cups now show what you had beyond it (for example 250 +34).
+- **A cup you quit says so** instead of staying "in progress".
 
 ## 1.6.9
 

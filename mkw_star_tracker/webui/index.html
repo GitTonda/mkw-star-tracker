@@ -102,7 +102,7 @@ button { font: inherit; color: inherit }
 .edge::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: var(--c, var(--good)); transition: background var(--t2), width var(--t1) var(--out) }
 .panel { background: var(--plate); padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 12px; min-width: 0 }
 .head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap }
-.head > h2, .head > h3 { flex: 1 }
+.head > h2, .head > h3, .head > div:first-child { flex: 1; min-width: 0 }
 .meter { height: 8px; background: var(--plate-2); position: relative }
 .meter b { position: absolute; left: 0; top: 0; bottom: 0; width: var(--w, 0%); background: var(--c, var(--good)); transition: width 700ms var(--out), background var(--t2) }
 .meter u { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--ink); left: 80% }
@@ -154,15 +154,15 @@ button { font: inherit; color: inherit }
 @media (max-width: 420px) { .pg[data-page="cups"] .list, .pg[data-page="courses"] .list { grid-template-columns: 1fr } }
 .tabs a.live::after { content: ""; position: absolute; top: 8px; right: 6px; width: 6px; height: 6px; background: var(--bad); animation: blink 1.2s steps(2, jump-none) infinite }
 .filterbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap }
-main { max-width: 1160px; margin: 0 auto; padding: 24px max(16px, 3vw) 80px; display: flex; flex-direction: column; gap: 40px }
+main { max-width: 1480px; margin: 0 auto; padding: 24px max(16px, 3vw) 80px; display: flex; flex-direction: column; gap: 40px }
 section { display: flex; flex-direction: column; gap: 16px; min-width: 0 }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px }
 @media (max-width: 860px) { .two { grid-template-columns: 1fr } }
 
 /* hero */
-.hero { display: grid; grid-template-columns: 1fr 1.25fr; gap: 20px; align-items: center }
+.hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 48px; align-items: start }
 @media (max-width: 920px) { .hero { grid-template-columns: 1fr } }
-.hero-text { display: flex; flex-direction: column; gap: 14px; padding-top: 6px }
+.hero-text { display: flex; flex-direction: column; gap: 16px; padding-top: 18px; max-width: 620px }
 .hero-text h1 .accent { color: var(--c, var(--good)) }
 .hero-text h1 .muted { color: var(--ink-3) }
 .stats { display: flex; flex-wrap: wrap; gap: 2px }
@@ -274,72 +274,114 @@ section { display: flex; flex-direction: column; gap: 16px; min-width: 0 }
 .ttgoals { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px }
 .ttgoals .panel { display: flex; flex-direction: column; gap: 8px }
 .ttgoals .big { font-size: 44px }
-.ttcups { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 10px }
-.ttcups .panel { display: flex; flex-direction: column; gap: 4px }
-.ttrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 10px 0; border-top: 1px solid var(--line) }
-.ttrow:first-of-type { border-top: 0 }
-.ttrow h4 { margin: 0; font: italic 700 15px/1.1 var(--cond); text-transform: uppercase; letter-spacing: .03em }
-.ttrow .tm { font: italic 800 22px/1 var(--cond); text-align: right }
-.ttrow .tm.none { font-size: 13px; font-weight: 600; color: var(--ink-3) }
-.ttrow .sub { grid-column: 1 / -1; font-size: 12.5px; color: var(--ink-2) }
-.ttrow .sub b { color: var(--ink); font-weight: 600 }
 .ladder { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px }
 .ladder i { height: 6px; background: var(--plate-2); transform: skewX(-14deg); position: relative }
 .ladder i.on { background: var(--gold) }
 /* completion: a beaten course, a finished cup and a full counter wear the 3-star foil */
-.foil, .ttrow.done .ladder i.on, .meter.holo b, .ttcup.done::before { background: linear-gradient(115deg, #F2C94C 0%, #FFE9A3 14%, #FF9BC8 28%, #A9E4FF 42%, #B9FFB0 56%, #FFE9A3 70%, #F2C94C 84%, #FFD36B 100%) 0 0 / 300% 100%; animation: holo 5s linear infinite }
-.ttrow.done { background: linear-gradient(100deg, rgba(255,155,200,.07), rgba(169,228,255,.08), rgba(185,255,176,.06)); margin: 0 -8px; padding-left: 8px; padding-right: 8px }
-.ttrow.done h4 { background: linear-gradient(115deg, #FFE9A3, #FF9BC8, #A9E4FF, #B9FFB0, #FFE9A3) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: holo 5s linear infinite }
-.ttrow .star { margin-right: 6px; -webkit-text-fill-color: #F2C94C; color: #F2C94C }
+.foil, .ttc.done .ladder i.on, .meter.holo b, .ttcup.done::before { background: linear-gradient(115deg, #F2C94C 0%, #FFE9A3 14%, #FF9BC8 28%, #A9E4FF 42%, #B9FFB0 56%, #FFE9A3 70%, #F2C94C 84%, #FFD36B 100%) 0 0 / 300% 100%; animation: holo 5s linear infinite }
 .ttcup { position: relative; overflow: hidden }
 .ttcup.done::before { content: ""; position: absolute; left: 0; top: 0; right: 0; height: 3px }
 .ttcup.done::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(100deg, transparent 40%, rgba(255,255,255,.08) 50%, transparent 60%); transform: translateX(-120%); animation: sheen 6s var(--out) infinite }
-.ttcup .cuphead .rk { margin-left: auto; min-width: 30px; height: 24px }
 .goal.full { box-shadow: inset 0 0 0 1px rgba(255,233,163,.35) }
-.ladder-key { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; font: italic 600 11px/1.2 var(--cond); text-transform: uppercase; letter-spacing: .05em; color: var(--ink-3) }
-.ladder-key span:last-child { text-align: left }
-.legendbar { margin-top: 10px; max-width: 420px; display: flex; flex-direction: column; gap: 6px }
-.ttnext { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px }
-
-/* overlay: customise, with a live preview of the plate */
-.ovl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 440px); gap: 14px; align-items: start; margin-top: 14px }
-.ovl .stagebox { position: sticky; top: 130px; display: flex; flex-direction: column; gap: 12px }
-.ovstage { background: repeating-linear-gradient(135deg, #1a2030 0 18px, #182030 18px 36px), #1a2030; min-height: 240px; position: relative; overflow: hidden; display: flex; padding: 18px }
-.ovstage.pl-top, .ovstage.pl-custom { justify-content: center; align-items: flex-start }
-.ovstage.pl-top-left { justify-content: flex-start; align-items: flex-start }
-.ovstage.pl-top-right { justify-content: flex-end; align-items: flex-start }
-.ovstage.pl-bottom { justify-content: center; align-items: flex-end }
-.ovp { position: relative; display: flex; align-items: center; flex: none; box-sizing: border-box; overflow: hidden }
-.ovp .blk { align-self: stretch; flex: none }
-.ovp .num { font-weight: 700; line-height: 1; text-align: right; flex: none; white-space: nowrap }
-.ovp .lab { display: flex; flex-direction: column; justify-content: center; line-height: 1.05; text-transform: uppercase; white-space: nowrap }
-.ovp .cups { display: flex; flex: none }
-.ovp .fl { position: absolute; top: 0; bottom: 0; right: 0; display: flex; align-items: center; font-weight: 700; text-transform: uppercase; white-space: nowrap }
-.ovp.anim .fl { animation: ovfl var(--t2) var(--out) }
-@keyframes ovfl { from { transform: translateX(18px); opacity: .3 } }
-.ovctl { display: flex; flex-direction: column; gap: 0 }
-.ovctl .group:first-child { border-top: 0; padding-top: 0 }
-.ovctl .group { padding-bottom: 12px }
-.ovctl label.rng { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; font-size: 14px }
-.ovctl label.rng input { grid-column: 1 / -1; width: 100%; accent-color: var(--gold) }
-.ovctl label.rng output { font: italic 700 14px/1 var(--cond); color: var(--ink-2) }
-.ovctl select, .ovctl input[type=text] { background: var(--plate-2); color: var(--ink); border: 1px solid var(--line); padding: 7px 10px; font: inherit; min-width: 0 }
-.swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px }
-.swatches label { display: flex; align-items: center; gap: 8px; background: var(--plate-2); padding: 5px 8px; font-size: 13px; color: var(--ink-2) }
-.swatches input[type=color] { width: 26px; height: 22px; border: 0; padding: 0; background: none; cursor: var(--cur-hot); flex: none }
-.swatches button { margin-left: auto; background: none; border: 0; color: var(--ink-3); cursor: var(--cur-hot); font-size: 12px; padding: 2px }
-.themes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px }
-.themes button { display: flex; align-items: center; gap: 8px; border: 1px solid transparent; background: var(--plate-2); color: var(--ink-2); padding: 8px 10px; cursor: var(--cur-hot); font: italic 700 13px/1 var(--cond); text-transform: uppercase; letter-spacing: .08em }
-.themes button[aria-pressed="true"] { border-color: var(--ink); color: var(--ink) }
-.themes i { display: flex; gap: 2px } .themes i b { width: 8px; height: 14px; transform: skewX(-15deg) }
-.warn-note { color: var(--tight) }
 @media (max-width: 900px) { .ovl { grid-template-columns: 1fr } .ovl .stagebox { position: static } }
+/* every cup wears its own colour, as on the game's cup select */
+.cuphead { display: flex; align-items: center; gap: 10px }
+.cuphead svg { width: 28px; height: 28px; flex: none; color: var(--cc, var(--ink)) }
+.cuphead h3 { margin: 0 }
+.cupc { --c: var(--cc) }
+.eyebrow.small { font-size: 12px }
+
+/* cups: one card per cup, one line per race, the rest a click away */
+.cupcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 600px), 1fr)); gap: 12px }
+.cupcard { display: flex; flex-direction: column; gap: 10px }
+.cupcard .when { font-size: 14px; color: var(--ink-2); margin: -4px 0 0 }
+.cupcard .when b { color: var(--ink); font-weight: 600 }
+.races { display: flex; flex-direction: column }
+.rrow { display: grid; grid-template-columns: 30px minmax(0, 1fr) 44px 84px 92px 18px; gap: 10px; align-items: center; padding: 9px 6px; border-top: 1px solid var(--line); font-size: 15px }
+.rrow .n { font: italic 700 15px/1 var(--cond); color: var(--ink-3) }
+.rrow .pos { font: italic 700 16px/1 var(--cond) }
+.rrow .tm { font: italic 600 16px/1 var(--cond); color: var(--ink-2); text-align: right }
+.rrow .hs { font: italic 800 22px/1 var(--cond); text-align: right; white-space: nowrap }
+.rrow .hs small, .spare { font: italic 700 13px/1 var(--cond); margin-left: 3px; color: var(--gold) }
+.rrow.todo { color: var(--ink-3) }
+.rrow .chev { width: 14px; height: 14px; color: var(--ink-3); transition: transform var(--t2) var(--out) }
+details.race > summary { list-style: none; cursor: var(--cur-hot) }
+details.race > summary::-webkit-details-marker { display: none }
+details.race > summary:hover { background: var(--plate-2) }
+details.race[open] > summary { background: var(--plate-2) }
+details.race[open] .chev { transform: rotate(90deg); color: var(--ink) }
+.rbody { background: var(--plate-2); padding: 4px 12px 14px 46px; display: flex; flex-direction: column; gap: 10px; animation: drop 220ms var(--out) }
+@keyframes drop { from { opacity: 0; transform: translateY(-6px) } }
+.rbody .kvs { display: flex; flex-wrap: wrap; gap: 6px 22px }
+.rbody .kv { font-size: 12px; color: var(--ink-2) }
+.rbody .kv b { font-size: 18px }
+.rbody .chips { gap: 4px }
+.rbody .chip { font-size: 12px; padding: 5px 9px; background: var(--plate) }
+.rbody .chip b { font-size: 15px }
+.rbody .btn { align-self: flex-start }
+.cupcard .why { font-size: 14px; color: var(--ink-2); border-left: 3px solid var(--c); padding-left: 10px }
+@media (max-width: 640px) { .rrow { grid-template-columns: 26px minmax(0, 1fr) 40px 74px 18px } .rrow .tm { display: none } .rbody { padding-left: 12px } }
+
+/* courses: two cups side by side, a wide row per course */
+.cgroup { display: flex; flex-direction: column; gap: 10px }
+.cupgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 620px), 1fr)); gap: 12px }
+.cpanel { display: flex; flex-direction: column; gap: 6px; border-top: 3px solid var(--cc) }
+.cpanel .cuphead { justify-content: space-between; gap: 14px; flex-wrap: wrap }
+.cpanel .cuphead > span { display: flex; align-items: center; gap: 10px }
+.whole { font-size: 13px; color: var(--ink-2); display: flex; align-items: baseline; gap: 6px }
+.whole .pick b { color: var(--gold) }
+.crow { display: grid; grid-template-columns: 92px minmax(0, 1fr) minmax(0, 220px) 104px; gap: 14px; align-items: center; background: none; border: 0; border-top: 1px solid var(--line); padding: 10px 6px; width: 100%; text-align: left; color: inherit; font: inherit; cursor: var(--cur-hot); transition: background var(--t1) }
+.crow:hover { background: var(--plate-2) }
+.crow .mini { background: var(--bg); aspect-ratio: 16/10; display: grid; place-items: center; overflow: hidden; box-shadow: inset 0 -2px 0 var(--cc) }
+.crow .mini svg { width: 88%; height: 88% }
+.crow h4 { margin: 0 0 6px; font: italic 700 17px/1.1 var(--cond); text-transform: uppercase; letter-spacing: .03em; color: var(--ink) }
+.crow .leak { font-size: 13px; color: var(--ink-2) }
+.crow .leak b { font: italic 800 15px/1 var(--cond); color: var(--bad) }
+.crow .leak.clean b { color: var(--good) }
+.crow .meter { height: 6px; margin-top: 8px }
+.crow .meter i { position: absolute; top: 0; bottom: 0; left: 80%; width: var(--x, 0%); background: var(--gold); box-shadow: 0 0 8px rgba(242,201,76,.6) }
+.crow .setup { font-size: 13px; color: var(--ink-2) }
+.crow .setup .pick b { color: var(--gold); font-size: 15px }
+.crow .sc { text-align: right; font: italic 800 30px/1 var(--cond) }
+.crow .sc small { display: block; font: italic 600 12px/1.2 var(--cond); color: var(--ink-2); letter-spacing: .04em; margin-top: 4px; text-transform: uppercase }
+.crow .sc .spare { display: block; margin: 3px 0 0; font-size: 14px }
+.crow.none h4 { color: var(--ink-2) }
+@media (max-width: 700px) { .crow { grid-template-columns: 72px minmax(0, 1fr) 84px } .crow .setup { grid-column: 2 / -1; grid-row: 2 } }
+
+/* time trials: the cups as rows, the four courses across, like the progress table above */
+.ttstrip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px }
+.ttstrip > div { background: var(--plate); padding: 14px 18px; display: flex; flex-direction: column; gap: 8px }
+.ttstrip h4 { margin: 0; font: italic 700 14px/1 var(--cond); text-transform: uppercase; letter-spacing: .08em; color: var(--ink-2) }
+.ttstrip .big { font-size: 38px }
+.ttstrip .note { margin: 0; font-size: 13px }
+.ttstrip .goal.full { box-shadow: inset 0 0 0 1px rgba(255,233,163,.35) }
+@media (max-width: 760px) { .ttstrip { grid-template-columns: 1fr } }
+.ttnear { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 14px; color: var(--ink-2) }
+.ttnear .chip { font-size: 12px; padding: 6px 10px }
+.ttnear .chip b { color: var(--gold); font-size: 15px }
+.ttgrid { display: grid; grid-template-columns: 170px repeat(4, minmax(0, 1fr)); gap: 2px }
+.ttgrid .sep { grid-column: 1 / -1; padding: 14px 0 4px }
+.ttcup { background: var(--plate); padding: 12px 14px; display: flex; align-items: center; gap: 10px; position: relative; overflow: hidden; border-left: 3px solid var(--cc) }
+.ttcup h3 { margin: 0; font-size: 17px }
+.ttcup .rk { margin-left: auto; min-width: 28px; height: 22px; font-size: 13px }
+.ttc { background: var(--plate); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; min-width: 0; position: relative }
+.ttc h4 { margin: 0; font: italic 700 13px/1.15 var(--cond); text-transform: uppercase; letter-spacing: .04em; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.ttc .tm { font: italic 800 22px/1 var(--cond) }
+.ttc .tm.none { font-size: 15px; font-weight: 600; color: var(--ink-3) }
+.ttc .gap { font-size: 12.5px; color: var(--ink-2) }
+.ttc .gap b { color: var(--gold); font-weight: 700 }
+.ttc .ladder { grid-column: auto }
+.ttc.done { background: linear-gradient(100deg, rgba(255,155,200,.10), rgba(169,228,255,.11), rgba(185,255,176,.08)), var(--plate) }
+.ttc.done h4 { background: linear-gradient(115deg, #FFE9A3, #FF9BC8, #A9E4FF, #B9FFB0, #FFE9A3) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: holo 5s linear infinite }
+.ttc .star { color: #F2C94C; margin-right: 4px }
+@media (max-width: 980px) { .ttgrid { grid-template-columns: repeat(2, minmax(0, 1fr)) } .ttcup { grid-column: 1 / -1 } }
+
 /* garage: select screens */
 .gtabs { display: flex; gap: 2px; flex-wrap: wrap }
 .picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px }
 .picks .panel { display: flex; flex-direction: column; gap: 8px }
 .picks .cuphead { display: flex; align-items: center; gap: 10px }
-.ttcups .cuphead svg, .picks .cuphead svg { width: 30px; height: 30px; flex: none }
+.picks .cuphead svg { width: 30px; height: 30px; flex: none }
 .picks .whole { background: var(--plate-2); padding: 8px 10px; font-size: 13px; color: var(--ink-2) }
 .picks table { width: 100%; border-collapse: collapse; font-size: 13px }
 .picks td { padding: 5px 0; vertical-align: top; border-top: 1px solid var(--line) }
@@ -347,25 +389,6 @@ section { display: flex; flex-direction: column; gap: 16px; min-width: 0 }
 .pick b { font: italic 700 15px/1.1 var(--cond); text-transform: uppercase; letter-spacing: .02em; color: var(--ink) }
 .pick small { display: block; color: var(--ink-3); font-size: 12px; margin-top: 2px }
 .course .pick { font-size: 12px }
-.cups44 { display: flex; flex-direction: column; gap: 10px }
-.row4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px }
-@media (max-width: 1250px) { .row4 { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
-@media (max-width: 640px) { .row4 { grid-template-columns: 1fr } }
-.eyebrow.small { font-size: 11px; margin-top: 6px }
-.cupcol { display: flex; flex-direction: column; gap: 6px }
-.cuphead { display: flex; align-items: center; gap: 10px }
-.cuphead svg { width: 30px; height: 30px; flex: none }
-.cupcol .whole { background: var(--plate-2); padding: 7px 10px; font-size: 12.5px; color: var(--ink-2) }
-.crow { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 10px; align-items: center; background: none; border: 0; border-top: 1px solid var(--line); padding: 8px 2px; width: 100%; text-align: left; color: inherit; font: inherit; cursor: var(--cur-hot); transition: transform var(--t1) var(--out), background var(--t1) }
-.crow:hover { transform: translateX(3px); background: var(--plate-2) }
-.crow .mini { background: var(--plate-2); aspect-ratio: 16/10; display: grid; place-items: center; overflow: hidden }
-.crow .mini svg { width: 88%; height: 88% }
-.crow .meta { font-size: 12px; color: var(--ink-2); display: flex; flex-direction: column; gap: 4px; min-width: 0 }
-.crow h4 { margin: 0; font: italic 700 14px/1.1 var(--cond); text-transform: uppercase; letter-spacing: .03em; color: var(--ink) }
-.crow .pick b { font-size: 13px }
-.crow .meter { height: 4px }
-.crow .avg { font: italic 800 22px/1 var(--cond); text-align: right }
-.crow .avg small { display: block; font: italic 600 10px/1 var(--cond); color: var(--ink-3); letter-spacing: .08em; margin-top: 3px; text-transform: uppercase }
 .sel { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 18px; align-items: start }
 @media (max-width: 900px) { .sel { grid-template-columns: 1fr } .spec { scroll-margin-top: 130px } }
 .wcols { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 22px 18px }
@@ -540,7 +563,7 @@ dialog.side[open] { animation: sideIn 420ms var(--out) }
     <button class="iconbtn" id="settingsBtn" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.4 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.4-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.2-.8.2-1.2Z"/></svg><span class="dot" id="settingsBadge" hidden></span></button>
   </div>
   <nav class="tabs" id="tabs" aria-label="Sections"><span class="hl" id="tabHl" aria-hidden="true"></span>
-    <a href="#now" class="on">Now</a><a href="#progress">Progress</a><a href="#cups">Cups</a><a href="#courses">Courses</a><a href="#tt">Time trials</a><a href="#garage">Garage</a><a href="#overlay">Overlay</a><a href="#run">Run better</a></nav>
+    <a href="#now" class="on">Now</a><a href="#progress">Progress</a><a href="#cups">Cups</a><a href="#courses">Courses</a><a href="#garage">Garage</a><a href="#overlay">Overlay</a><a href="#run">Run better</a></nav>
 </header>
 
 <main id="main">
@@ -549,10 +572,9 @@ dialog.side[open] { animation: sideIn 420ms var(--out) }
     <div id="setup" hidden></div>
     <section id="now"><div class="hero"><div class="hero-text" id="heroText"></div><div class="stage" id="stage"></div></div></section>
   </div>
-  <div class="pg" data-page="progress"><section id="progress"></section></div>
+  <div class="pg" data-page="progress"><section id="progress"></section><section id="tt"></section></div>
   <div class="pg" data-page="cups"><section id="cups"></section></div>
   <div class="pg" data-page="courses"><section id="courses"></section></div>
-  <div class="pg" data-page="tt"><section id="tt"></section></div>
   <div class="pg" data-page="garage"><section id="garage"></section></div>
   <div class="pg" data-page="overlay"><section id="overlay"></section></div>
   <div class="pg" data-page="run"><section id="run"></section></div>
@@ -592,6 +614,9 @@ const vehName = n => N(n), charName = n => N(n);
 const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const CLASSES = ["50cc", "100cc", "150cc", "Mirror"];
 const CUPS = ["Mushroom", "Flower", "Star", "Special", "Shell", "Banana", "Leaf", "Lightning"];
+const CUP_C = ["#FF5A4F", "#FF9640", "#F2C94C", "#A98BFF", "#2FBF5B", "#D7E04A", "#3CC6A8", "#4FB3FF"];   // a colour per cup
+const cupVar = cup => `--cc:${CUP_C[cup]}`;
+const CHEV = `<svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2"/></svg>`;
 const CUP_COURSES = [[8, 1, 2, 4], [0, 5, 6, 7], [9, 15, 11, 3], [14, 10, 12, 13], [16, 20, 25, 26], [27, 31, 23, 18], [21, 30, 29, 17], [24, 22, 19, 28]];
 const RANKS = ["3 stars", "2 stars", "1 star", "A", "B", "C", "D", "E", "F"];
 const SHORT = ["3★", "2★", "1★", "A", "B", "C", "D", "E", "F"];
@@ -821,26 +846,37 @@ function classFilters() {
   return `<div class="filters" role="group" aria-label="Engine class">${["All", ...CLASSES].map((label, i) => { const on = (classFilter === null && i === 0) || classFilter === i - 1;
     return `<button data-class="${i - 1}" aria-pressed="${on}">${label}</button>`; }).join("")}</div>`;
 }
+const openRaces = new Set();   // races opened on the Cups page stay open when the page redraws
+document.addEventListener("toggle", e => { const d = e.target; if (d.matches && d.matches("details[data-k]")) d.open ? openRaces.add(d.dataset.k) : openRaces.delete(d.dataset.k); }, true);
+const spare = raw => raw > 250 ? `<small class="spare" title="The game counts at most 250 a race: this is what you had beyond it">+${raw - 250}</small>` : "";
 function renderCups() {
   const cls = picked ? picked[0] : classFilter, cup = picked ? picked[1] : null;
   const cups = (S.history || []).filter(c => (cls === null || c.cls === cls) && (cup === null || c.cup === cup));
-  return section("cups", {cups, title: picked ? `${N(CUPS[picked[1]] + " Cup")} ${CLASSES[picked[0]]}` : "Recent cups", classFilter, picked}, d => {
-    let html = `<div class="head"><div style="flex:1"><div class="eyebrow">History</div><h2 style="margin-top:8px">${esc(d.title)}</h2></div>
+  const liveId = S.live && S.history && S.history[0] && S.history[0].status === "playing" ? S.history[0].id : null;
+  return section("cups", {cups, liveId, title: picked ? `${N(CUPS[picked[1]] + " Cup")} ${CLASSES[picked[0]]}` : "Recent cups", classFilter, picked}, d => {
+    let html = `<div class="head"><div><div class="eyebrow">History</div><h2 style="margin-top:8px">${esc(d.title)}</h2>
+      <p class="note">Every race of your last cups. Open a race for its time, its mistakes and its bonuses.</p></div>
       <div class="filterbar">${picked ? `<button class="btn ghost" data-unpick>Show all cups</button>` : classFilters()}</div></div>`;
     if (!d.cups.length) return html + `<div class="empty" data-in><b>No cups recorded yet</b><span>Play a Grand Prix with the app open and every race lands here.</span></div>`;
-    return html + `<div class="list">` + d.cups.slice(0, 12).map((c, i) => {
-      let result, color = "var(--ink-3)", rk = "";
-      if (c.status === "complete" && c.final_rank !== null) { result = RANKS[c.final_rank]; color = c.final_rank === 0 ? "var(--gold)" : c.final_rank <= 2 ? "var(--silver)" : "var(--bad)"; rk = `<span class="rk ${c.final_rank === 0 ? "g three" : c.final_rank <= 2 ? "s" : "r"}" style="cursor:var(--cur)">${SHORT[c.final_rank]}</span>`; }
-      else if (c.status === "abandoned") result = `left after ${c.races.length} race${c.races.length === 1 ? "" : "s"}`;
-      else result = "in progress";
+    return html + `<div class="cupcards">` + d.cups.slice(0, 12).map((c, i) => {
+      let result, rk = "";
+      if (c.status === "complete" && c.final_rank !== null) { result = RANKS[c.final_rank]; rk = `<span class="rk ${c.final_rank === 0 ? "g three" : c.final_rank <= 2 ? "s" : "r"}" style="cursor:var(--cur)">${SHORT[c.final_rank]}</span>`; }
+      else if (c.status === "playing" && c.id === d.liveId) { result = "playing now"; rk = `<span class="tag live" style="--c:var(--bad)"><i></i>Live</span>`; }
+      else result = `left after ${c.races.length} race${c.races.length === 1 ? "" : "s"}`;
+      const total = c.races.reduce((a, r) => a + (r.hidden || 0), 0);
       const byN = {}; c.races.forEach(r => byN[r.n] = r);
       const rows = [0, 1, 2, 3].map(n => { const r = byN[n];
-        if (!r) return `<tr><td class="n">R${n + 1}</td><td style="color:var(--ink-3)">${esc(courseName((CUP_COURSES[c.cup] || [])[n]))}</td><td class="p"></td><td class="h"></td></tr>`;
-        const ok = r.hidden >= 250 && r.position === 1;
-        return `<tr class="rr"><td class="n">R${n + 1}</td><td><button class="lnk" data-map="${r.course_id}" data-mirror="${c.cls === 3 ? 1 : 0}">${esc(r.course)}</button></td><td class="p">${r.position ? ordinal(r.position) : ""}</td><td class="h num ${ok ? "ok" : "bad"}">${r.hidden ?? "–"}</td></tr>
-          <tr class="rd"><td></td><td colspan="3">${raceDetail(r)}</td></tr>`; }).join("");
-      return `<article class="panel edge card" style="--c:${color};--i:${i}" data-in><div class="head"><h3>${esc(c.name)}</h3>${rk}</div>
-        <p class="note">${esc(c.when)} · ${esc(result)}</p><table class="result">${rows}</table>${c.why ? `<p class="why">${esc(c.why)}</p>` : ""}</article>`;
+        if (!r) return `<div class="rrow todo"><span class="n">R${n + 1}</span><span>${esc(courseName((CUP_COURSES[c.cup] || [])[n]))}</span><span></span><span></span><span class="hs">–</span><span></span></div>`;
+        const col = r.hidden >= 250 && r.position === 1 ? "var(--good)" : r.hidden >= 200 ? "var(--tight)" : "var(--bad)";
+        const k = `${c.id}:${n}`;
+        return `<details class="race" data-k="${k}" ${openRaces.has(k) ? "open" : ""}><summary class="rrow"><span class="n">R${n + 1}</span><span>${esc(r.course)}</span>
+          <span class="pos" style="color:${r.position === 1 ? "var(--gold)" : "var(--ink)"}">${r.position ? ordinal(r.position) : ""}</span>
+          <span class="tm num">${r.time_ms ? clockMs(r.time_ms) : ""}</span><span class="hs num" style="color:${col}">${r.hidden ?? "–"}${spare(r.raw)}</span>${CHEV}</summary>
+          <div class="rbody">${raceDetail(r)}<button class="btn ghost" data-map="${r.course_id}" data-mirror="${c.cls === 3 ? 1 : 0}">Course map</button></div></details>`; }).join("");
+      return `<article class="panel edge cupcard" style="${cupVar(c.cup)};--c:${CUP_C[c.cup]};--i:${i}" data-in>
+        <div class="cuphead">${A.cupIcon(c.cup)}<h3>${esc(c.name)}</h3><span style="margin-left:auto">${rk}</span></div>
+        <p class="when">${esc(c.when)}, ${esc(result)}. <b class="num">${total}</b> of 1000 hidden, ${c.races.reduce((a, r) => a + (r.points || 0), 0)} points.</p>
+        <div class="races">${rows}</div>${c.why ? `<p class="why">${esc(c.why)}</p>` : ""}</article>`;
     }).join("") + `</div>`;
   });
 }
@@ -849,13 +885,13 @@ function renderCups() {
 const clockMs = ms => `${Math.floor(ms / 60000)}:${((ms % 60000) / 1000).toFixed(3).padStart(6, "0")}`;
 function raceDetail(r) {
   const time = r.time_ms ? clockMs(r.time_ms) : "–";   // races from before 1.7 didn't keep the clock
-  const cost = [["Walls", r.walls * 20], ["Hits", r.hits * 30], ["Falls", r.falls * 70], ["Off-road", r.offroad]];
-  const gain = [["Rocket start", r.rocket ? 25 : 0], ["Mini-turbos", r.mts * 2], ["Item hits", r.items * 5], ["AI bonus", r.ai]];
-  const chip = (n, v, cls) => `<span class="chip ${v ? cls : "z"}"><b class="num">${v ? (cls === "bad" ? "−" : "+") + v : 0}</b>${n}${n === "Walls" && r.walls ? ` ×${r.walls}` : n === "Hits" && r.hits ? ` ×${r.hits}` : n === "Falls" && r.falls ? ` ×${r.falls}` : n === "Mini-turbos" && r.mts ? ` ×${r.mts}` : ""}</span>`;
+  const cost = [["Walls", r.walls * 20, r.walls], ["Hits", r.hits * 30, r.hits], ["Falls", r.falls * 70, r.falls], ["Off-road", r.offroad, 0]];
+  const gain = [["Rocket start", r.rocket ? 25 : 0, 0], ["Mini-turbos", r.mts * 2, r.mts], ["Item hits", r.items * 5, r.items], ["AI bonus", r.ai, 0]];
+  const chip = ([n, v, times], cls) => `<span class="chip ${v ? cls : "z"}"><b class="num">${v ? (cls === "bad" ? "−" : "+") + v : 0}</b>${n}${times ? ` ×${times}` : ""}</span>`;
   const mismatch = r.game !== null && r.game !== undefined && r.calc !== r.game;
-  return `<div class="det"><span class="kv"><b class="num">${time}</b>time</span><span class="kv"><b class="num">${r.first_s}s</b>in 1st</span>
-    <span class="kv"><b class="num">${r.points}</b>points</span><span class="kv" title="${mismatch ? `Star Tracker worked out ${r.calc}, the game gave ${r.game}` : r.game !== null && r.game !== undefined ? "Confirmed by the game" : "Worked out by Star Tracker"}"><b class="num">${r.hidden}</b>hidden${mismatch ? ` <small>(calc ${r.calc})</small>` : ""}</span></div>
-    <div class="chips">${cost.map(([n, v]) => chip(n, v, "bad")).join("")}${gain.map(([n, v]) => chip(n, v, "good")).join("")}</div>`;
+  return `<div class="kvs"><span class="kv"><b class="num">${time}</b>time</span><span class="kv"><b class="num">${r.first_s}s</b>in 1st</span>
+    <span class="kv"><b class="num">${r.points}</b>points</span><span class="kv" title="${mismatch ? `Star Tracker worked out ${r.calc}, the game gave ${r.game}` : r.game !== null && r.game !== undefined ? "Confirmed by the game" : "Worked out by Star Tracker"}"><b class="num">${r.hidden}</b>hidden${r.raw > 250 ? ` <small>(${r.raw} before the 250 cap)</small>` : ""}${mismatch ? ` <small>(calc ${r.calc})</small>` : ""}</span></div>
+    <div class="chips">${cost.map(x => chip(x, "bad")).join("")}</div><div class="chips">${gain.map(x => chip(x, "good")).join("")}</div>`;
 }
 
 // ---------- courses, time trials ----------
@@ -864,34 +900,35 @@ function renderCourses() {
   const byCourse = {};   // one line per course: the class picked, or every class together
   for (const k of S.courses || []) {
     if (cls !== null && k.cls !== cls) continue;
-    const c = byCourse[k.course_id] || (byCourse[k.course_id] = {races: 0, sum: 0, best: -999, leaks: {}, mapped: 0, mapped_mirror: 0});
+    const c = byCourse[k.course_id] || (byCourse[k.course_id] = {races: 0, sum: 0, raw: 0, best: -999, rawBest: -999, leaks: {}, mapped: 0, mapped_mirror: 0});
     c.races += k.races; c.sum += k.average * k.races; c.best = Math.max(c.best, k.best);
+    c.raw += (k.raw_avg ?? k.average) * k.races; c.rawBest = Math.max(c.rawBest, k.raw_best ?? k.best);
     if (k.leak) c.leaks[k.leak] = (c.leaks[k.leak] || 0) + k.leak_pts * k.races;
     c.mapped += k.mapped; c.mapped_mirror += k.mapped_mirror;
   }
   return section("courses", {byCourse, o: outlinesV, classFilter, picked, P: S.inventory && S.inventory.picks}, ({byCourse}) => {
     const done = Object.keys(byCourse).length;
-    let html = `<div class="head"><div style="flex:1"><div class="eyebrow" style="--c:var(--bad)">Courses</div><h2 style="margin-top:8px">Every course, cup by cup</h2>
-      <p class="note">${done} of 32 raced${cls !== null ? ` in ${CLASSES[cls]}` : ""}. Your average and best hidden score, where the points go, and the setup to take. In a Grand Prix you choose once, so each cup has one setup.</p></div>${classFilters()}</div>`;
+    let html = `<div class="head"><div><div class="eyebrow" style="--c:var(--bad)">Courses</div><h2 style="margin-top:8px">Every course, cup by cup</h2>
+      <p class="note">${done} of 32 raced${cls !== null ? ` in ${CLASSES[cls]}` : ""}. The big number is your average hidden score, counted past the game's 250 cap so you see what you have to spare. Click a course for its map.</p></div>${classFilters()}</div>`;
     const course = (cid, i) => {
       const k = byCourse[cid], p = pickFor(cid, pcls);
-      const avg = k ? Math.round(k.sum / k.races) : null;
+      const avg = k ? Math.round(k.raw / k.races) : null, best = k ? k.rawBest : null;
       const col = avg === null ? "var(--ink-3)" : avg >= 250 ? "var(--good)" : avg >= 200 ? "var(--tight)" : "var(--bad)";
       const leak = k && Object.entries(k.leaks).sort((a, b) => b[1] - a[1])[0];
-      return `<button class="crow" data-in style="--i:${i}" data-map="${cid}" data-mirror="${k && !k.mapped && k.mapped_mirror ? 1 : 0}" aria-label="Map of ${esc(courseName(cid))}">
+      const leakTxt = !k ? "Not raced yet" : leak && leak[1] / k.races >= 1 ? `<b class="num">−${Math.round(leak[1] / k.races)}</b> a race on ${esc(leak[0].toLowerCase())}` : `<b>Clean</b> so far`;
+      const meter = k ? `<div class="meter" style="--c:${col}" role="img" aria-label="Average ${avg}, 250 needed"><b style="--w:${Math.max(2, Math.min(80, avg / 312.5 * 100))}%"></b>${avg > 250 ? `<i style="--x:${Math.min(20, (avg - 250) / 312.5 * 100)}%"></i>` : ""}<u></u></div>` : "";
+      return `<button class="crow ${k ? "" : "none"}" data-in style="--i:${i}" data-map="${cid}" data-mirror="${k && !k.mapped && k.mapped_mirror ? 1 : 0}" aria-label="Map of ${esc(courseName(cid))}">
         <div class="mini">${trackFor(cid, {thin: 0.02, empty: ""})}</div>
-        <div class="meta"><h4>${esc(courseName(cid))}</h4>
-          <span>${!k ? "Not raced yet" : leak && leak[1] / k.races >= 1 ? `${esc(leak[0])} −${Math.round(leak[1] / k.races)} avg` : "Clean so far"}${k ? ` · ${k.races} race${k.races === 1 ? "" : "s"}` : ""}</span>
-          ${p ? `<span>${pickHTML(p, true)}</span>` : ""}
-          ${k ? `<div class="meter" style="--c:${col}" role="img" aria-label="Average ${avg} of 250"><b style="--w:${Math.max(2, Math.min(100, avg / 312.5 * 100))}%"></b><u></u></div>` : ""}</div>
-        <div class="avg num" style="color:${col}">${avg ?? "–"}<small>${k ? `best ${k.best}` : "avg"}</small></div></button>`;
+        <div><h4>${esc(courseName(cid))}</h4><div class="leak ${k && !(leak && leak[1] / k.races >= 1) ? "clean" : ""}">${leakTxt}${k ? `, ${k.races} race${k.races === 1 ? "" : "s"}` : ""}</div>${meter}</div>
+        <div class="setup">${p ? pickHTML(p, true) : ""}</div>
+        <div class="sc num" style="color:${col}">${avg === null ? "–" : Math.min(avg, 250)}${avg > 250 ? `<span class="spare">+${avg - 250} spare</span>` : avg !== null && avg < 250 ? `<span class="spare" style="color:${col}">${250 - avg} short</span>` : ""}<small>${k ? `best ${Math.min(best, 250)}${best > 250 ? ` +${best - 250}` : ""}` : "avg"}</small></div></button>`;
     };
     const cupPanel = cup => { const w = cupPick(cup, pcls);
-      return `<div class="panel cupcol" data-in style="--i:${cup}"><div class="cuphead">${A.cupIcon(cup)}<h3>${esc(CUPS[cup] + " Cup")}</h3></div>
-        ${w ? `<div class="whole">Whole cup: <span class="pick"><b>${esc(w[1])}</b> with ${esc(w[0])}</span></div>` : ""}
+      return `<div class="panel cpanel" data-in style="${cupVar(cup)};--i:${cup}"><div class="cuphead"><span>${A.cupIcon(cup)}<h3>${esc(CUPS[cup] + " Cup")}</h3></span>
+        ${w ? `<span class="whole">Whole cup: <span class="pick"><b>${esc(w[1])}</b> with ${esc(w[0])}</span></span>` : ""}</div>
         ${CUP_COURSES[cup].map((cid, k) => course(cid, cup + k)).join("")}</div>`; };
-    return html + `<div class="cups44"><div class="eyebrow small">Nitro cups</div><div class="row4">${[0, 1, 2, 3].map(cupPanel).join("")}</div>
-      <div class="eyebrow small">Retro cups</div><div class="row4">${[4, 5, 6, 7].map(cupPanel).join("")}</div></div>`;
+    return html + `<div class="cgroup"><div class="eyebrow small" style="--c:var(--good)">Nitro cups</div><div class="cupgrid">${[0, 1, 2, 3].map(cupPanel).join("")}</div>
+      <div class="eyebrow small" style="--c:var(--gold);margin-top:14px">Retro cups</div><div class="cupgrid">${[4, 5, 6, 7].map(cupPanel).join("")}</div></div>`;
   });
 }
 // ---------- which kart where ----------
@@ -918,34 +955,28 @@ function renderTT() {
     if (!T) return html + `<h2>Your times</h2><p class="note">Star Tracker reads them from your save file. Play once so the game creates it.</p>`;
     const secs = ms => (ms / 1000).toFixed(3);
     const beaten = T.rows.filter(r => r.level === 3).length;
-    const goal = (n, label, nx, i) => `<div class="panel edge goal ${n >= 32 ? "full" : ""}" data-in style="--c:var(--gold);--i:${i}"><h3>${label}</h3>
+    const goal = (n, label, nx) => `<div class="goal ${n >= 32 ? "full" : ""}"><h4>${label}</h4>
       <div><span class="big num">${n}</span><span class="bigw"> of 32</span></div>
       <div class="meter ${n >= 32 ? "holo" : ""}" style="--c:var(--gold)"><b style="--w:${Math.max(2, Math.round(n / 32 * 100))}%"></b></div>
-      ${n >= 32 ? `<p class="note">All 32. Done.</p>` : nx ? `<p class="note">${nx.need - nx.have} more for <b style="color:var(--ink)">${esc(nx.name)}</b> (at ${nx.need}).</p>` : nx === null ? `<p class="note">Everything this unlocks is yours.</p>` : `<p class="note">${32 - n} to go. Nothing to unlock here, just the full set.</p>`}</div>`;
-    const raced = T.rows.filter(r => r.ms && r.next).sort((a, b) => a.next.gap_ms - b.next.gap_ms).slice(0, 3);
-    const next = raced.length ? `<h3 style="margin-top:4px">Closest next targets</h3><div class="ttnext">${raced.map((r, i) => `<div class="panel" data-in style="--i:${i + 3}">
-        <h4 style="margin:0;font:italic 700 16px/1.1 var(--cond);text-transform:uppercase">${esc(courseName(r.course_id))}</h4>
-        <p class="note" style="margin:6px 0 0">${esc(r.next.name)} at <b style="color:var(--ink)" class="num">${esc(r.next.time)}</b>: <b style="color:var(--gold)" class="num">${secs(r.next.gap_ms)} s</b> to find.</p></div>`).join("")}</div>` : "";
-    const row = r => {
-      const p = pickFor(r.course_id, 2), done = r.level === 3;
-      const sub = !r.ms ? `No time yet. The staff ghost does <b class="num">${esc(r.marks[0].time)}</b>.`
-        : r.next ? `Next: ${esc(r.next.name.toLowerCase())} <b class="num">${esc(r.next.time)}</b>, <span class="num" style="color:var(--gold)">${secs(r.next.gap_ms)} s</span> to go.`
-        : `Expert ghost beaten.`;
-      return `<div class="ttrow ${done ? "done" : ""}"><h4>${done ? '<span class="star" aria-hidden="true">★</span>' : ""}${esc(courseName(r.course_id))}</h4><div class="tm num ${r.ms ? "" : "none"}">${r.ms ? esc(r.time) : "No time"}</div>
-        <div class="ladder" role="img" aria-label="${r.level} of 3 targets beaten">${r.marks.map((m, k) => `<i class="${k < r.level ? "on" : ""}" title="${esc(m.name)} ${esc(m.time)}"></i>`).join("")}</div>
-        <div class="sub">${sub}${p ? `<br>Setup: ${pickHTML(p, true)}` : ""}</div></div>`;
+      <p class="note">${n >= 32 ? "All 32. Done." : nx ? `${nx.need - nx.have} more for <b style="color:var(--ink)">${esc(nx.name)}</b>.` : `${32 - n} to go.`}</p></div>`;
+    const near = T.rows.filter(r => r.ms && r.next).sort((a, b) => a.next.gap_ms - b.next.gap_ms).slice(0, 4);
+    const cell = r => {
+      const done = r.level === 3;
+      const gap = !r.ms ? `Staff ghost <b class="num">${esc(r.marks[0].time)}</b>` : r.next ? `<b class="num">${secs(r.next.gap_ms)} s</b> to ${esc(r.next.name.toLowerCase())}` : "Expert ghost beaten";
+      return `<div class="ttc ${done ? "done" : ""}" title="${esc(r.marks.map(m => `${m.name} ${m.time}`).join("\n"))}"><h4>${done ? '<span class="star" aria-hidden="true">★</span>' : ""}${esc(courseName(r.course_id))}</h4>
+        <div class="tm num ${r.ms ? "" : "none"}">${r.ms ? esc(r.time) : "No time"}</div>
+        <div class="ladder" role="img" aria-label="${r.level} of 3 targets beaten">${r.marks.map((m, k) => `<i class="${k < r.level ? "on" : ""}"></i>`).join("")}</div>
+        <div class="gap">${gap}</div></div>`;
     };
-    const cup = c => { const all = CUP_COURSES[c].every(cid => T.rows[cid].level === 3);
-      return `<div class="panel cupcol ttcup ${all ? "done" : ""}" data-in style="--i:${c}"><div class="cuphead">${A.cupIcon(c)}<h3>${esc(CUPS[c] + " Cup")}</h3>${all ? `<span class="rk g three" style="cursor:var(--cur)">★</span>` : ""}</div>
-        ${CUP_COURSES[c].map(cid => row(T.rows[cid])).join("")}</div>`; };
-    return html + `<h2 style="margin-top:8px"><span class="num">${beaten}</span> of 32 expert ghosts beaten</h2>
-      <p class="note">Each course has three targets: the staff ghost, the time that unlocks its expert ghost, and the expert ghost. Beat all three and the course turns holographic.</p>
-      <div class="ttgoals">${goal(T.courses, "Courses with a time", T.next_courses, 0)}${goal(T.experts, "Expert ghosts unlocked", T.next_expert, 1)}${goal(beaten, "Expert ghosts beaten", undefined, 2)}</div>
-      ${next}
-      <div class="legendbar" aria-hidden="true"><div class="ladder"><i class="on"></i><i class="on"></i><i class="on"></i></div>
-        <div class="ladder-key"><span>Staff ghost</span><span>Expert unlocked</span><span>Expert ghost</span></div></div>
-      <div class="cups44"><div class="eyebrow small">Nitro cups</div><div class="row4">${[0, 1, 2, 3].map(cup).join("")}</div>
-        <div class="eyebrow small">Retro cups</div><div class="row4">${[4, 5, 6, 7].map(cup).join("")}</div></div>`;
+    const cupRow = c => { const all = CUP_COURSES[c].every(cid => T.rows[cid].level === 3);
+      return `<div class="ttcup ${all ? "done" : ""}" style="${cupVar(c)}">${A.cupIcon(c).replace("<svg", `<svg style="width:24px;height:24px;color:${CUP_C[c]};flex:none"`)}<h3>${esc(CUPS[c])}</h3>${all ? `<span class="rk g three" style="cursor:var(--cur)">★</span>` : ""}</div>
+        ${CUP_COURSES[c].map(cid => cell(T.rows[cid])).join("")}`; };
+    return html + `<div class="head"><div><h2 style="margin-top:8px"><span class="num">${beaten}</span> of 32 expert ghosts beaten</h2>
+      <p class="note">Three bars per course: the staff ghost, the time that unlocks the expert ghost, and the expert ghost. Fill all three and the course turns holographic.</p></div></div>
+      <div class="ttstrip" data-in>${goal(T.courses, "Courses with a time", T.next_courses)}${goal(T.experts, "Expert ghosts unlocked", T.next_expert)}${goal(beaten, "Expert ghosts beaten")}</div>
+      ${near.length ? `<div class="ttnear">Closest next: ${near.map(r => `<span class="chip"><b class="num">${secs(r.next.gap_ms)} s</b>${esc(courseName(r.course_id))}</span>`).join("")}</div>` : ""}
+      <div class="ttgrid" data-in><div class="sep eyebrow small" style="--c:var(--good)">Nitro cups</div>${[0, 1, 2, 3].map(cupRow).join("")}
+        <div class="sep eyebrow small" style="--c:var(--gold)">Retro cups</div>${[4, 5, 6, 7].map(cupRow).join("")}</div>`;
   });
 }
 
@@ -1380,6 +1411,7 @@ function moveHl() {
 const PAGES = tabs.map(a => a.getAttribute("href").slice(1));
 let page = null;
 function showPage(name, first = false) {
+  if (name === "tt") { showPage("progress", first); requestAnimationFrame(() => $("tt").scrollIntoView({block: "start"})); return; }   // old links
   if (!PAGES.includes(name)) name = "now";
   if (name === page) return;
   page = name;
