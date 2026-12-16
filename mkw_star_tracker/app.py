@@ -367,6 +367,8 @@ class App:
                 self._open(body.get("what"))
             elif cmd == "tweaks":
                 self._tweaks(body)
+            elif cmd == "patch":
+                self._patch(body)
             elif cmd == "transfer":
                 self._transfer(body)
             elif cmd == "map" and isinstance(body.get("course"), int):
@@ -461,6 +463,13 @@ class App:
             webbrowser.open(f"https://github.com/{REPO}#readme")
         elif what == "support":
             webbrowser.open(KOFI)
+        elif what == "textures":
+            self._open_textures()
+        elif isinstance(what, str) and what.startswith("patch:"):   # a patch's or texture pack's page: only our own list
+            from . import patches
+            urls = {p["source"] for p in patches.PATCHES} | {t["url"] for t in patches.TEXTURE_PACKS}
+            if what[6:] in urls:
+                webbrowser.open(what[6:])
 
     # ---------- move your save to another PC ----------
     def _transfer_state(self) -> dict:
@@ -600,11 +609,52 @@ class App:
             eff = dolphincfg.effective(paths, game_id)
             rec = tweaks.recommend(eff, live, speeds, hyprland=bool(os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")))
             self._rec = rec
-            self._run_better = {"found": True, "game_id": game_id, "file": str(paths.game_ini(game_id)),
+            from . import patches
+            ini = paths.game_ini(game_id)
+            text = ini.read_text(encoding="utf-8", errors="replace") if ini.exists() else ""
+            tex = {"on": eff.get("Video_Settings.HiresTextures") == "True",
+                   "files": patches.textures_installed(paths.load, game_id),
+                   "folder": str(patches.texture_dirs(paths.load, game_id)[0]), "packs": patches.TEXTURE_PACKS}
+            self._run_better = {"found": True, "game_id": game_id, "file": str(ini),
                                 "live": live, "speeds": speeds, "can_undo": dolphincfg.can_undo(),
-                                "note": self._tweak_note, **tweaks.public(rec)}
+                                "note": self._tweak_note, **tweaks.public(rec),
+                                "patches": patches.status(text, game_id), "textures": tex,
+                                "cheats_on": eff.get("Core.EnableCheats") == "True"}
         except Exception:
             log.exception("run better check failed")
+
+    def _patch(self, body: dict) -> None:
+        """Switch one game patch (a Gecko code) or custom textures on or off, in the game's own settings file."""
+        from . import dolphincfg, patches
+        paths, game_id, _ = self._dolphin()
+        on = bool(body.get("on"))
+        try:
+            if paths is None:
+                raise OSError("Dolphin's settings folder wasn't found")
+            if body.get("id") == "textures":
+                dolphincfg.apply(paths, game_id, {("Video_Settings", "HiresTextures"): "True" if on else "False"})
+            else:
+                p = patches.by_id(str(body.get("id")))
+                if p is None or game_id not in p["codes"]:
+                    return
+                sets = {("Core", "EnableCheats"): "True"} if on else {}
+                dolphincfg.apply(paths, game_id, sets, edit=lambda t: dolphincfg.set_gecko(t, p["name"], p["author"], p["codes"][game_id], on))
+            log.info("game patch %s %s for %s", body.get("id"), "on" if on else "off", game_id)
+            self._tweak_note = ("Saved. Restart Mario Kart Wii in Dolphin to see it (stop the game, start it again)."
+                                if self.session.dolphin.hooked else "Saved. It applies the next time you start Mario Kart Wii.")
+        except (OSError, ValueError) as e:
+            log.exception("patch failed")
+            self._tweak_note = f"Couldn't change Dolphin's settings: {e}"
+        self._build_run_better()
+
+    def _open_textures(self) -> None:
+        paths, game_id, _ = self._dolphin()
+        if paths is None:
+            return
+        from . import patches
+        d = patches.texture_dirs(paths.load, game_id)[0]
+        d.mkdir(parents=True, exist_ok=True)
+        _open_path(d)
 
     def _tweaks(self, body: dict) -> None:
         """Apply chosen recommendations to the game's Dolphin settings file, or undo the last time."""
