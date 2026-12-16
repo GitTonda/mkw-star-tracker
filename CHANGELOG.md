@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.8.0
+
+- **Game patches in Run better.** A new group with add-ons for the game itself. None of them changes races, items or the hidden score.
+  - **Speedometer in the race HUD:** your speed in a corner of the screen, in the game's own lettering (Pretty Speedometer by stebler). One switch, for every disc region; Star Tracker turns on Dolphin's cheats setting for you.
+  - **HD textures:** install a texture pack you downloaded, as a .zip or an unzipped folder, and Star Tracker puts it in the folder Dolphin reads and switches custom textures on. Packs already in your Downloads folder show up with an Install button. Textures you had there before are kept aside, not deleted, and Remove pack takes it out again.
+- **Picture sharpness.** If your races run at full speed at the Wii's own resolution, Run better offers 2x resolution and sharper textures at an angle. If the game slows down after, Undo puts it back.
+- File pickers on Linux are now your desktop's own, and the app keeps working while one is open.
+
 ## 1.7.0
 
 - **The overlay follows you into the menus.** Quitting a Grand Prix no longer leaves the last race stuck on screen.

@@ -341,20 +341,7 @@ SPEEDOMETER = {
     ],
 }
 
-# Auto Press A at Wii Remote Strap Screen by Elias_: https://mariokartwii.com/showthread.php?tid=1349
-# Moves past the strap screen (and the ESRB screen on NTSC-U) as soon as it appears.
-SKIP_STRAP = {
-    "RMCE01": ["040077C8 4E800020"],
-    "RMCP01": ["040077C8 4E800020"],
-    "RMCJ01": ["040077C8 4E800020"],
-    "RMCK01": ["04007894 4E800020"],
-}
-
 PATCHES = [
-    {"id": "skip_intro", "name": "Skip the strap screen", "author": "Elias_",
-     "title": "Skip the intro screens",
-     "why": "Goes straight past the Wii Remote strap warning (and the rating screen on American discs) at boot.",
-     "source": "https://mariokartwii.com/showthread.php?tid=1349", "codes": SKIP_STRAP},
     {"id": "speedometer", "name": "Pretty Speedometer", "author": "stebler",
      "title": "Speedometer in the race HUD",
      "why": "Shows your speed in the corner of the screen during races, in the game's own lettering. "

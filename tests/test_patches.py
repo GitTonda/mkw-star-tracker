@@ -18,7 +18,7 @@ class PatchesTest(unittest.TestCase):
         p = patches.by_id("speedometer")
         text = set_gecko("", p["name"], p["author"], p["codes"]["RMCP01"], True)
         st = {x["id"]: x["on"] for x in patches.status(text, "RMCP01")}
-        self.assertEqual(st, {"skip_intro": False, "speedometer": True})
+        self.assertEqual(st, {"speedometer": True})
 
 
 class PackInstallTest(unittest.TestCase):
