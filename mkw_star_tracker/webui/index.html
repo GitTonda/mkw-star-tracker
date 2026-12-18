@@ -1586,8 +1586,9 @@ function renderShop() {
             : `<button class="btn get" data-patch="private_wfc" data-on="1">Use this server</button>`}</div>
           ${P.on ? `<p class="note">Restart the game, pick <em>Wii Wi-Fi Connection</em>, then <em>Friends</em>: swap friend codes with your friends to see each other's rooms.</p>` : ""}
         </div>`; })()}</div>
-      <div class="sfoot">${W.busy ? `<span class="owned" style="color:var(--ink-2)">Downloading…</span>` : W.on ? `<span class="owned">In your game ✓</span><button class="btn ghost" data-patch="wiilink" data-on="0">Remove</button>`
-        : `<button class="btn get" data-patch="wiilink" data-on="1">Get</button>`}</div></article>`});
+      <div class="sfoot">${W.busy ? `<span class="owned" style="color:var(--ink-2)">Downloading…</span>` : W.on ? `<span class="owned">WiiLink in your game ✓</span><button class="btn ghost" data-patch="wiilink" data-on="0">Remove</button>`
+        : (W.private || {}).on ? `<button class="btn ghost" data-patch="wiilink" data-on="1">Use WiiLink instead</button>`
+        : `<button class="btn get" data-patch="wiilink" data-on="1">Get WiiLink</button>`}</div></article>`});
     const secs = SHOP_CATS.slice(1).filter(([k]) => show(k)).map(([k, l]) => {
       const mine = cards.filter(c => c.cat === k).map(c => c.html);
       return mine.length ? `<section class="shopsec"><h3>${l}<span>${mine.length}</span></h3><div class="shopgrid">${mine.join("")}</div></section>` : "";
