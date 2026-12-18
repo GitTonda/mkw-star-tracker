@@ -151,3 +151,13 @@ class DropGeckoTest(unittest.TestCase):
         self.assertEqual(gecko_state(t2)[0], {"A"})
         self.assertIn("00000001 00000002", t2)
         self.assertNotIn("00000003", t2)
+
+
+class DropGeckoSwitchTest(unittest.TestCase):
+    def test_drop_also_clears_the_switch(self):
+        from mkw_star_tracker import dolphincfg as dc
+        t = "[Gecko]\n$A [x]\n00000000 00000000\n$B [y]\n11111111 11111111\n[Gecko_Enabled]\n$A\n$B\n"
+        out = dc.drop_gecko(t, "A")
+        have, enabled = dc.gecko_state(out)
+        self.assertEqual((set(have), set(enabled)), ({"B"}, {"B"}))
+        self.assertIn("11111111 11111111", out)
