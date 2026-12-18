@@ -135,3 +135,26 @@ class NandTest(unittest.TestCase):
             self.assertFalse(patches.console_imported(p))
             (d / "u" / "Wii" / "keys.bin").write_bytes(b"k")
             self.assertTrue(patches.console_imported(p))
+
+
+class PrivateServerTest(unittest.TestCase):
+    def test_address_is_cleaned(self):
+        self.assertEqual(patches.clean_server(" HTTPS://WFC.Example.com/patches/ "), "wfc.example.com")
+        for bad in ("", "localhost", "wfc example.com", "http://", "a..b.com", "x.c"):
+            with self.assertRaises(ValueError):
+                patches.clean_server(bad)
+
+    def test_code_comes_from_the_server(self):
+        seen = []
+        import urllib.request
+        real = urllib.request.urlopen
+        class R:
+            def __enter__(s): return s
+            def __exit__(s, *a): return False
+            def read(s, n): return b"C6000000 00000000\n"
+        urllib.request.urlopen = lambda req, timeout=0: (seen.append(req.full_url), R())[1]
+        try:
+            self.assertEqual(patches.fetch_wiilink("RMCP01", server="wfc.example.com"), ["C6000000 00000000"])
+        finally:
+            urllib.request.urlopen = real
+        self.assertEqual(seen, ["https://wfc.example.com/patches/RMCPD00.txt"])

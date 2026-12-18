@@ -468,6 +468,13 @@ details.race[open] .chev { transform: rotate(90deg); color: var(--ink) }
 .sbody .wsteps em { color: var(--gold); font-style: normal }
 .sbody .wsteps li.done, .sbody .wsteps li.done b { color: var(--good) }
 .sbody .nandacts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px }
+.pwfc { margin-top: 14px; padding: 12px 14px; background: var(--plate-2); box-shadow: inset 3px 0 0 var(--ink-3) }
+.pwfc.on { box-shadow: inset 3px 0 0 var(--good) }
+.pwfc h4 { margin: 0 0 4px; font-size: 15px }
+.pwfc p { margin: 0 0 8px }
+.pwfcrow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px }
+.pwfcrow input { flex: 1 1 220px; min-width: 0; background: var(--plate); color: var(--ink); border: 1px solid var(--ink-3); padding: 8px 10px; font: inherit }
+.pwfcrow input:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px }
 .owned { font: italic 700 14px/1 var(--cond); text-transform: uppercase; letter-spacing: .08em; color: var(--good) }
 .btn.get { background: var(--gold); color: var(--bg); min-width: 92px }
 .btn[disabled] { opacity: .45; cursor: var(--cur-no) }
@@ -1338,6 +1345,7 @@ function drawOverlayPage() {
 }
 document.addEventListener("input", e => {
   const t = e.target;
+  if (t.id === "pwfc") { shopServer = t.value; return; }
   if (t.dataset.ov) {
     const k = t.dataset.ov, v = Number(t.value);
     const out = document.querySelector(`[data-ovout="${k}"]`); if (out) out.textContent = (OV_FMT[k] || (x => x))(v);
@@ -1522,6 +1530,7 @@ const GLYPH = {
   globe: `<circle cx="24" cy="24" r="17"/><path d="M7 24h34M24 7c-6 5-6 29 0 34M24 7c6 5 6 29 0 34"/>`,
   textures: `<rect x="7" y="7" width="15" height="15"/><rect x="26" y="7" width="15" height="15"/><rect x="7" y="26" width="15" height="15"/><rect x="26" y="26" width="15" height="15"/><path d="M33 29v8M29 33h8"/>`,
 };
+let shopServer = null;   // what's typed in the private server box, kept across re-renders
 let shopCat = "all";
 function renderShop() {
   const R = S.run_better;
@@ -1559,7 +1568,7 @@ function renderShop() {
         <div class="sfoot">${T.on ? `<span class="owned">In your game ✓</span><button class="btn ghost" data-patch="textures" data-on="0">Switch off</button>`
           : `<button class="btn get" data-patch="textures" data-on="1" ${T.files ? "" : "disabled title=\"Install a pack first\""}>Switch on</button>`}</div></article>`});
     }
-    if (W && show("online")) cards.push({cat: "online", html: `<article class="scard wide${W.on ? " got" : ""}" style="--sc:${SHOP_C.online}">${art("globe", SHOP_C.online)}
+    if (W && show("online")) cards.push({cat: "online", html: `<article class="scard wide${W.on || (W.private || {}).on ? " got" : ""}" style="--sc:${SHOP_C.online}">${art("globe", SHOP_C.online)}
       <div class="sbody"><h3>${esc(W.title)}</h3><p>${esc(W.why)}</p>${credit(W.author, W.source)}
         <ol class="wsteps">
           <li class="${W.certs ? "done" : ""}"><b>Wii system files</b> ${W.certs ? "✓ found" : `missing. In Dolphin: <em>Tools → Perform Online System Update → Current Region</em>. It downloads them from Nintendo once (without them the game stops with error 20100).`}</li>
@@ -1568,7 +1577,15 @@ function renderShop() {
             ? `found your backup: <b>${esc(W.backups[0].name)}</b> in ${esc(W.backups[0].folder)}${W.backups[0].keys ? "" : " (Dolphin will also ask for its keys.bin)"}. In Dolphin: <em>Tools → Manage NAND → Import BootMii NAND Backup</em> and pick it.
               <span class="nandacts"><button class="btn ghost" data-copy="${esc(W.backups[0].path)}">Copy its path</button><button class="btn ghost" data-open="nand:${esc(W.backups[0].folder)}">Open its folder</button></span>`
             : `WiiLink requires everyone on Dolphin to use keys from their own Wii or Wii U (error 22001 without them). Back up your console with BootMii and put the backup in Downloads: Star Tracker finds it. <button class="lnk" data-open="patch:${esc(W.guide)}">WiiLink's guide</button>`}</li>
-          <li>Restart the game, then pick <em>Wii Wi-Fi Connection</em>.</li></ol></div>
+          <li>Restart the game, then pick <em>Wii Wi-Fi Connection</em>.</li></ol>
+        ${(() => { const P = W.private || {}; return `<div class="pwfc${P.on ? " on" : ""}">
+          <h4>Or play with friends on your own server</h4>
+          <p>A friend who runs WiiLink's open-source server gives you its address. It works on Dolphin without a console's keys, and only people with the address can join you. ${credit("WiiLink Team", P.source)}</p>
+          <div class="pwfcrow"><input id="pwfc" type="text" inputmode="url" spellcheck="false" autocomplete="off" placeholder="wfc.example.com" aria-label="Private server address" value="${esc(shopServer ?? P.server ?? "")}">
+          ${W.busy ? `<span class="owned" style="color:var(--ink-2)">Downloading…</span>` : P.on ? `<span class="owned">Connected to ${esc(P.server)} ✓</span><button class="btn ghost" data-patch="private_wfc" data-on="0">Remove</button>`
+            : `<button class="btn get" data-patch="private_wfc" data-on="1">Use this server</button>`}</div>
+          ${P.on ? `<p class="note">Restart the game, pick <em>Wii Wi-Fi Connection</em>, then <em>Friends</em>: swap friend codes with your friends to see each other's rooms.</p>` : ""}
+        </div>`; })()}</div>
       <div class="sfoot">${W.busy ? `<span class="owned" style="color:var(--ink-2)">Downloading…</span>` : W.on ? `<span class="owned">In your game ✓</span><button class="btn ghost" data-patch="wiilink" data-on="0">Remove</button>`
         : `<button class="btn get" data-patch="wiilink" data-on="1">Get</button>`}</div></article>`});
     const secs = SHOP_CATS.slice(1).filter(([k]) => show(k)).map(([k, l]) => {
@@ -1925,6 +1942,7 @@ document.addEventListener("click", e => {
   if (t.dataset.ttgo) { const c = $("ttc" + t.dataset.ttgo); if (c) { c.scrollIntoView({block: "center", behavior: RM ? "auto" : "smooth"}); c.classList.remove("ping"); void c.offsetWidth; c.classList.add("ping"); } return; }
   if (t.dataset.shopcat) { shopCat = t.dataset.shopcat; renderShop(); return; }
   if (t.dataset.patch && t.dataset.confirm && !confirm(t.dataset.confirm)) return;
+  if (t.dataset.patch === "private_wfc") { post("patch", {id: "private_wfc", on: t.dataset.on === "1", server: (document.getElementById("pwfc") || {}).value || ""}); return; }
   if (t.dataset.patch) { post("patch", {id: t.dataset.patch, on: t.dataset.on === "1"}); t.setAttribute("aria-checked", t.dataset.on === "1"); return; }
   if (t.dataset.unpick !== undefined) { picked = null; render(); return; }
   if (t.dataset.gtab) { garageTab = t.dataset.gtab; render(); return; }

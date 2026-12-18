@@ -649,7 +649,10 @@ class App:
                                             "certs": patches.wii_certs_ready(paths),
                                             "console": patches.console_imported(paths),
                                             "backups": patches.nand_backups(Path.home() / "Downloads"),
-                                            "busy": getattr(self, "_wiilink_busy", False)},
+                                            "busy": getattr(self, "_wiilink_busy", False),
+                                            "private": {"server": self.cfg.get("private_wfc") or "",
+                                                        "on": patches.PRIVATE["name"] in dolphincfg.gecko_state(text)[1],
+                                                        "source": patches.PRIVATE["source"]}},
                                 "cheats_on": eff.get("Core.EnableCheats") == "True"}
         except Exception:
             log.exception("run better check failed")
@@ -667,6 +670,13 @@ class App:
                 return
             if body.get("id") == "wiilink":
                 self._wiilink(paths, game_id, on)
+                return
+            if body.get("id") == "private_wfc":
+                server = None
+                if on:
+                    server = patches.clean_server(body.get("server") or self.cfg.get("private_wfc"))
+                    self.cfg["private_wfc"] = server
+                self._wiilink(paths, game_id, on, server=server or "-")
                 return
             if body.get("id") == "textures":
                 dolphincfg.apply(paths, game_id, {("Video_Settings", "HiresTextures"): "True" if on else "False"})
@@ -734,10 +744,14 @@ class App:
                 install(src)
         threading.Thread(target=go, name="texture-pack", daemon=True).start()
 
-    def _wiilink(self, paths, game_id: str, on: bool) -> None:
-        """Online play: download WiiLink's current code for this disc (off the Tk thread) and switch it on."""
+    def _wiilink(self, paths, game_id: str, on: bool, server: str | None = None) -> None:
+        """Online play: download WiiLink's current code for this disc (off the Tk thread) and switch it on.
+        With a server, the code comes from that private server instead. The two patch the same spots in
+        the game, so switching one on takes the other out."""
         from . import dolphincfg, patches
-        name, author = patches.WIILINK["name"], patches.WIILINK["author"]
+        src = patches.PRIVATE if server else patches.WIILINK
+        other = patches.WIILINK if server else patches.PRIVATE
+        name, author = src["name"], src["author"]
         if not on:
             dolphincfg.apply(paths, game_id, {}, edit=lambda t: dolphincfg.set_gecko(t, name, author, [], False))
             self._tweak_note = "Online play switched off. Restart the game in Dolphin."
@@ -749,16 +763,20 @@ class App:
 
         def go():
             try:
-                code = patches.fetch_wiilink(game_id)
-                def strip_old(t):   # always the fresh code: drop an older copy first
-                    return dolphincfg.set_gecko(dolphincfg.drop_gecko(t, name), name, author, code, True)
+                code = patches.fetch_wiilink(game_id, server=server)
+                def strip_old(t):   # always the fresh code: drop an older copy, and the other server's code
+                    t = dolphincfg.drop_gecko(dolphincfg.drop_gecko(t, name), other["name"])
+                    return dolphincfg.set_gecko(t, name, author, code, True)
                 dolphincfg.apply(paths, game_id, {("Core", "EnableCheats"): "True"}, edit=strip_old)
                 self._tweak_note = ("Online play is set up. Restart the game in Dolphin, then pick "
                                     "Wii Wi-Fi Connection in the game's menu.")
-                log.info("WiiLink WFC code installed for %s (%d lines)", game_id, len(code))
+                if server:
+                    self._tweak_note = (f"Your private server ({server}) is set up. Restart the game in Dolphin, then pick "
+                                        "Wii Wi-Fi Connection, and add your friends' friend codes.")
+                log.info("%s code installed for %s (%d lines)", name, game_id, len(code))
             except (OSError, ValueError) as e:
-                log.exception("WiiLink download failed")
-                self._tweak_note = f"Couldn't get WiiLink's code: {e}"
+                log.exception("online code download failed")
+                self._tweak_note = f"Couldn't get {'the private server' if server else 'WiiLink'}'s code: {e}"
             finally:
                 self._wiilink_busy = False
             self.root.after(0, self._build_run_better)

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Shop, Play online: a new "play with friends on your own server" box. Type the address of a private WiiLink server and Star Tracker installs that server's code in place of WiiLink's. On such a server Dolphin needs no console keys.
 - **Shop add-ons land in the right game.** With the game closed, Star Tracker assumed the American disc, so on a European disc the add-ons you got looked switched off once the game started. It now remembers your disc, or reads it from your save.
 - **Online play shows its missing step.** Dolphin needs the Wii's system files to connect (without them the game stops with error 20100). The online card now checks for them and tells you how to get them: Tools → Perform Online System Update in Dolphin. It also says up front that WiiLink needs keys dumped from your own Wii or Wii U on Dolphin. When your BootMii backup is in Downloads, the card finds it and shows how to import it into Dolphin, and turns green once Dolphin has your console's keys.
 - The Shop no longer shows a price.

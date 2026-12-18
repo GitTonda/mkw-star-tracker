@@ -5,6 +5,7 @@ Nothing here changes races, items or the hidden score, so Star Tracker's reads s
 """
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 # Pretty Speedometer 2.0 by stebler: https://mariokartwii.com/showthread.php?tid=1730
@@ -456,6 +457,22 @@ WIILINK = {"id": "wiilink", "name": "WiiLink WFC", "author": "WiiLink Team", "ca
            "source": "https://wfc.wiilink.ca/online/mariokartwii", "guide": "https://wfc.wiilink.ca/dolphin",
            "url": "https://wfc.wiilink.ca/patches/{id3}D00.txt"}
 
+# Your own copy of WiiLink's open-source server (github.com/WiiLink24/wfc-server), for playing with friends.
+# Its admin builds WiiLink's patcher (github.com/WiiLink24/wfc-patcher-wii) for their domain and puts the codes
+# at https://<server>/patches/; the server can let Dolphin in without a console's keys.
+PRIVATE = {"id": "private_wfc", "name": "Private WFC", "author": "WiiLink Team, self-hosted",
+           "source": "https://github.com/WiiLink24/wfc-server",
+           "url": "https://{server}/patches/{id3}D00.txt"}
+
+
+def clean_server(addr: str) -> str:
+    """A private server's address as typed (maybe with https:// or a slash) -> its bare host name."""
+    host = str(addr or "").strip().lower()
+    host = re.sub(r"^[a-z]+://", "", host).split("/")[0].strip(".")
+    if not re.fullmatch(r"(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}", host):
+        raise ValueError("That doesn't look like a server address (for example wfc.example.com).")
+    return host
+
 
 CERTS = ("clientca.pem", "clientcakey.pem", "rootca.pem")
 
@@ -514,18 +531,18 @@ def nand_backups(folder: Path, depth: int = 2) -> list[dict]:
     return out[:3]
 
 
-def fetch_wiilink(game_id: str, get=None) -> list[str]:
-    """WiiLink's current loader code for this disc, checked line by line."""
-    import re
+def fetch_wiilink(game_id: str, get=None, server: str | None = None) -> list[str]:
+    """WiiLink's current loader code for this disc (or a private server's), checked line by line."""
     import urllib.request
-    url = WIILINK["url"].format(id3=game_id[:4])
+    url = (PRIVATE["url"].format(server=clean_server(server), id3=game_id[:4]) if server
+           else WIILINK["url"].format(id3=game_id[:4]))
     if get is None:
         req = urllib.request.Request(url, headers={"User-Agent": "StarTracker"})
         with urllib.request.urlopen(req, timeout=20) as r:   # noqa: S310 - fixed https URL
             get = r.read(64_000).decode("ascii", "replace")
     lines = [ln.strip().upper() for ln in get.splitlines() if ln.strip()]
     if not lines or len(lines) > 2000 or not all(re.fullmatch(r"[0-9A-F]{8} [0-9A-F]{8}", ln) for ln in lines):
-        raise ValueError("WiiLink's download didn't look like a Gecko code. Try again later.")
+        raise ValueError(("The server's" if server else "WiiLink's") + " download didn't look like a Gecko code. Try again later.")
     return lines
 
 # Custom textures: Dolphin looks in <user>/Load/Textures/<game id> first, then <first 3 letters>.
@@ -537,7 +554,7 @@ TEXTURE_PACKS = [
 
 def links() -> set[str]:
     """Every page the shop may open."""
-    return {p["source"] for p in PATCHES} | {t["url"] for t in TEXTURE_PACKS} | {WIILINK["source"], WIILINK["guide"]}
+    return {p["source"] for p in PATCHES} | {t["url"] for t in TEXTURE_PACKS} | {WIILINK["source"], WIILINK["guide"], PRIVATE["source"]}
 
 
 def by_id(pid: str) -> dict | None:
