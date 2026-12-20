@@ -138,6 +138,10 @@ class Overlay:
         self._next_lift = 0.0
         self._drag_from = (0, 0)
         self._redraws = 0          # repaints, logged once a minute: a cheap check that it stays light
+        self._mt_box = (0, 0, 0, 0)  # the mini-turbo meter's bar, set by _layout
+        self._mt_shown = None        # what the meter shows now: None (hidden) or (px, ready, bike)
+        self.mt_source = getattr(session, "mini_turbo", None)   # -> game.MiniTurbo | None
+        self.root.after(500, self._mt_tick)
         self._stats_at = time.monotonic()
         self._fg = None            # Windows: who had the keyboard at the last check
         self._force_raise = True   # Windows: restack at the next raise even if still topmost
@@ -495,6 +499,12 @@ class Overlay:
                              fill="", outline=C.INK_3, width=max(1, u(1.4)),
                              state="normal" if show_cup else "hidden", tags=("row", f"cup{i}"))
         self._show_cup = show_cup
+        # The mini-turbo meter: a thin bar along the plate's bottom edge, only while drifting.
+        mt_y1 = h - max(1, u(2))
+        self._mt_box = (u(INSET), mt_y1 - max(2, u(3)), w - u(INSET), mt_y1)
+        self._mt_shown = None
+        for tag in ("mttrack", "mtblue", "mtorange", "mttick"):
+            c.create_rectangle(0, 0, 0, 0, fill=C.BG, outline="", state="hidden", tags=("mt", tag))
         c.create_polygon(0, 0, 0, 0, 0, 0, 0, 0, fill=C.BAD, outline="", state="hidden", tags=("row", "flashbg"))
         c.create_text(0, h // 2, anchor="w", font=self.f_flash, fill="#FFFFFF", state="hidden", tags=("row", "flash"))
         c.create_rectangle(0, h, w, h, fill=C.PLATE, outline=C.LINE, state="hidden", tags=("detailsbg",))
@@ -695,6 +705,63 @@ class Overlay:
         if self.visible and self._mapped:
             self.draw(self.hud, self._view)
 
+    # ---------- mini-turbo meter ----------
+    MT_FAST_MS, MT_SLOW_MS = 33, 250   # ~30 reads a second during a race, 4 otherwise
+
+    def _mt_tick(self) -> None:
+        """Its own quick loop: a drift charges blue in 1 to 2 seconds, too fast for the 10 Hz poll.
+        Reads 6 bytes and repaints only when the bar moves by a pixel or changes colour."""
+        delay, mt = self.MT_SLOW_MS, None
+        try:
+            if (self.mt_source is not None and self.opts.get("show_mt", True) and self.visible
+                    and self._mapped and self._last is not None and self.hud.mode == RACE):
+                delay = self.MT_FAST_MS
+                mt = self.mt_source()
+            self._mt_draw(mt)
+        except Exception:   # the meter is extra: never let it stop the overlay
+            log.debug("mini-turbo meter", exc_info=True)
+        self.root.after(delay, self._mt_tick)
+
+    def _mt_draw(self, mt) -> None:
+        c = self.canvas
+        if mt is None or not mt.drifting:
+            if self._mt_shown is not None:
+                c.itemconfigure("mt", state="hidden")
+                self._mt_shown = None
+            return
+        x0, y0, x1, y1 = self._mt_box
+        width = max(1, x1 - x0)
+        # Steps, not pixels: every repaint of a topmost window costs the game a frame's worth of
+        # compositing on Windows, so the bar moves in MT_STEPS jumps per colour (about 10 a second
+        # at most) and changes colour the moment a mini-turbo is ready.
+        step = int((mt.blue if mt.state == 1 else mt.orange) * MT_STEPS)
+        key = (mt.state, step, mt.bike)
+        if key == self._mt_shown:
+            return
+        self._mt_shown = key
+        blue_part = mt.blue if mt.state != 1 else step / MT_STEPS
+        orange_part = mt.orange if mt.state != 2 else step / MT_STEPS
+        blue_w = width if mt.bike else round(width * MT_SPLIT)
+        bx = x0 + round(blue_part * blue_w)
+        dim = 0.55   # charging: a softer colour; ready: full strength
+        blue = MT_BLUE if mt.ready else _mix(MT_BLUE, self.C.PLATE, dim)
+        orange = MT_ORANGE if mt.ready == "orange" else _mix(MT_ORANGE, self.C.PLATE, dim)
+        c.coords("mttrack", x0, y0, x1, y1)
+        c.coords("mtblue", x0, y0, max(x0 + 1, bx), y1)
+        c.itemconfigure("mtblue", fill=blue)
+        c.itemconfigure("mttrack", state="normal")
+        c.itemconfigure("mtblue", state="normal" if blue_part > 0 else "hidden")
+        if mt.bike:
+            c.itemconfigure("mtorange", state="hidden")
+            c.itemconfigure("mttick", state="hidden")
+        else:
+            sx = x0 + blue_w
+            c.coords("mtorange", sx, y0, sx + round(orange_part * (width - blue_w)), y1)
+            c.itemconfigure("mtorange", fill=orange, state="normal" if orange_part > 0 else "hidden")
+            c.coords("mttick", sx, y0 - self.u(1), sx + max(1, self.u(1)), y1 + self.u(1))
+            c.itemconfigure("mttick", fill=self.C.INK_2, state="normal")
+        c.tag_raise("mt")
+
     def tick(self) -> None:
         v = self.session.poll()
         self.follow_game()
@@ -705,6 +772,13 @@ class Overlay:
     def run(self) -> None:
         self.tick()
         self.root.mainloop()
+
+
+# Mini-turbo spark colours, as the game shows them; a kart's bar is blue for its first 270 units
+# of charge and orange for the next 300 (game.MT_MAX, game.SMT_MAX), so the split sits at 47%.
+MT_BLUE, MT_ORANGE = "#3FA4FF", "#FF8A1E"
+MT_SPLIT = 270 / (270 + 300)
+MT_STEPS = 12   # repaints per colour while it charges
 
 
 class Colors:

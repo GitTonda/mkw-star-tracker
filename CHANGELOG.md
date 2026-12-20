@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.0
+
+- **Mini-turbo meter.** While you drift, a thin bar along the bottom of the overlay shows the charge: it fills blue up to the mini-turbo, then orange up to the super mini-turbo (karts), and lights up the moment a boost is ready. Bikes stop at blue. Holding the stick into the turn charges it faster, and you'll see it. Switch it off in Overlay, What it shows. It doesn't show with auto drift, which has no mini-turbos.
+
 ## 1.8.2
 
 - **The Shop.** A new tab with free add-ons for the game, made by the Mario Kart Wii modding community. Press Get, restart the game in Dolphin, and it's in. None of them changes races, items or your scores.

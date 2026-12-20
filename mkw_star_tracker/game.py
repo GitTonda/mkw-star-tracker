@@ -53,6 +53,62 @@ RS_ITEM_HITS = 0x08
 # KartObject -> KartPointers (inline) -> KartBody -> VehicleDynamics -> position (vec3 f32)
 # (TASLabz/mkw-scripts: kart_object.py, kart_body.py, vehicle_dynamics.py)
 KO_POINTERS, KP_BODY, KB_DYNAMICS, VD_POSITION = 0x1C, 0x08, 0x90, 0x18
+# KartPointers -> KartMove: drift state (s16) then the two charge counters (u16), one 6-byte read.
+# Charge rules from Kinoko KartMove::calcMtCharge (0x8057EE50) and KartMoveBike::calcMtCharge:
+# every drifting frame +2, +3 more with the stick held into the turn. A kart charges 270 for the
+# blue mini-turbo (state 1 -> 2), then 300 on the second counter for the orange one (2 -> 3).
+# A bike stops at blue: state 2 is final.
+KP_MOVE, KM_DRIFT = 0x28, 0xFC
+KS_IS_BIKE = 0x00   # KartSettings (TASLabz/mkw-scripts kart_settings.py)
+MT_MAX, SMT_MAX = 270, 300
+MT_PER_FRAME = (2, 5)   # without / with the stick held into the turn
+
+
+@dataclass(frozen=True)
+class MiniTurbo:
+    """The drift's mini-turbo charge, for the overlay's meter."""
+    state: int      # 0 not drifting, 1 charging blue, 2 blue ready (karts: charging orange), 3 orange ready
+    bike: bool
+    blue: float     # 0..1 towards the blue mini-turbo
+    orange: float   # 0..1 towards the orange one (karts only)
+
+    @property
+    def drifting(self) -> bool:
+        return 1 <= self.state <= 3
+
+    @property
+    def fill(self) -> float:
+        """How full the meter is, 0..1. A kart's meter is blue then orange, sized by charge."""
+        if self.bike:
+            return self.blue
+        return (self.blue * MT_MAX + self.orange * SMT_MAX) / (MT_MAX + SMT_MAX)
+
+    @property
+    def ready(self) -> str:
+        """The boost a release would give now: "", "blue" or "orange"."""
+        if self.state == 3 and not self.bike:
+            return "orange"
+        return "blue" if self.state >= 2 else ""
+
+    def frames_left(self) -> tuple[int, int]:
+        """Frames to the next colour (fastest with the stick held, slowest without); (0, 0) when done."""
+        if not self.drifting or self.state == 3 or (self.bike and self.state == 2):
+            return 0, 0
+        left = (1 - self.blue) * MT_MAX if self.state == 1 else (1 - self.orange) * SMT_MAX
+        fast, slow = MT_PER_FRAME[1], MT_PER_FRAME[0]
+        return -(-int(left) // fast), -(-int(left) // slow)
+
+
+def mini_turbo(raw: bytes, bike: bool) -> MiniTurbo:
+    """KartMove 0xFC..0x101 (drift state, MT charge, SMT charge) as a MiniTurbo."""
+    state, mt, smt = struct.unpack(">hHH", raw[:6])
+    if not 0 <= state <= 3:
+        state = 0
+    if state == 0:
+        return MiniTurbo(0, bike, 0.0, 0.0)
+    blue = 1.0 if state >= 2 else max(0.0, min(1.0, mt / MT_MAX))
+    orange = 0.0 if bike else (1.0 if state == 3 else max(0.0, min(1.0, smt / SMT_MAX)) if state == 2 else 0.0)
+    return MiniTurbo(state, bike, blue, orange)
 
 
 @dataclass
@@ -108,9 +164,10 @@ class Game:
         self._key = None
         self._chain = None
         self._ticks = 0
+        self._kart_move: tuple[int, bool] | None = None   # (KartMove address, is a bike), from _resolve
 
     def invalidate(self) -> None:
-        self._key = self._chain = None
+        self._key = self._chain = self._kart_move = None
 
     def _resolve(self, gid: str, rc: int):
         d = self.d
@@ -134,7 +191,25 @@ class Game:
             dyn = d.ptr(d.ptr(ko + KO_POINTERS + KP_BODY) + KB_DYNAMICS) + VD_POSITION
         except InvalidPointer:
             dyn = None
+        try:  # so is the mini-turbo meter
+            km = d.ptr(ko + KO_POINTERS + KP_MOVE)
+            bike = gp is not None and d.u32(ks + KS_IS_BIKE) != 0
+            self._kart_move = (km, bike)
+        except InvalidPointer:
+            self._kart_move = None
         return idx, rm, rmp, gp, rs, mp, dyn
+
+    def mini_turbo(self) -> MiniTurbo | None:
+        """The human player's drift charge, one small read. Only between snapshots of a running
+        race (the KartMove found by the last snapshot); None when there's no race or with auto drift,
+        which has no mini-turbos."""
+        if self._kart_move is None or self._chain is None or self.auto_drift:
+            return None
+        km, bike = self._kart_move
+        try:
+            return mini_turbo(self.d.read(km + KM_DRIFT, 6), bike)
+        except InvalidPointer:
+            return None
 
     def _timer_ms(self, addr: int) -> int:
         """A game Timer as milliseconds, or 0 if it isn't readable or not set."""

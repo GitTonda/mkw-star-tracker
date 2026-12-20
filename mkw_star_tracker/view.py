@@ -420,6 +420,16 @@ class Session:
         self._last_cup: dict | None = None   # the cup the player last left, shown for a while in the menus
         self._last_cup_at = 0.0
 
+    def mini_turbo(self):
+        """The drift's mini-turbo charge (game.MiniTurbo) for the overlay's fast meter, or None.
+        One 6-byte read; never raises, so a bad read only blanks the meter until the next poll."""
+        if not self.dolphin.hooked:
+            return None
+        try:
+            return self.game.mini_turbo()
+        except Exception:
+            return None
+
     def poll(self) -> View:
         d = self.dolphin
         try:
