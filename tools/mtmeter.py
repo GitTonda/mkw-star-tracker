@@ -10,10 +10,10 @@ The new block reads KartMove's drift state and charge (+0xFC, +0xFE, +0x100) ins
   blue ready, charging orange  blue    0-99   (300 more; karts only)
   blue ready on a bike         blue    100
   orange ready                 orange  100
-  not drifting                 nothing
+  not drifting                 nothing (a transparent 0)
 
 Colours are the game's own text colours (BMG escape 1A 0800 0001 00xx): 02 white, 21 blue (team blue),
-13 orange (YOR3). Region addresses are read from the speedometer's own block, so all four discs match.
+13 orange (YOR3), 08 transparent. Region addresses are read from the speedometer's own block, so all four discs match.
 Needs keystone-engine (dev only):  uv run --with keystone-engine python tools/mtmeter.py
 """
 from __future__ import annotations
@@ -48,12 +48,10 @@ ASM = """
     lha r8, 0xfc(r3)             # drift state: 1 charging, 2 blue ready, 3 orange ready
     lhz r9, 0xfe(r3)             # mini-turbo charge, to 270
     lhz r10, 0x100(r3)           # super mini-turbo charge, to 300
-    li r0, 0
-    sth r0, 8(r1)                # empty text unless drifting
     cmpwi r8, 1
-    blt settext
+    blt hidden
     cmpwi r8, 3
-    bgt settext
+    bgt hidden
     beq orange
     cmpwi r8, 2
     beq blue
@@ -77,6 +75,10 @@ percent:
 orange:
     li r31, 0x13                 # orange ready: orange
     li r6, 100
+    b digits
+hidden:
+    li r31, 0x08                 # not drifting: a transparent 0 (a colour the game's own texts use),
+    li r6, 0                     # so the element always gets a number, as with the speedometer
 digits:
     addi r3, r1, 8
     li r4, 0xd
