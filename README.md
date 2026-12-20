@@ -5,7 +5,7 @@
 To get 3 stars, Mario Kart Wii wants you to **win every race and score 250 on its hidden score in each one**. Walls, falls, off-road and slow laps all cost points, and the game never shows them. Star Tracker puts that score in a small overlay at the top of your screen during Grand Prix races. It also keeps a history of your cups and shows which cup to go for next.
 
 - **Live overlay during races**: your hidden score at your current pace, how much time you have to spare, and what you've lost (walls, off-road, falls).
-- **Mini-turbo meter**: while you drift, a thin bar under the overlay fills blue, then orange, so you see how much is left before each mini-turbo.
+- **Mini-turbo meter**: an add-on in the Shop puts a number in the game's own HUD while you drift, counting to the next mini-turbo (white, then blue, then orange). The overlay can show a bar instead.
 - **Stats window**: your 3-star progress across all 32 cups (from your save file), recent cups and what cost you the stars, your weakest courses, and the next cup to aim for.
 - **Move your save** to another PC over Wi-Fi (a 6-digit code) or as a file, with your history merged and Undo.
 - **Garage**: what's still locked (characters, karts, bikes, cups, Mirror) and exactly how to unlock each, with your progress.
@@ -69,7 +69,7 @@ Start the game, not just Dolphin. On Windows, if you run Dolphin as administrato
 Star Tracker reads them from the game's save file. Play once so the game creates it. If your Dolphin keeps its files somewhere unusual (a portable install), the Progress section has a field for the save file's path.
 
 **Does it slow the game down?**
-No. It reads the game's memory about 10 times a second without pausing it, at low priority, and uses around 1% of one CPU core. During races it also reads the 6 bytes of the mini-turbo charge about 30 times a second, and the overlay redraws only when the bar moves a step.
+No. It reads the game's memory about 10 times a second without pausing it, at low priority, and uses around 1% of one CPU core. If you switch on the overlay's mini-turbo bar, it also reads 6 bytes about 30 times a second during races, and redraws only when the bar moves a step.
 
 **Something's wrong.**
 Open **Settings → Report a problem**. It opens a GitHub issue with your app and system versions filled in (no names, friend codes or file paths). Or press **Copy diagnostics** and send that to whoever gave you the app.

@@ -41,7 +41,7 @@ SPEC = {
     "show_word": (True, bool),
     "show_sub": (True, bool),
     "show_cup": (True, bool),
-    "show_mt": (True, bool),
+    "show_mt": (False, bool),   # the in-game Mini-turbo Meter (Shop) is the usual way now
     "show_gp": (True, bool),
     "show_tt": (True, bool),
     "show_menu": (True, bool),

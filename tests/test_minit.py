@@ -145,11 +145,11 @@ class PointerChain(unittest.TestCase):
 
 
 class Option(unittest.TestCase):
-    def test_on_by_default_and_switchable(self):
-        self.assertTrue(overlaycfg.resolve({})["show_mt"])
+    def test_off_by_default_and_switchable(self):
+        self.assertFalse(overlaycfg.resolve({})["show_mt"])   # the Shop's in-game meter is the usual way
         cfg = {}
-        overlaycfg.merge(cfg, {"show_mt": False})
-        self.assertFalse(overlaycfg.resolve(cfg)["show_mt"])
+        overlaycfg.merge(cfg, {"show_mt": True})
+        self.assertTrue(overlaycfg.resolve(cfg)["show_mt"])
 
 
 if __name__ == "__main__":

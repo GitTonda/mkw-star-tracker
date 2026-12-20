@@ -29,6 +29,58 @@ class PatchesTest(unittest.TestCase):
         self.assertFalse(any(st.values()))
 
 
+def gecko_blocks(lines):
+    """A Gecko code as (type, address, payload words), read line by line the way the code handler does."""
+    words = [w for ln in lines for w in ln.split()]
+    out, i = [], 0
+    while i < len(words):
+        head, arg = words[i], words[i + 1]
+        kind, addr = head[:2], 0x80000000 | (int(head, 16) & 0x01FFFFFF)
+        if kind == "C2":
+            n = int(arg, 16) * 2
+            out.append(("C2", addr, words[i + 2:i + 2 + n]))
+            i += 2 + n
+        else:
+            out.append((kind, addr, [arg]))
+            i += 2
+    return out
+
+
+class MiniTurboMeterTest(unittest.TestCase):
+    def test_is_the_speedometer_with_only_the_number_block_new(self):
+        from mkw_star_tracker.game import KART_OBJ_MGR, RACE_CONFIG
+        for g in GAME_IDS:
+            meter, speedo = gecko_blocks(patches.MT_METER[g]), gecko_blocks(patches.SPEEDOMETER[g])
+            self.assertEqual([b[:2] for b in meter], [b[:2] for b in speedo], g)   # same hooks, same order
+            changed = [m for m, s in zip(meter, speedo) if m != s]
+            self.assertEqual(len(changed), 1, g)
+            kind, _, words = changed[0]
+            old = next(s for s in speedo if s[1] == changed[0][1])[2]
+            self.assertEqual(kind, "C2")
+            self.assertEqual(words[-1], "00000000")                  # the handler's branch back
+            self.assertIn("800100E4", words[-3:])                    # the instruction the hook replaced
+            self.assertEqual(old[:2], words[:2])                     # same "is this the speedometer" check
+            text = " ".join(words)
+            for addr in (RACE_CONFIG[g], KART_OBJ_MGR[g]):           # the disc's own singletons
+                hi, lo = addr >> 16, addr & 0xFFFF
+                self.assertIn(f"{hi + (1 if lo >= 0x8000 else 0):04X}", text)
+                self.assertIn(f"{lo:04X}", text)
+            for w in ("A90300FC", "A12300FE", "A1430100"):          # lha r8,0xFC / lhz r9,0xFE / lhz r10,0x100 (r3 = KartMove)
+                self.assertIn(w, words)
+
+    def test_takes_turns_with_the_speedometer(self):
+        speedo, meter = patches.by_id("speedometer"), patches.by_id("mt_meter")
+        text = patches.switch("", "speedometer", "RMCP01", True)
+        text = patches.switch(text, "mt_meter", "RMCP01", True)
+        st = {x["id"]: x["on"] for x in patches.status(text, "RMCP01")}
+        self.assertEqual((st["speedometer"], st["mt_meter"]), (False, True))
+        text = patches.switch(text, "speedometer", "RMCP01", True)
+        st = {x["id"]: x["on"] for x in patches.status(text, "RMCP01")}
+        self.assertEqual((st["speedometer"], st["mt_meter"]), (True, False))
+        self.assertNotEqual(speedo["name"], meter["name"])
+        text = patches.switch(text, "speedometer", "RMCP01", False)
+        self.assertFalse(any(x["on"] for x in patches.status(text, "RMCP01")))
+
 class PackInstallTest(unittest.TestCase):
     def _zip(self, d, names):
         import zipfile

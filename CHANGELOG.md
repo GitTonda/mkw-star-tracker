@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.10.0
+
+- **Mini-turbo meter inside the game.** A new add-on in the Shop (Race): while you drift, a number in the game's own HUD lettering counts to the next mini-turbo. It is white up to the blue mini-turbo, then blue up to the orange one (karts), and turns orange when that's ready. Bikes stop at blue. It's built on the Pretty Speedometer and sits in the same spot, so getting one takes the other off. Meant for offline play. Get it, then restart the game in Dolphin.
+- The mini-turbo bar on the overlay is now off unless you switch it on (Overlay, What it shows).
+
 ## 1.9.0
 
 - **Mini-turbo meter.** While you drift, a thin bar along the bottom of the overlay shows the charge: it fills blue up to the mini-turbo, then orange up to the super mini-turbo (karts), and lights up the moment a boost is ready. Bikes stop at blue. Holding the stick into the turn charges it faster, and you'll see it. Switch it off in Overlay, What it shows. It doesn't show with auto drift, which has no mini-turbos.
