@@ -41,6 +41,7 @@ SPEC = {
     "show_word": (True, bool),
     "show_sub": (True, bool),
     "show_cup": (True, bool),
+    "show_mt": (True, bool),
     "show_gp": (True, bool),
     "show_tt": (True, bool),
     "show_menu": (True, bool),
