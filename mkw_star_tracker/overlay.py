@@ -731,12 +731,18 @@ class Overlay:
             return
         x0, y0, x1, y1 = self._mt_box
         width = max(1, x1 - x0)
-        key = (round(mt.fill * width), mt.ready, mt.bike)
+        # Steps, not pixels: every repaint of a topmost window costs the game a frame's worth of
+        # compositing on Windows, so the bar moves in MT_STEPS jumps per colour (about 10 a second
+        # at most) and changes colour the moment a mini-turbo is ready.
+        step = int((mt.blue if mt.state == 1 else mt.orange) * MT_STEPS)
+        key = (mt.state, step, mt.bike)
         if key == self._mt_shown:
             return
         self._mt_shown = key
+        blue_part = mt.blue if mt.state != 1 else step / MT_STEPS
+        orange_part = mt.orange if mt.state != 2 else step / MT_STEPS
         blue_w = width if mt.bike else round(width * MT_SPLIT)
-        bx = x0 + round(mt.blue * blue_w)
+        bx = x0 + round(blue_part * blue_w)
         dim = 0.55   # charging: a softer colour; ready: full strength
         blue = MT_BLUE if mt.ready else _mix(MT_BLUE, self.C.PLATE, dim)
         orange = MT_ORANGE if mt.ready == "orange" else _mix(MT_ORANGE, self.C.PLATE, dim)
@@ -744,14 +750,14 @@ class Overlay:
         c.coords("mtblue", x0, y0, max(x0 + 1, bx), y1)
         c.itemconfigure("mtblue", fill=blue)
         c.itemconfigure("mttrack", state="normal")
-        c.itemconfigure("mtblue", state="normal" if mt.blue > 0 else "hidden")
+        c.itemconfigure("mtblue", state="normal" if blue_part > 0 else "hidden")
         if mt.bike:
             c.itemconfigure("mtorange", state="hidden")
             c.itemconfigure("mttick", state="hidden")
         else:
             sx = x0 + blue_w
-            c.coords("mtorange", sx, y0, sx + round(mt.orange * (width - blue_w)), y1)
-            c.itemconfigure("mtorange", fill=orange, state="normal" if mt.orange > 0 else "hidden")
+            c.coords("mtorange", sx, y0, sx + round(orange_part * (width - blue_w)), y1)
+            c.itemconfigure("mtorange", fill=orange, state="normal" if orange_part > 0 else "hidden")
             c.coords("mttick", sx, y0 - self.u(1), sx + max(1, self.u(1)), y1 + self.u(1))
             c.itemconfigure("mttick", fill=self.C.INK_2, state="normal")
         c.tag_raise("mt")
@@ -772,6 +778,7 @@ class Overlay:
 # of charge and orange for the next 300 (game.MT_MAX, game.SMT_MAX), so the split sits at 47%.
 MT_BLUE, MT_ORANGE = "#3FA4FF", "#FF8A1E"
 MT_SPLIT = 270 / (270 + 300)
+MT_STEPS = 12   # repaints per colour while it charges
 
 
 class Colors:
