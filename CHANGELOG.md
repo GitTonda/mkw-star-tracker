@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.12.0
 
 - **Restart a Grand Prix from the pause menu.** A new Shop add-on (Race) adds Restart to the Grand Prix pause menu, between Continue and Quit. It starts the cup over from its first race with no points, as if you'd just picked it. Star Tracker counts the cup you left as abandoned and the restart as a new one.
 
