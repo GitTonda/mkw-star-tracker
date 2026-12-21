@@ -1,19 +1,22 @@
-"""Run the Grand Prix Restart code's blocks in a PowerPC emulator: the button list it returns, and what
-Restart does to a GP's menu scenario (and that it leaves other modes alone).
+"""Run the Grand Prix Restart code's blocks in a PowerPC emulator: the button list it returns, what
+Restart does to a GP's menu scenario (and that it leaves other modes alone), and that re-initing the race
+scene in a GP becomes a full scene change.
 Dev only:  uv run --with unicorn python tools/check_gprestart.py
 """
 import struct, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from unicorn import Uc, UC_ARCH_PPC, UC_MODE_PPC32, UC_MODE_BIG_ENDIAN, UC_HOOK_CODE
-from unicorn.ppc_const import UC_PPC_REG_PC, UC_PPC_REG_LR, UC_PPC_REG_3, UC_PPC_REG_0, UC_PPC_REG_12, UC_PPC_REG_28
+from unicorn.ppc_const import UC_PPC_REG_PC, UC_PPC_REG_LR, UC_PPC_REG_3, UC_PPC_REG_4, UC_PPC_REG_0, UC_PPC_REG_12, UC_PPC_REG_28
 from mkw_star_tracker import patches
 from tests.test_patches import gecko_blocks
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from gprestart import ADDR
 
 def c2(region, n):
     return [b for b in gecko_blocks(patches.GP_RESTART[region]) if b[0] == "C2"][n][2]
 
-def emu(words, setup, stop_at_end=True):
+def emu(words, setup, stop_at_end=True, stops=()):
     code = b"".join(bytes.fromhex(w) for w in words[:-1])
     u = Uc(UC_ARCH_PPC, UC_MODE_PPC32 | UC_MODE_BIG_ENDIAN)
     u.mem_map(0x80000000, 0x01800000)
@@ -24,7 +27,7 @@ def emu(words, setup, stop_at_end=True):
     u.mem_write(0x81700000, b"\x48\x00\x00\x00")
     hit = {}
     def hook(uc, addr, size, _):
-        if addr in (end, 0x81700000) or addr >= end - 4 and uc.mem_read(addr, 4) == b"\x60\x00\x00\x00":
+        if addr in (end, 0x81700000, *stops) or addr >= end - 4 and uc.mem_read(addr, 4) == b"\x60\x00\x00\x00":
             hit["at"] = addr; uc.emu_stop()
     u.hook_add(UC_HOOK_CODE, hook)
     u.emu_start(0x81000000, end + 0x100, count=5000)
@@ -78,3 +81,17 @@ for region in ("RMCP01", "RMCE01", "RMCJ01", "RMCK01"):
     u, at = emu(c2(region, 2), lambda u: scenario(u, 2, 3, 0))   # time trial: untouched
     course, race, ps = show(u)
     print("  time trial untouched:", course == 0x1F and ps[0][:2] == (30, 45))
+
+    a = ADDR[region]
+    SM, SCENE = 0x80C00000, 0x80C10000
+    for scene, mode, rc_set, swapped in ((2, 0, True, True), (2, 1, True, False), (1, 0, True, False), (2, 0, False, False)):
+        def setup(u, scene=scene, mode=mode, rc_set=rc_set):
+            put = lambda adr, f, *v: u.mem_write(adr, struct.pack(">" + f, *v))
+            put(SM + 0xC, "I", SCENE); put(SM + 0x18, "I", scene)
+            put(a["race_config"], "I", RC if rc_set else 0); put(RC + 0x20 + 0xB50, "I", mode)
+            u.reg_write(UC_PPC_REG_3, SM)
+        u, at = emu(c2(region, 3), setup, stops=(a["sibling"],))
+        went = at == a["sibling"]
+        ok = went == swapped and (u.reg_read(UC_PPC_REG_3) == SM and u.reg_read(UC_PPC_REG_4) == 2 if went
+                                   else u.reg_read(UC_PPC_REG_3) == SCENE)
+        print(f"  reinit scene {scene} mode {mode} rc {rc_set}: {'full change' if went else 'reinit as before'} {ok}")
