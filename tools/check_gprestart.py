@@ -6,7 +6,7 @@ import struct, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from unicorn import Uc, UC_ARCH_PPC, UC_MODE_PPC32, UC_MODE_BIG_ENDIAN, UC_HOOK_CODE
-from unicorn.ppc_const import UC_PPC_REG_PC, UC_PPC_REG_LR, UC_PPC_REG_3, UC_PPC_REG_0, UC_PPC_REG_12
+from unicorn.ppc_const import UC_PPC_REG_PC, UC_PPC_REG_LR, UC_PPC_REG_3, UC_PPC_REG_0, UC_PPC_REG_12, UC_PPC_REG_28
 from mkw_star_tracker import patches
 from tests.test_patches import gecko_blocks
 
@@ -57,12 +57,24 @@ for region in ("RMCP01", "RMCE01", "RMCJ01", "RMCK01"):
     u, at = emu(c2(region, 0), lambda u: u.reg_write(UC_PPC_REG_12, 0))
     lst = struct.unpack(">III", u.mem_read(u.reg_read(UC_PPC_REG_3), 12))
     print(region, "buttons", lst, "returned to caller", hex(at))
+    for ids, moved in (((0, 2, 1), True), ((0, 2, 5, 6, 1), False), ((0, 1), False), ((7, 2, 1), False)):
+        PAGE, BTN = 0x80B00000, 0x80B10000
+        def setup(u, ids=ids):
+            put = lambda a, f, *v: u.mem_write(a, struct.pack(">" + f, *v))
+            put(PAGE + 0x48, "I", BTN); put(PAGE + 0x54, "I", len(ids)); put(PAGE + 4, "I", 0x27)
+            for i, b in enumerate(ids):
+                put(BTN + i * 0x254 + 0x240, "I", b); put(BTN + i * 0x254 + 8, "f", 99.0); put(BTN + i * 0x254 + 0x20, "f", 99.0)
+            u.reg_write(UC_PPC_REG_28, PAGE)
+        u, at = emu(c2(region, 1), setup)
+        ys = [struct.unpack(">ff", bytes(u.mem_read(BTN + i * 0x254 + 8, 4)) + bytes(u.mem_read(BTN + i * 0x254 + 0x20, 4))) for i in range(len(ids))]
+        ok = all(a == b for a, b in ys) and (([a for a, _ in ys] == [-35.0, -100.0, -165.0]) == moved) and (moved or all(a == 99.0 for a, _ in ys))
+        print(f"  buttons {ids}: {'moved' if moved else 'left alone'} {ok and u.reg_read(UC_PPC_REG_0) == 0x27}")
     for cup in range(8):
-        u, at = emu(c2(region, 1), lambda u: scenario(u, 0, cup, 2))
+        u, at = emu(c2(region, 2), lambda u: scenario(u, 0, cup, 2))
         course, race, ps = show(u)
         ok = (race == 0 and all(p[:4] == (0, 0, 0, 0) and p[4] == p[5] == 12 - i and p[6] == 40 + i for i, p in enumerate(ps))
               and u.mem_read(RC + 0x1764, 4) == b"\0\0\0\0")
         print(f"  cup {cup}: course {course:#04x} race {race} players reset {ok}")
-    u, at = emu(c2(region, 1), lambda u: scenario(u, 2, 3, 0))   # time trial: untouched
+    u, at = emu(c2(region, 2), lambda u: scenario(u, 2, 3, 0))   # time trial: untouched
     course, race, ps = show(u)
     print("  time trial untouched:", course == 0x1F and ps[0][:2] == (30, 45))

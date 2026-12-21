@@ -164,7 +164,6 @@ class GpRestartTest(unittest.TestCase):
             self.assertEqual([code[1][:2], code[1][9:]], ["28", "00010002"], g)            # checked every frame
             self.assertEqual(code[-1], "E2000002 00000000")
             self.assertEqual(code[2].split()[1], "38600003")                                 # three buttons
-            self.assertTrue(code[3].split()[1].startswith("48"))                             # b to the TT layout name
             shapes.add(tuple(ln.split()[0][:2] for ln in code))
         self.assertEqual(len(shapes), 1)
 
