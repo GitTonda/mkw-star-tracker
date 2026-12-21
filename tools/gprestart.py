@@ -8,10 +8,11 @@ section (RaceMenuPage::onButtonFront, case Restart1). This code:
      ButtonRestart, but at y 0, over the controller picture: once the page has loaded its buttons, a
      page with exactly Continue, Restart, Quit gets them moved to a column under the picture (the
      button's position, +0x08 and +0x20 in the control, MKW decomp UIControl);
-  2. when Restart is chosen in a Grand Prix, puts the menu scenario back to how a cup starts, read from
-     the game at the start of a GP: the cup's first course, race number 0, and for every player
-     points 0, previous points 0, hidden score 0 and starting rank playerCount - index. Then the game's
-     own restart reloads the race, which copies the menu scenario into the race.
+  2. when Restart is chosen in a Grand Prix, puts the race and menu scenarios back to how a cup starts,
+     read from the game at the start of a GP: the cup's first course, race number 0, and for every
+     player points 0, previous points 0, hidden score 0 and starting rank playerCount - index. Then the
+     game's own restart reloads the race. It reloads it from the race scenario as it stands (the menu
+     scenario is only copied in when a new race is set up), so both have to change.
 
 US (RMCE01) addresses were found in the game; the other regions are mapped from PAL with MKW-SP's
 address chunks (github.com/mkw-sp/mkw-sp, port.py), and every part only goes in if the GP page's
@@ -89,24 +90,26 @@ RESTART_ASM = """
     lwz r4, 0xb70(r3)            # race scenario game mode
     cmpwi r4, 0                  # Grand Prix only: other modes restart as before
     bne end
-    addi r5, r3, 0xc10           # menu scenario
-    lwz r4, 0xb68(r5)            # cup
+    lwz r4, 0x1778(r3)           # menu scenario cup
     cmplwi r4, 7
     bgt end
     bl table_end
     .long 0x{t0}, 0x{t1}
 table_end:
     mflr r6
-    lbzx r6, r6, r4
-    stw r6, 0xb48(r5)            # the cup's first course
+    lbzx r11, r6, r4             # the cup's first course
+    addi r5, r3, 0x20            # the race scenario (what Restart reloads), then the menu scenario
+    li r12, 2
+scenario:
+    stw r11, 0xb48(r5)
     li r6, 0
     stb r6, 0xb6c(r5)            # race 1
     lbz r7, 4(r5)                # player count
     addi r8, r5, 0xe0            # players[0] + 0xD8
     li r9, 0
-loop:
+player:
     cmpw r9, r7
-    bge end
+    bge players_done
     stw r6, 0(r8)                # previous points, points
     stw r6, 4(r8)                # +0xDC, hidden score
     subf r10, r9, r7             # starting rank: playerCount - index
@@ -115,7 +118,12 @@ loop:
     sth r6, 10(r8)
     addi r8, r8, 0xf0
     addi r9, r9, 1
-    b loop
+    b player
+players_done:
+    addi r5, r5, 0xbf0
+    addi r12, r12, -1
+    cmpwi r12, 0
+    bne scenario
 end:
 """
 

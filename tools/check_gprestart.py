@@ -33,17 +33,16 @@ def emu(words, setup, stop_at_end=True):
 RC = 0x80A00000
 def scenario(u, mode, cup, race, players=12):
     put = lambda a, f, *v: u.mem_write(a, struct.pack(">" + f, *v))
-    put(RC + 0x20 + 0xB50, "I", mode)
-    m = RC + 0xC10
-    put(m + 4, "B", players); put(m + 0xB68, "I", cup); put(m + 0xB6C, "B", race); put(m + 0xB48, "I", 0x1F)
-    for i in range(12):
-        p = m + 8 + i * 0xF0
-        put(p + 0xD8, "HHHhBBBB", 30 + i, 45 + i, 7, -1200 + i, 3 + i % 5, 3 + i % 5, 0, 0)
-        put(p + 0xC, "I", 40 + i)   # the character, must stay
+    for m in (RC + 0x20, RC + 0xC10):
+        put(m + 0xB50, "I", mode)
+        put(m + 4, "B", players); put(m + 0xB68, "I", cup); put(m + 0xB6C, "B", race); put(m + 0xB48, "I", 0x1F)
+        for i in range(12):
+            p = m + 8 + i * 0xF0
+            put(p + 0xD8, "HHHhBBBB", 30 + i, 45 + i, 7, -1200 + i, 3 + i % 5, 3 + i % 5, 0, 0)
+            put(p + 0xC, "I", 40 + i)   # the character, must stay
     u.reg_write(UC_PPC_REG_3, RC); u.reg_write(UC_PPC_REG_0, 0)
 
-def show(u):
-    m = RC + 0xC10
+def show(u, m=RC + 0xC10):
     course, = struct.unpack(">I", u.mem_read(m + 0xB48, 4)); race = u.mem_read(m + 0xB6C, 1)[0]
     ps = []
     for i in range(12):
@@ -71,8 +70,9 @@ for region in ("RMCP01", "RMCE01", "RMCJ01", "RMCK01"):
         print(f"  buttons {ids}: {'moved' if moved else 'left alone'} {ok and u.reg_read(UC_PPC_REG_0) == 0x27}")
     for cup in range(8):
         u, at = emu(c2(region, 2), lambda u: scenario(u, 0, cup, 2))
+        ok = all(show(u, RC + 0x20) == show(u, RC + 0xC10) for _ in [0])
         course, race, ps = show(u)
-        ok = (race == 0 and all(p[:4] == (0, 0, 0, 0) and p[4] == p[5] == 12 - i and p[6] == 40 + i for i, p in enumerate(ps))
+        ok = ok and (race == 0 and all(p[:4] == (0, 0, 0, 0) and p[4] == p[5] == 12 - i and p[6] == 40 + i for i, p in enumerate(ps))
               and u.mem_read(RC + 0x1764, 4) == b"\0\0\0\0")
         print(f"  cup {cup}: course {course:#04x} race {race} players reset {ok}")
     u, at = emu(c2(region, 2), lambda u: scenario(u, 2, 3, 0))   # time trial: untouched

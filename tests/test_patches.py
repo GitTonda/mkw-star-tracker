@@ -78,11 +78,11 @@ class MiniTurboMeterTest(unittest.TestCase):
         self.assertEqual(gecko_state(text), ({name}, {name}))   # one code, not two fighting over the hooks
         self.assertEqual(text.count("C2857CA0"), 1)
         text = patches.switch(text, "ingame_score", "RMCP01", True)
-        name = "Star Tracker HUD: speed, mini-turbo, score"
+        name = "Star Tracker HUD: speed, score, mini-turbo"
         self.assertEqual(gecko_state(text), ({name}, {name}))
         self.assertEqual((st(text)["speedometer"], st(text)["mt_meter"], st(text)["ingame_score"]), (True, True, True))
         text = patches.switch(text, "speedometer", "RMCP01", False)
-        self.assertEqual(gecko_state(text)[1], {"Star Tracker HUD: mini-turbo, score"})
+        self.assertEqual(gecko_state(text)[1], {"Star Tracker HUD: score, mini-turbo"})
         text = patches.switch(text, "ingame_score", "RMCP01", False)
         self.assertEqual(gecko_state(text), ({"Mini-turbo Meter"}, {"Mini-turbo Meter"}))   # alone: its own code
         text = patches.switch(text, "mt_meter", "RMCP01", False)
@@ -143,8 +143,8 @@ class HudCodeTest(unittest.TestCase):
 
     def test_fills_in_the_parts(self):
         for parts, tags, adds in ((["speedometer", "mt_meter"], "0002FFFF", 2), (["ingame_score"], "03FFFFFF", 1),
-                                  (["speedometer", "mt_meter", "ingame_score"], "000203FF", 3),
-                                  (["mt_meter", "ingame_score"], "0203FFFF", 2)):
+                                  (["speedometer", "mt_meter", "ingame_score"], "000302FF", 3),
+                                  (["mt_meter", "ingame_score"], "0302FFFF", 2)):
             code = patches.hud_code("RMCK01", parts)
             words = [w for ln in code for w in ln.split()]
             self.assertIn(tags, words)
@@ -172,6 +172,21 @@ class GpRestartTest(unittest.TestCase):
         self.assertEqual(set(p["codes"]), set(GAME_IDS))
         text = patches.switch("", "gp_restart", "RMCE01", True)
         self.assertTrue(next(x for x in patches.status(text, "RMCE01") if x["id"] == "gp_restart")["on"])
+
+
+class RefreshTest(unittest.TestCase):
+    def test_older_codes_are_brought_up_to_date(self):
+        from mkw_star_tracker.dolphincfg import gecko_code, gecko_state, set_gecko
+        old_hud = [ln.replace("000302FF", "000203FF") for ln in patches.hud_code("RMCE01", ["speedometer", "ingame_score", "mt_meter"])]
+        text = set_gecko("", "Star Tracker HUD: speed, mini-turbo, score", "stebler, Star Tracker", old_hud, True)
+        text = set_gecko(text, "Grand Prix Restart", "Star Tracker", ["04000000 00000000"], True)
+        text = set_gecko(text, "No Fog", "x", ["04000000 11111111"], True)   # a Shop code from an older build too
+        new = patches.refresh(text, "RMCE01")
+        self.assertEqual(gecko_state(new)[1], {"Star Tracker HUD: speed, score, mini-turbo", "No Fog", "Grand Prix Restart"})
+        self.assertEqual(gecko_code(new, "Star Tracker HUD: speed, score, mini-turbo"),
+                         patches.hud_code("RMCE01", ["speedometer", "ingame_score", "mt_meter"]))
+        self.assertEqual(gecko_code(new, "Grand Prix Restart"), patches.GP_RESTART["RMCE01"])
+        self.assertEqual(patches.refresh(new, "RMCE01"), new)   # nothing left to change
 
 
 class PackInstallTest(unittest.TestCase):
