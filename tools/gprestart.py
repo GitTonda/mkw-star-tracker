@@ -12,7 +12,12 @@ section (RaceMenuPage::onButtonFront, case Restart1). This code:
      read from the game at the start of a GP: the cup's first course, race number 0, and for every
      player points 0, previous points 0, hidden score 0 and starting rank playerCount - index. Then the
      game's own restart reloads the race. It reloads it from the race scenario as it stands (the menu
-     scenario is only copied in when a new race is set up), so both have to change.
+     scenario is only copied in when a new race is set up), so both have to change;
+  3. Restart only re-inits the race scene (EGG::SceneManager::reinitCurrentScene), which keeps the course
+     that is already loaded: race 2's track would come back with race 1's settings. In a Grand Prix the
+     race scene is re-inited only by this Restart, so there it is swapped for the full change the game
+     does between races, changeSiblingScene(race scene), which unloads the course and loads race 1's
+     (MKW-SP does the same for its mirror Time Trial restart, eggSceneManager.cc).
 
 US (RMCE01) addresses were found in the game; the other regions are mapped from PAL with MKW-SP's
 address chunks (github.com/mkw-sp/mkw-sp, port.py), and every part only goes in if the GP page's
@@ -32,12 +37,18 @@ import sys
 
 # GP pause page (UI::RaceMenuPage subclass) getButtons / getButtonCount, the "lwz r0, 4(r28)" right after
 # RaceMenuPage::onInit's button loop (r28 = page: buttons +0x48, 0x254 each, id +0x240; count +0x54),
-# and the "stw r0, 0x1764(r3)" in onButtonFront's Restart case (r3 = RaceConfig).
+# the "stw r0, 0x1764(r3)" in onButtonFront's Restart case (r3 = RaceConfig), EGG::SceneManager's
+# reinitCurrentScene and changeSiblingScene(int) (PAL from the MKW decomp's symbols, mapped like the rest),
+# and the RaceConfig instance pointer (game.RACE_CONFIG).
 ADDR = {
-    "RMCE01": dict(gp_buttons=0x80602528, gp_count=0x80602534, layout=0x8083753C, restart=0x808395D8),
-    "RMCP01": dict(gp_buttons=0x806333DC, gp_count=0x806333E8, layout=0x80858FCC, restart=0x8085B068),
-    "RMCJ01": dict(gp_buttons=0x80632B28, gp_count=0x80632B34, layout=0x80858638, restart=0x8085A6D4),
-    "RMCK01": dict(gp_buttons=0x806217D4, gp_count=0x806217E0, layout=0x8084738C, restart=0x80849428),
+    "RMCE01": dict(gp_buttons=0x80602528, gp_count=0x80602534, layout=0x8083753C, restart=0x808395D8,
+                   reinit=0x8023AB74, sibling=0x8023AC5C, race_config=0x809B8F68),
+    "RMCP01": dict(gp_buttons=0x806333DC, gp_count=0x806333E8, layout=0x80858FCC, restart=0x8085B068,
+                   reinit=0x8023AEF8, sibling=0x8023AFE0, race_config=0x809BD728),
+    "RMCJ01": dict(gp_buttons=0x80632B28, gp_count=0x80632B34, layout=0x80858638, restart=0x8085A6D4,
+                   reinit=0x8023AE18, sibling=0x8023AF00, race_config=0x809BC788),
+    "RMCK01": dict(gp_buttons=0x806217D4, gp_count=0x806217E0, layout=0x8084738C, restart=0x80849428,
+                   reinit=0x8023B26C, sibling=0x8023B354, race_config=0x809ABD68),
 }
 # The first course of each cup (course slot ids, cups in menu order).
 FIRST_COURSE = (0x08, 0x00, 0x09, 0x0E, 0x10, 0x1B, 0x15, 0x18)
@@ -128,6 +139,28 @@ end:
 """
 
 
+RACE_SCENE = 2                 # RK_SCENE_ID_RACE
+
+REINIT_ASM = """
+    lwz r4, 0x18(r3)             # this->mCurrentSceneID
+    cmpwi r4, {race_scene}
+    bne keep
+    lis r5, 0x{rc_ha:04X}
+    lwz r5, {rc_lo}(r5)          # RaceConfig
+    cmpwi r5, 0
+    beq keep
+    lwz r6, 0xb70(r5)            # race scenario game mode
+    cmpwi r6, 0                  # Grand Prix
+    bne keep
+    lis r12, 0x{sib_hi:04X}
+    ori r12, r12, 0x{sib_lo:04X}
+    mtctr r12
+    bctr                         # changeSiblingScene(this, race scene), returns to our caller
+keep:
+    lwz r3, 0xc(r3)              # the instruction this replaces
+"""
+
+
 def _asm(src: str) -> list[str]:
     from keystone import KS_ARCH_PPC, KS_MODE_32, KS_MODE_BIG_ENDIAN, Ks
     src = "\n".join(ln.split("#")[0] for ln in src.splitlines())
@@ -162,6 +195,12 @@ def build(region: str) -> list[str]:
     ys = [struct.unpack(">I", struct.pack(">f", y))[0] for y in COLUMN_Y]
     out += _c2(a["layout"], _asm(LAYOUT_ASM.format(y0=ys[0], y1=ys[1], y2=ys[2])))
     out += _c2(a["restart"], _asm(RESTART_ASM.format(t0=tab[:8], t1=tab[8:])))
+    rc = a["race_config"]
+    lo = rc & 0xFFFF
+    lo = lo - 0x10000 if lo >= 0x8000 else lo
+    out += _c2(a["reinit"], _asm(REINIT_ASM.format(
+        race_scene=RACE_SCENE, rc_ha=((rc - lo) >> 16) & 0xFFFF, rc_lo=lo,
+        sib_hi=a["sibling"] >> 16, sib_lo=a["sibling"] & 0xFFFF)))
     out.append("E2000002 00000000")                                     # end both ifs
     return out
 

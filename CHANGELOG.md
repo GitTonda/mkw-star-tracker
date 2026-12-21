@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.12.2
+
+- **Restart in a Grand Prix loads the first race's track.** In 1.12.1 it went back to race 1 with no points, but the track you were on stayed loaded, so you raced it again. Restart now reloads the race the way the game does between races. It takes a couple of seconds longer.
+
 ## 1.12.1
 
 - **Restart really starts the Grand Prix over.** In 1.12.0 it restarted the race you were in; now it goes back to the cup's first race with no points.
