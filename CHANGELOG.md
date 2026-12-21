@@ -1,8 +1,9 @@
 # Changelog
 
-## Unreleased
+## 1.11.0
 
-- **Speedometer and Mini-turbo Meter together.** Tick both in the Shop and you get both numbers in the race HUD: the mini-turbo charge sits just above your speed. Star Tracker writes them as one code, since the two hook the same spots in the game.
+- **Your star score inside the game.** A new Shop add-on (Race) draws what the overlay shows straight into the race HUD, in the game's own lettering: how far ahead or behind 3 stars you are, in green, yellow or red, and what a wall or a hit just cost you. Star Tracker must be running; it vanishes on its own when Star Tracker closes.
+- **Speedometer, Mini-turbo Meter and score together.** Tick any of the three in the Shop and they stack in the race HUD's corner: speed, the mini-turbo charge just above it, your score above that. Star Tracker writes them as one code, since they hook the same spots in the game.
 - The Shop won't switch on an add-on when your add-ons together would no longer fit in the space Dolphin has for game codes (about 400 lines); it says so instead of letting Dolphin quietly drop some.
 - Shop, Play online: a new "play with friends on your own server" box. Type the address of a private WiiLink server and Star Tracker installs that server's code in place of WiiLink's. On such a server Dolphin needs no console keys.
 - **Shop add-ons land in the right game.** With the game closed, Star Tracker assumed the American disc, so on a European disc the add-ons you got looked switched off once the game started. It now remembers your disc, or reads it from your save.
