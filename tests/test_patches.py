@@ -160,10 +160,11 @@ class GpRestartTest(unittest.TestCase):
         shapes = set()
         for g in GAME_IDS:
             code = patches.GP_RESTART[g]
-            self.assertTrue(code[0].startswith("20") and code[0].endswith("38600002"), g)   # only if li r3, 2 is there
-            self.assertEqual(code[-1], "E2000001 00000000")
-            self.assertEqual(code[1].split()[1], "38600003")                                 # three buttons
-            self.assertTrue(code[2].split()[1].startswith("48"))                             # b to the TT layout name
+            self.assertEqual([code[0][:2], code[0][9:]], ["28", "00003860"], g)            # only if li r3, 2 or 3 is there,
+            self.assertEqual([code[1][:2], code[1][9:]], ["28", "00010002"], g)            # checked every frame
+            self.assertEqual(code[-1], "E2000002 00000000")
+            self.assertEqual(code[2].split()[1], "38600003")                                 # three buttons
+            self.assertTrue(code[3].split()[1].startswith("48"))                             # b to the TT layout name
             shapes.add(tuple(ln.split()[0][:2] for ln in code))
         self.assertEqual(len(shapes), 1)
 

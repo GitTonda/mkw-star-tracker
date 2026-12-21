@@ -107,12 +107,16 @@ def _04(addr: int, word: int) -> str:
 def build(region: str) -> list[str]:
     a = ADDR[region]
     tab = "".join(f"{c:02X}" for c in FIRST_COURSE)
-    out = [f"20{a['gp_count'] & 0xFFFFFF:06X} 38600002"]               # only if the GP page is where we think
+    # Only if the GP page's getButtonCount is where we think: "li r3, 2" (or 3, once we've changed it).
+    # Checked every frame and every write is redone every frame, like any Gecko code: the game loads and
+    # relocates this code after the code handler first runs, which overwrites half of what was written.
+    out = [f"28{a['gp_count'] & 0xFFFFFF:06X} 00003860",
+           f"28{(a['gp_count'] + 2) & 0xFFFFFF:06X} 00010002"]
     out.append(_04(a["gp_count"], 0x38600003))                          # li r3, 3
     out.append(_04(a["gp_res"], 0x48000000 | ((a["ta_res"] - a["gp_res"]) & 0x3FFFFFC)))   # b TA getResFileName
     out += _c2(a["gp_buttons"], _asm(BUTTONS_ASM))
     out += _c2(a["restart"], _asm(RESTART_ASM.format(t0=tab[:8], t1=tab[8:])))
-    out.append("E2000001 00000000")                                     # end if
+    out.append("E2000002 00000000")                                     # end both ifs
     return out
 
 
