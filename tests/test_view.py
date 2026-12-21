@@ -137,5 +137,21 @@ class ViewTest(unittest.TestCase):
         self.assertEqual(t.input_bonus, 25)
 
 
+    def test_cup_started_over_mid_cup_is_abandoned(self):
+        """A Grand Prix restarted from race 1 (a save state, or a restart code) mid-cup: the races
+        so far end up in history as an abandoned cup and the new run starts clean."""
+        t = Tracker()
+        for race in (0, 1):
+            start = race * 300
+            t.update(snap(race_number=race, stage=1, gp_rank_score=start))
+            t.update(snap(race_number=race, finished=True, gp_rank_score=start + 300, stats=strong_finish()))
+        t.update(snap(race_number=2, stage=2, gp_rank_score=600))
+        t.drain_events()
+        t.update(snap(race_number=0, stage=1, gp_rank_score=0, gp_points=0))
+        self.assertIn(("cup_abandoned",), t.drain_events())
+        self.assertEqual(t.results, {})
+        t.update(snap(race_number=0, finished=True, gp_rank_score=300, stats=strong_finish()))
+        self.assertEqual([e[0] for e in t.drain_events()], ["race_done"])
+
 if __name__ == "__main__":
     unittest.main()

@@ -75,6 +75,7 @@ So **3 stars needs a = 0 and b = 0: win all 4 races and score 250 in every one o
 - **Colour block**: green = comfortable, amber = tight (under +15) or not in 1st, red = short.
 - **Cup marks**: one per race. Gold = 250 and a win, red = fell short, outlined = current race.
 - **Flash**: for two seconds after a mistake costs points (repeated off-road adds up into one flash), and the result when the race ends.
+- **Mini-turbo meter**: a thin bar along the bottom while you drift. It fills blue up to the mini-turbo (270 units of charge), then orange up to the super mini-turbo (300 more, karts only); the tick marks where blue ends. A colour turns bright the moment that boost is ready. The charge grows 2 units a frame, 5 with the stick held into the turn (the game's `KartMove::calcMtCharge`, read at `KartMove+0xFC`). Hidden with auto drift. Off by default: the Shop's **Mini-turbo Meter** shows the same inside the game's HUD (see `tools/mtmeter.py`).
 - **Out of reach**: once an earlier race failed or 250 can't be reached this race, the number becomes the best rank still possible (game's own formula, perfect races from here).
 - **Details** (double-click): the cup, course, pace and limit on the in-game clock, cup totals, and the raw numbers. The stats window shows the same with the loss breakdown.
 - **Light by design**: shapes are made once and only restyled, repaints happen only when what it shows changes, and animation runs only on events, a few frames each. The logic is in `hud.py` (pure, tested); drawing in `overlay.py`; window plumbing in `overlay_win.py`.
@@ -90,7 +91,7 @@ Settings are saved in `%APPDATA%\mkw-star-tracker\`, `~/Library/Application Supp
 ## Performance
 The overlay is built to stay out of the game's way:
 - **Memory reads**: it reads Dolphin's memory without pausing it. It resolves the pointer chain once per race and fetches each struct in one read, so about 9 small reads per update.
-- **Polling**: 10 updates a second while racing, 2 in menus. While Dolphin or the game isn't running, it checks again only every 2 seconds.
+- **Polling**: 10 updates a second while racing, 2 in menus. The mini-turbo meter has its own loop during races: one 6-byte read about 30 times a second, and a repaint only when the bar moves one of its 12 steps per colour or a boost becomes ready. While Dolphin or the game isn't running, it checks again only every 2 seconds.
 - **Redraws**: it redraws only when something visible changes. Fonts stay loaded between redraws, so each one takes about 2 ms.
 - **Priority**: it runs at lowered CPU priority (`nice 10` / below-normal on Windows).
 - **Measured**: about 1.3% of one CPU core during a race.
@@ -156,6 +157,7 @@ mkw_star_tracker/
 ## Sources
 - Scoring and rank code: doldecomp/mkw (`RaceManager.cpp`, `RaceConfig.cpp`), MiniBandit/MKW-3DS
 - Pointers and struct offsets: TASLabz/mkw-scripts, SeekyCt/mkw-structures
+- Mini-turbo charge rules: vabold/Kinoko (`KartMove::calcMtCharge`, `KartMoveBike::calcMtCharge`)
 - Memory scanning approach: aldelaro5/dolphin-memory-engine
 - Save file format: mkwiiki.org/wiki/Rksys.dat, TeamWheelWizard/WheelWitch
 

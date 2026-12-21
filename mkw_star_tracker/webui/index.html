@@ -302,6 +302,8 @@ section { display: flex; flex-direction: column; gap: 16px; min-width: 0 }
 .ovp .num { font-weight: 700; line-height: 1; text-align: right; flex: none; white-space: nowrap }
 .ovp .lab { display: flex; flex-direction: column; justify-content: center; line-height: 1.05; text-transform: uppercase; white-space: nowrap }
 .ovp .cups { display: flex; flex: none }
+.ovp .mt { position: absolute; display: flex; pointer-events: none }
+.ovp .mt i { display: block; height: 100% }
 .ovp .fl { position: absolute; top: 0; bottom: 0; right: 0; display: flex; align-items: center; font-weight: 700; text-transform: uppercase; white-space: nowrap }
 .ovp.anim .fl { animation: ovfl var(--t2) var(--out) }
 @keyframes ovfl { from { transform: translateX(18px); opacity: .3 } }
@@ -1246,13 +1248,15 @@ function ovPlate(o, k) {
   const ftx = h.fst === "gold" || h.fst === "good" || h.fst === "tight" ? p.dark : "#FFFFFF";
   const flash = h.flash ? `<span class="fl" style="left:${shape === "standard" ? "calc(" + (u(7) + bw + k_ + u(8) + u(52) + u(3)) + "px)" : (ins + bw + k_ + u(2)) + "px"};margin:${ins}px ${ins}px;padding:0 ${u(10) + k_}px;background:${fbg};color:${ftx};font:${sl} 700 ${pt(12)}px/1 ${fam};clip-path:polygon(${k_}px 0,100% 0,calc(100% - ${k_}px) 100%,0 100%)">${esc(h.flash)}</span>` : "";
   const box = `background:${p.plate};border:1px solid ${o.border ? p.line : p.plate};opacity:${o.alpha}`;
+  const mtOn = o.show_mt && ["spare", "tight", "short", "flash"].includes(k);
+  const mtBar = mtOn ? `<span class="mt" style="left:${ins}px;right:${ins}px;bottom:${Math.max(1, u(2))}px;height:${Math.max(2, u(3))}px;background:${p.dark || "#0006"}"><i style="width:47.4%;background:#3FA4FF"></i><i style="width:${Math.max(1, u(1))}px;background:${p.ink2}"></i><i style="width:20%;background:#B76A2A"></i></span>` : "";
   if (shape === "stacked") {
     return `<div class="ovp ${o.animations ? "anim" : ""}" style="${box};flex-direction:row;align-items:stretch">${blk}
       <span style="display:flex;flex-direction:column;justify-content:center;padding:${u(6)}px ${u(12)}px ${u(6)}px 0;gap:${u(4)}px">
-        <span style="display:flex;align-items:center;gap:${u(10)}px">${num}${marks}</span>${lab}</span>${flash}</div>`;
+        <span style="display:flex;align-items:center;gap:${u(10)}px">${num}${marks}</span>${lab}</span>${flash}${mtBar}</div>`;
   }
   return `<div class="ovp ${o.animations ? "anim" : ""}" style="${box};height:${u(40)}px;padding-right:${u(12) + k_}px">${blk}${num}
-    ${label ? `<span style="width:${u(7)}px"></span>${lab}<span style="width:${u(12)}px"></span>` : ""}${marks}${flash}</div>`;
+    ${label ? `<span style="width:${u(7)}px"></span>${lab}<span style="width:${u(12)}px"></span>` : ""}${marks}${flash}${mtBar}</div>`;
 }
 const ovsw = (key, on, label, sub = "") => `<div class="row"><span>${label}</span><button class="toggle" data-ovt="${key}"${sub ? ` data-ovsub="${sub}"` : ""} role="switch" aria-checked="${!!on}" aria-label="${esc(label)}"><span class="knob"></span><span>On</span><span>Off</span></button></div>`;
 const ovseg = (key, val, opts, label) => `<div class="row" style="flex-wrap:wrap"><span>${label}</span><div class="filters" role="group" aria-label="${esc(label)}">${opts.map(([v, l]) => `<button data-ovset="${key}" data-val="${v}" aria-pressed="${val === v}">${l}</button>`).join("")}</div></div>`;
@@ -1322,6 +1326,7 @@ function drawOverlayPage() {
           ${ovsw("show_word", o.show_word, "Word beside the number")}
           ${ovsw("show_sub", o.show_sub, "Second line")}
           ${ovsw("show_cup", o.show_cup, "The cup's four races")}
+          ${ovsw("show_mt", o.show_mt, "Mini-turbo bar while drifting (the Shop has one inside the game)")}
           <h3 style="margin-top:6px">Flashes</h3>
           ${OV_FLASH.map(([k, l]) => ovsw("flash", o.flash[k], l, k)).join("")}</div>
         <div class="group"><h3>When</h3>
@@ -1526,6 +1531,7 @@ const GLYPH = {
   shake: `<rect x="9" y="12" width="30" height="22" rx="2"/><path d="M4 18v10M44 18v10M18 40h12"/><path d="M8 40 40 8" class="x"/>`,
   music: `<path d="M18 34V10l20-4v24"/><circle cx="13" cy="34" r="5"/><circle cx="33" cy="30" r="5"/><path d="M8 40 40 8" class="x"/>`,
   flyover: `<rect x="5" y="15" width="22" height="18" rx="2"/><path d="m27 21 8-5v16l-8-5"/><path d="M37 24h8m-4-4 4 4-4 4"/>`,
+  spark: `<path d="M6 34c8 0 14-4 18-10s9-10 18-10"/><path d="M30 34l3-6 3 6 6 3-6 3-3 6-3-6-6-3Z"/><path d="M10 40h10"/>`,
   speedo: `<path d="M8 32a16 16 0 1 1 32 0"/><path d="m24 32 9-10"/><circle cx="24" cy="32" r="2.5"/><path d="M12 32h3M33 32h3M24 16v3"/>`,
   globe: `<circle cx="24" cy="24" r="17"/><path d="M7 24h34M24 7c-6 5-6 29 0 34M24 7c6 5 6 29 0 34"/>`,
   textures: `<rect x="7" y="7" width="15" height="15"/><rect x="26" y="7" width="15" height="15"/><rect x="7" y="26" width="15" height="15"/><rect x="26" y="26" width="15" height="15"/><path d="M33 29v8M29 33h8"/>`,

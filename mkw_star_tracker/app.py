@@ -685,7 +685,7 @@ class App:
                 if p is None or game_id not in p["codes"]:
                     return
                 sets = {("Core", "EnableCheats"): "True"} if on else {}
-                dolphincfg.apply(paths, game_id, sets, edit=lambda t: dolphincfg.set_gecko(t, p["name"], p["author"], p["codes"][game_id], on))
+                dolphincfg.apply(paths, game_id, sets, edit=lambda t: patches.switch(t, p["id"], game_id, on))
             log.info("game patch %s %s for %s", body.get("id"), "on" if on else "off", game_id)
             self._tweak_note = ("Saved. Restart Mario Kart Wii in Dolphin to see it (stop the game, start it again)."
                                 if self.session.dolphin.hooked else "Saved. It applies the next time you start Mario Kart Wii.")
