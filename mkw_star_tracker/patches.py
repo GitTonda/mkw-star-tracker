@@ -1,11 +1,12 @@
 """Opt-in Gecko codes that make Mario Kart Wii nicer to play without touching how it scores,
 and custom (HD) textures. Each code is copied as published by its author, per disc region, except the
-Mini-turbo Meter: stebler's speedometer with its number block rewritten (tools/mtmeter.py). They're
+Mini-turbo Meter: stebler's speedometer with its number block rewritten (tools/hudcodes.py). They're
 switched on or off in the game's own Dolphin settings file (see switch and dolphincfg.set_gecko).
 Nothing here changes races, items or the hidden score, so Star Tracker's reads stay right.
 """
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 # Pretty Speedometer 2.0 by stebler: https://mariokartwii.com/showthread.php?tid=1730
@@ -343,7 +344,7 @@ SPEEDOMETER = {
 }
 
 # Mini-turbo Meter: stebler's Pretty Speedometer with its number changed to the drift's charge, built by
-# tools/mtmeter.py (the assembly and how it's made are there). Every block that adds and places the HUD
+# tools/hudcodes.py (the assembly and how it's made are there). Every block that adds and places the HUD
 # element is the speedometer's own; only the per-frame block that writes the number is new. It reads the
 # kart's drift state and charge (KartMove +0xFC..+0x101) and writes the percent to the next mini-turbo in
 # the game's HUD digits and text colours. Same spot as the speedometer, so the two take turns.
@@ -711,6 +712,734 @@ MT_METER = {
 }
 
 # No Sun Filter [Anarion]: https://mariokartwii.com/showthread.php?tid=174
+# Star Tracker's HUD code, built by tools/hudcodes.py: the speedometer's HUD controls, up to three per
+# player (the speedometer's number, the mini-turbo charge and Star Tracker's score), each placed from its
+# own table and drawn by its own per-frame code. This is the code with all three; hud_code() fills in the
+# tag list (TAGS) and the control count for the parts that are on. The score's text comes from a mailbox
+# inside the code (magic STRKHUD1) that Star Tracker writes (ingame.py).
+HUD = {
+    "RMCP01": [
+        "C2857CA0 00000003",
+        "7C63F214 7C63F214",
+        "7C63F214 83E1001C",
+        "60000000 00000000",
+        "04857EDC 56B50630",
+        "C25E88F0 00000006",
+        "4E800421 80930000",
+        "3CA0636F 60A5696E",
+        "7C042800 40820014",
+        "3C804370 90830190",
+        "38800020 B0830198",
+        "60000000 00000000",
+        "C2857F4C 00000031",
+        "72A00001 40820178",
+        "7CA802A6 480000B1",
+        "4358C30C C30CC365",
+        "436CC365 436CC336",
+        "41D0C343 42DC42DC",
+        "C2D2C2D2 4398C366",
+        "C366C3A6 43ACC3A6",
+        "43ACC33E 41C8C347",
+        "42E642E6 C2E6C2E6",
+        "4358C30C C30CC365",
+        "436CC365 436CC31A",
+        "4240C32D 43004300",
+        "C2AEC2AE 4398C366",
+        "C366C3A6 43ACC3A6",
+        "43ACC322 423CC331",
+        "43054305 C2C2C2C2",
+        "4358C30C C30CC365",
+        "436CC365 436CC2F8",
+        "4290C315 43144314",
+        "C286C286 4398C366",
+        "C366C3A6 43ACC3A6",
+        "43ACC304 428EC319",
+        "43194319 C29AC29A",
+        "54414753 7CC802A6",
+        "88810016 3884FFCF",
+        "7C848A14 5484083C",
+        "3CE08038 80E76000",
+        "80E70058 1CE7001C",
+        "7C843A14 56A7FFBE",
+        "7D063A14 890800A8",
+        "99140081 3928FFFF",
+        "2C090000 40800008",
+        "39200000 1D290038",
+        "7C664A14 7C632214",
+        "A0830000 B094001C",
+        "A083000E B0940020",
+        "807400BC 80630014",
+        "80630010 3C803E80",
+        "90830040 90830044",
+        "38800002 988300FC",
+        "7D063A14 890800A9",
+        "2C0800FF 41820010",
+        "3AB50002 3865FF94",
+        "4800001C 56B50630",
+        "3865006C 2C150000",
+        "4182000C 3865FF94",
+        "62B50001 7C6803A6",
+        "4E800020 98140081",
+        "38600208 00000000",
+        "C27ED1D8 0000006B",
+        "887E0081 2C030002",
+        "41820010 2C030003",
+        "4182013C 48000238",
+        "8BFE0190 3C60809C",
+        "8063D728 7C63FA14",
+        "88830B84 3C60809C",
+        "806318F8 80630020",
+        "5484103A 7CC3202E",
+        "80660000 80630028",
+        "80E60014 80E70000",
+        "A90300FC A12300FE",
+        "A1430100 2C080001",
+        "41800060 2C080003",
+        "41810058 41820048",
+        "2C080002 41820014",
+        "3BE00002 1CC90064",
+        "3980010E 4800001C",
+        "3BE00021 38C00064",
+        "2C070000 40820034",
+        "1CCA0064 3980012C",
+        "7CC66396 2C060063",
+        "40810020 38C00063",
+        "48000018 3BE00013",
+        "38C00064 4800000C",
+        "3BE00008 38C00000",
+        "38610008 3880000D",
+        "48000015 001A0800",
+        "00010002 00250064",
+        "00000000 7CA802A6",
+        "4CC63182 3D808001",
+        "618C7814 7D8903A6",
+        "4E800421 B3E1000E",
+        "38810010 A0640000",
+        "2C030000 41820020",
+        "38A3FFD0 28050009",
+        "41810008 38652460",
+        "B0640000 38840002",
+        "4BFFFFDC 7FC3F378",
+        "38810008 38A00000",
+        "3D808063 618CDDB4",
+        "7D8903A6 4E800421",
+        "48000204 887E0190",
+        "2C030000 408200C8",
+        "48000065 5354524B",
+        "48554431 00000000",
+        "00000000 00000000",
+        "00000000 00000000",
+        "00000000 00000000",
+        "00000000 00000000",
+        "00000000 00000000",
+        "00000000 00000000",
+        "00000000 00000000",
+        "00000000 00000000",
+        "00000000 00000000",
+        "001A0800 00010008",
+        "00300000 7C6802A6",
+        "80830008 80A3000C",
+        "38C00000 7C042800",
+        "9083000C 4082000C",
+        "80C30010 38C60001",
+        "90C30010 38830014",
+        "2C06005A 41810010",
+        "A0A40000 2C050000",
+        "40820008 38830054",
+        "7FC3F378 38A00000",
+        "3D808063 618CDDB4",
+        "7D8903A6 4E800421",
+        "48000134 48000011",
+        "001A0800 00010008",
+        "00300000 7C8802A6",
+        "7FC3F378 38A00000",
+        "3D808063 618CDDB4",
+        "7D8903A6 4E800421",
+        "48000104 887E0081",
+        "2C030000 408200F8",
+        "8BFE0190 3C60809C",
+        "8063D728 7C63FA14",
+        "88830B84 3C60809C",
+        "806318F8 80630020",
+        "5484103A 7C63202E",
+        "80630000 80630028",
+        "C0230020 38610008",
+        "3880000D 48000019",
+        "001A0800 00010030",
+        "0025002E 00320066",
+        "00000000 7CA802A6",
+        "4CC63242 3D808001",
+        "618C7814 7D8903A6",
+        "4E800421 38810010",
+        "387F0030 3CA0809C",
+        "80A5D728 1CDF00F0",
+        "7CA53214 80A500F4",
+        "2C050002 41820008",
+        "38650020 B064FFFE",
+        "A0640000 2C030000",
+        "41820038 2C03002D",
+        "40820008 3860246D",
+        "2C03002E 40820008",
+        "3860246B 38A3FFD0",
+        "28050009 41810008",
+        "38652460 B0640000",
+        "38840001 4BFFFFC4",
+        "7FC3F378 38810008",
+        "38A00000 3D808063",
+        "618CDDB4 7D8903A6",
+        "4E800421 800100E4",
+        "60000000 00000000",
+        "C25F8C88 00000003",
+        "2C040000 4080000C",
+        "7C832378 4E800020",
+        "80A30010 00000000",
+        "045F8D08 7C832378",
+        "045F8D44 386DBFC4",
+        "045CDDAC 2C14FFFF",
+        "045CDDB0 4082000C",
+    ],
+    "RMCE01": [
+        "C2836210 00000003",
+        "7C63F214 7C63F214",
+        "7C63F214 83E1001C",
+        "60000000 00000000",
+        "0483644C 56B50630",
+        "C25D2204 00000006",
+        "4E800421 80930000",
+        "3CA0636F 60A5696E",
+        "7C042800 40820014",
+        "3C804370 90830190",
+        "38800020 B0830198",
+        "60000000 00000000",
+        "C28364BC 00000031",
+        "72A00001 40820178",
+        "7CA802A6 480000B1",
+        "4358C30C C30CC365",
+        "436CC365 436CC336",
+        "41D0C343 42DC42DC",
+        "C2D2C2D2 4398C366",
+        "C366C3A6 43ACC3A6",
+        "43ACC33E 41C8C347",
+        "42E642E6 C2E6C2E6",
+        "4358C30C C30CC365",
+        "436CC365 436CC31A",
+        "4240C32D 43004300",
+        "C2AEC2AE 4398C366",
+        "C366C3A6 43ACC3A6",
+        "43ACC322 423CC331",
+        "43054305 C2C2C2C2",
+        "4358C30C C30CC365",
+        "436CC365 436CC2F8",
+        "4290C315 43144314",
+        "C286C286 4398C366",
+        "C366C3A6 43ACC3A6",
+        "43ACC304 428EC319",
+        "43194319 C29AC29A",
+        "54414753 7CC802A6",
+        "88810016 3884FFCF",
+        "7C848A14 5484083C",
+        "3CE08038 80E71C80",
+        "80E70058 1CE7001C",
+        "7C843A14 56A7FFBE",
+        "7D063A14 890800A8",
+        "99140081 3928FFFF",
+        "2C090000 40800008",
+        "39200000 1D290038",
+        "7C664A14 7C632214",
+        "A0830000 B094001C",
+        "A083000E B0940020",
+        "807400BC 80630014",
+        "80630010 3C803E80",
+        "90830040 90830044",
+        "38800002 988300FC",
+        "7D063A14 890800A9",
+        "2C0800FF 41820010",
+        "3AB50002 3865FF94",
+        "4800001C 56B50630",
+        "3865006C 2C150000",
+        "4182000C 3865FF94",
+        "62B50001 7C6803A6",
+        "4E800020 98140081",
+        "38600208 00000000",
+        "C27E392C 0000006B",
+        "887E0081 2C030002",
+        "41820010 2C030003",
+        "4182013C 48000238",
+        "8BFE0190 3C60809C",
+        "80638F68 7C63FA14",
+        "88830B84 3C60809C",
+        "8063D110 80630020",
+        "5484103A 7CC3202E",
+        "80660000 80630028",
+        "80E60014 80E70000",
+        "A90300FC A12300FE",
+        "A1430100 2C080001",
+        "41800060 2C080003",
+        "41810058 41820048",
+        "2C080002 41820014",
+        "3BE00002 1CC90064",
+        "3980010E 4800001C",
+        "3BE00021 38C00064",
+        "2C070000 40820034",
+        "1CCA0064 3980012C",
+        "7CC66396 2C060063",
+        "40810020 38C00063",
+        "48000018 3BE00013",
+        "38C00064 4800000C",
+        "3BE00008 38C00000",
+        "38610008 3880000D",
+        "48000015 001A0800",
+        "00010002 00250064",
+        "00000000 7CA802A6",
+        "4CC63182 3D808001",
+        "618C6CB4 7D8903A6",
+        "4E800421 B3E1000E",
+        "38810010 A0640000",
+        "2C030000 41820020",
+        "38A3FFD0 28050009",
+        "41810008 38652460",
+        "B0640000 38840002",
+        "4BFFFFDC 7FC3F378",
+        "38810008 38A00000",
+        "3D808060 618CC994",
+        "7D8903A6 4E800421",
+        "48000204 887E0190",
+        "2C030000 408200C8",
+        "48000065 5354524B",
+        "48554431 00000000",
+        "00000000 00000000",
+        "00000000 00000000",
+        "00000000 00000000",
+        "00000000 00000000",
+        "00000000 00000000",
+        "00000000 00000000",
+        "00000000 00000000",
+        "00000000 00000000",
+        "00000000 00000000",
+        "001A0800 00010008",
+        "00300000 7C6802A6",
+        "80830008 80A3000C",
+        "38C00000 7C042800",
+        "9083000C 4082000C",
+        "80C30010 38C60001",
+        "90C30010 38830014",
+        "2C06005A 41810010",
+        "A0A40000 2C050000",
+        "40820008 38830054",
+        "7FC3F378 38A00000",
+        "3D808060 618CC994",
+        "7D8903A6 4E800421",
+        "48000134 48000011",
+        "001A0800 00010008",
+        "00300000 7C8802A6",
+        "7FC3F378 38A00000",
+        "3D808060 618CC994",
+        "7D8903A6 4E800421",
+        "48000104 887E0081",
+        "2C030000 408200F8",
+        "8BFE0190 3C60809C",
+        "80638F68 7C63FA14",
+        "88830B84 3C60809C",
+        "8063D110 80630020",
+        "5484103A 7C63202E",
+        "80630000 80630028",
+        "C0230020 38610008",
+        "3880000D 48000019",
+        "001A0800 00010030",
+        "0025002E 00320066",
+        "00000000 7CA802A6",
+        "4CC63242 3D808001",
+        "618C6CB4 7D8903A6",
+        "4E800421 38810010",
+        "387F0030 3CA0809C",
+        "80A58F68 1CDF00F0",
+        "7CA53214 80A500F4",
+        "2C050002 41820008",
+        "38650020 B064FFFE",
+        "A0640000 2C030000",
+        "41820038 2C03002D",
+        "40820008 3860246D",
+        "2C03002E 40820008",
+        "3860246B 38A3FFD0",
+        "28050009 41810008",
+        "38652460 B0640000",
+        "38840001 4BFFFFC4",
+        "7FC3F378 38810008",
+        "38A00000 3D808060",
+        "618CC994 7D8903A6",
+        "4E800421 800100E4",
+        "60000000 00000000",
+        "C25D83A4 00000003",
+        "2C040000 4080000C",
+        "7C832378 4E800020",
+        "80A30010 00000000",
+        "045D8424 7C832378",
+        "045D8460 386DBFC4",
+        "045C128C 2C14FFFF",
+        "045C1290 4082000C",
+    ],
+    "RMCJ01": [
+        "C285730C 00000003",
+        "7C63F214 7C63F214",
+        "7C63F214 83E1001C",
+        "60000000 00000000",
+        "04857548 56B50630",
+        "C25E81CC 00000006",
+        "4E800421 80930000",
+        "3CA0636F 60A5696E",
+        "7C042800 40820014",
+        "3C804370 90830190",
+        "38800020 B0830198",
+        "60000000 00000000",
+        "C28575B8 00000031",
+        "72A00001 40820178",
+        "7CA802A6 480000B1",
+        "4358C30C C30CC365",
+        "436CC365 436CC336",
+        "41D0C343 42DC42DC",
+        "C2D2C2D2 4398C366",
+        "C366C3A6 43ACC3A6",
+        "43ACC33E 41C8C347",
+        "42E642E6 C2E6C2E6",
+        "4358C30C C30CC365",
+        "436CC365 436CC31A",
+        "4240C32D 43004300",
+        "C2AEC2AE 4398C366",
+        "C366C3A6 43ACC3A6",
+        "43ACC322 423CC331",
+        "43054305 C2C2C2C2",
+        "4358C30C C30CC365",
+        "436CC365 436CC2F8",
+        "4290C315 43144314",
+        "C286C286 4398C366",
+        "C366C3A6 43ACC3A6",
+        "43ACC304 428EC319",
+        "43194319 C29AC29A",
+        "54414753 7CC802A6",
+        "88810016 3884FFCF",
+        "7C848A14 5484083C",
+        "3CE08038 80E75980",
+        "80E70058 1CE7001C",
+        "7C843A14 56A7FFBE",
+        "7D063A14 890800A8",
+        "99140081 3928FFFF",
+        "2C090000 40800008",
+        "39200000 1D290038",
+        "7C664A14 7C632214",
+        "A0830000 B094001C",
+        "A083000E B0940020",
+        "807400BC 80630014",
+        "80630010 3C803E80",
+        "90830040 90830044",
+        "38800002 988300FC",
+        "7D063A14 890800A9",
+        "2C0800FF 41820010",
+        "3AB50002 3865FF94",
+        "4800001C 56B50630",
+        "3865006C 2C150000",
+        "4182000C 3865FF94",
+        "62B50001 7C6803A6",
+        "4E800020 98140081",
+        "38600208 00000000",
+        "C27EC844 0000006B",
+        "887E0081 2C030002",
+        "41820010 2C030003",
+        "4182013C 48000238",
+        "8BFE0190 3C60809C",
+        "8063C788 7C63FA14",
+        "88830B84 3C60809C",
+        "80630958 80630020",
+        "5484103A 7CC3202E",
+        "80660000 80630028",
+        "80E60014 80E70000",
+        "A90300FC A12300FE",
+        "A1430100 2C080001",
+        "41800060 2C080003",
+        "41810058 41820048",
+        "2C080002 41820014",
+        "3BE00002 1CC90064",
+        "3980010E 4800001C",
+        "3BE00021 38C00064",
+        "2C070000 40820034",
+        "1CCA0064 3980012C",
+        "7CC66396 2C060063",
+        "40810020 38C00063",
+        "48000018 3BE00013",
+        "38C00064 4800000C",
+        "3BE00008 38C00000",
+        "38610008 3880000D",
+        "48000015 001A0800",
+        "00010002 00250064",
+        "00000000 7CA802A6",
+        "4CC63182 3D808001",
+        "618C7738 7D8903A6",
+        "4E800421 B3E1000E",
+        "38810010 A0640000",
+        "2C030000 41820020",
+        "38A3FFD0 28050009",
+        "41810008 38652460",
+        "B0640000 38840002",
+        "4BFFFFDC 7FC3F378",
+        "38810008 38A00000",
+        "3D808063 618CD420",
+        "7D8903A6 4E800421",
+        "48000204 887E0190",
+        "2C030000 408200C8",
+        "48000065 5354524B",
+        "48554431 00000000",
+        "00000000 00000000",
+        "00000000 00000000",
+        "00000000 00000000",
+        "00000000 00000000",
+        "00000000 00000000",
+        "00000000 00000000",
+        "00000000 00000000",
+        "00000000 00000000",
+        "00000000 00000000",
+        "001A0800 00010008",
+        "00300000 7C6802A6",
+        "80830008 80A3000C",
+        "38C00000 7C042800",
+        "9083000C 4082000C",
+        "80C30010 38C60001",
+        "90C30010 38830014",
+        "2C06005A 41810010",
+        "A0A40000 2C050000",
+        "40820008 38830054",
+        "7FC3F378 38A00000",
+        "3D808063 618CD420",
+        "7D8903A6 4E800421",
+        "48000134 48000011",
+        "001A0800 00010008",
+        "00300000 7C8802A6",
+        "7FC3F378 38A00000",
+        "3D808063 618CD420",
+        "7D8903A6 4E800421",
+        "48000104 887E0081",
+        "2C030000 408200F8",
+        "8BFE0190 3C60809C",
+        "8063C788 7C63FA14",
+        "88830B84 3C60809C",
+        "80630958 80630020",
+        "5484103A 7C63202E",
+        "80630000 80630028",
+        "C0230020 38610008",
+        "3880000D 48000019",
+        "001A0800 00010030",
+        "0025002E 00320066",
+        "00000000 7CA802A6",
+        "4CC63242 3D808001",
+        "618C7738 7D8903A6",
+        "4E800421 38810010",
+        "387F0030 3CA0809C",
+        "80A5C788 1CDF00F0",
+        "7CA53214 80A500F4",
+        "2C050002 41820008",
+        "38650020 B064FFFE",
+        "A0640000 2C030000",
+        "41820038 2C03002D",
+        "40820008 3860246D",
+        "2C03002E 40820008",
+        "3860246B 38A3FFD0",
+        "28050009 41810008",
+        "38652460 B0640000",
+        "38840001 4BFFFFC4",
+        "7FC3F378 38810008",
+        "38A00000 3D808063",
+        "618CD420 7D8903A6",
+        "4E800421 800100E4",
+        "60000000 00000000",
+        "C25F8564 00000003",
+        "2C040000 4080000C",
+        "7C832378 4E800020",
+        "80A30010 00000000",
+        "045F85E4 7C832378",
+        "045F8620 386DBFC4",
+        "045CD688 2C14FFFF",
+        "045CD68C 4082000C",
+    ],
+    "RMCK01": [
+        "C2846060 00000003",
+        "7C63F214 7C63F214",
+        "7C63F214 83E1001C",
+        "60000000 00000000",
+        "0484629C 56B50630",
+        "C25D6A8C 00000006",
+        "4E800421 80930000",
+        "3CA0636F 60A5696E",
+        "7C042800 40820014",
+        "3C804370 90830190",
+        "38800020 B0830198",
+        "60000000 00000000",
+        "C284630C 00000031",
+        "72A00001 40820178",
+        "7CA802A6 480000B1",
+        "4358C30C C30CC365",
+        "436CC365 436CC336",
+        "41D0C343 42DC42DC",
+        "C2D2C2D2 4398C366",
+        "C366C3A6 43ACC3A6",
+        "43ACC33E 41C8C347",
+        "42E642E6 C2E6C2E6",
+        "4358C30C C30CC365",
+        "436CC365 436CC31A",
+        "4240C32D 43004300",
+        "C2AEC2AE 4398C366",
+        "C366C3A6 43ACC3A6",
+        "43ACC322 423CC331",
+        "43054305 C2C2C2C2",
+        "4358C30C C30CC365",
+        "436CC365 436CC2F8",
+        "4290C315 43144314",
+        "C286C286 4398C366",
+        "C366C3A6 43ACC3A6",
+        "43ACC304 428EC319",
+        "43194319 C29AC29A",
+        "54414753 7CC802A6",
+        "88810016 3884FFCF",
+        "7C848A14 5484083C",
+        "3CE08037 80E74020",
+        "80E70058 1CE7001C",
+        "7C843A14 56A7FFBE",
+        "7D063A14 890800A8",
+        "99140081 3928FFFF",
+        "2C090000 40800008",
+        "39200000 1D290038",
+        "7C664A14 7C632214",
+        "A0830000 B094001C",
+        "A083000E B0940020",
+        "807400BC 80630014",
+        "80630010 3C803E80",
+        "90830040 90830044",
+        "38800002 988300FC",
+        "7D063A14 890800A9",
+        "2C0800FF 41820010",
+        "3AB50002 3865FF94",
+        "4800001C 56B50630",
+        "3865006C 2C150000",
+        "4182000C 3865FF94",
+        "62B50001 7C6803A6",
+        "4E800020 98140081",
+        "38600208 00000000",
+        "C27DB598 0000006B",
+        "887E0081 2C030002",
+        "41820010 2C030003",
+        "4182013C 48000238",
+        "8BFE0190 3C60809B",
+        "8063BD68 7C63FA14",
+        "88830B84 3C60809B",
+        "8063FF38 80630020",
+        "5484103A 7CC3202E",
+        "80660000 80630028",
+        "80E60014 80E70000",
+        "A90300FC A12300FE",
+        "A1430100 2C080001",
+        "41800060 2C080003",
+        "41810058 41820048",
+        "2C080002 41820014",
+        "3BE00002 1CC90064",
+        "3980010E 4800001C",
+        "3BE00021 38C00064",
+        "2C070000 40820034",
+        "1CCA0064 3980012C",
+        "7CC66396 2C060063",
+        "40810020 38C00063",
+        "48000018 3BE00013",
+        "38C00064 4800000C",
+        "3BE00008 38C00000",
+        "38610008 3880000D",
+        "48000015 001A0800",
+        "00010002 00250064",
+        "00000000 7CA802A6",
+        "4CC63182 3D808001",
+        "618C787C 7D8903A6",
+        "4E800421 B3E1000E",
+        "38810010 A0640000",
+        "2C030000 41820020",
+        "38A3FFD0 28050009",
+        "41810008 38652460",
+        "B0640000 38840002",
+        "4BFFFFDC 7FC3F378",
+        "38810008 38A00000",
+        "3D808062 618CC0CC",
+        "7D8903A6 4E800421",
+        "48000204 887E0190",
+        "2C030000 408200C8",
+        "48000065 5354524B",
+        "48554431 00000000",
+        "00000000 00000000",
+        "00000000 00000000",
+        "00000000 00000000",
+        "00000000 00000000",
+        "00000000 00000000",
+        "00000000 00000000",
+        "00000000 00000000",
+        "00000000 00000000",
+        "00000000 00000000",
+        "001A0800 00010008",
+        "00300000 7C6802A6",
+        "80830008 80A3000C",
+        "38C00000 7C042800",
+        "9083000C 4082000C",
+        "80C30010 38C60001",
+        "90C30010 38830014",
+        "2C06005A 41810010",
+        "A0A40000 2C050000",
+        "40820008 38830054",
+        "7FC3F378 38A00000",
+        "3D808062 618CC0CC",
+        "7D8903A6 4E800421",
+        "48000134 48000011",
+        "001A0800 00010008",
+        "00300000 7C8802A6",
+        "7FC3F378 38A00000",
+        "3D808062 618CC0CC",
+        "7D8903A6 4E800421",
+        "48000104 887E0081",
+        "2C030000 408200F8",
+        "8BFE0190 3C60809B",
+        "8063BD68 7C63FA14",
+        "88830B84 3C60809B",
+        "8063FF38 80630020",
+        "5484103A 7C63202E",
+        "80630000 80630028",
+        "C0230020 38610008",
+        "3880000D 48000019",
+        "001A0800 00010030",
+        "0025002E 00320066",
+        "00000000 7CA802A6",
+        "4CC63242 3D808001",
+        "618C787C 7D8903A6",
+        "4E800421 38810010",
+        "387F0030 3CA0809B",
+        "80A5BD68 1CDF00F0",
+        "7CA53214 80A500F4",
+        "2C050002 41820008",
+        "38650020 B064FFFE",
+        "A0640000 2C030000",
+        "41820038 2C03002D",
+        "40820008 3860246D",
+        "2C03002E 40820008",
+        "3860246B 38A3FFD0",
+        "28050009 41810008",
+        "38652460 B0640000",
+        "38840001 4BFFFFC4",
+        "7FC3F378 38810008",
+        "38A00000 3D808062",
+        "618CC0CC 7D8903A6",
+        "4E800421 800100E4",
+        "60000000 00000000",
+        "C25E70A8 00000003",
+        "2C040000 4080000C",
+        "7C832378 4E800020",
+        "80A30010 00000000",
+        "045E7128 7C832378",
+        "045E7164 386DBFE4",
+        "045BBD6C 2C14FFFF",
+        "045BBD70 4082000C",
+    ],
+}
+
 NO_SUN_FILTER = {
         "RMCE01": ["002572BF 00000000"],
         "RMCP01": ["002575DF 00000000"],
@@ -779,13 +1508,18 @@ PATCHES = [
      "title": "Speedometer in the race HUD",
      "why": "Shows your speed in the corner of the screen during races, in the game's own lettering. "
             "Handy for feeling where mini-turbos and boosts really pay.",
-     "source": "https://mariokartwii.com/showthread.php?tid=1730", "codes": SPEEDOMETER, "excludes": ["mt_meter"]},
+     "source": "https://mariokartwii.com/showthread.php?tid=1730", "codes": SPEEDOMETER},
     {"id": "mt_meter", "name": "Mini-turbo Meter", "author": "stebler, Star Tracker", "cat": "race", "glyph": "spark",
      "title": "Mini-turbo meter in the race HUD",
      "why": "While you drift, a number in the game's own lettering counts to the next mini-turbo: white up to the "
-            "blue one, then blue up to the orange one, and orange when it's ready. Built on the speedometer, "
-            "in the same spot: getting one takes the other off. Meant for offline play.",
-     "source": "https://mariokartwii.com/showthread.php?tid=1730", "codes": MT_METER, "excludes": ["speedometer"]},
+            "blue one, then blue up to the orange one, and orange when it's ready. With the speedometer on too, "
+            "it sits just above your speed. Meant for offline play.",
+     "source": "https://mariokartwii.com/showthread.php?tid=1730", "codes": MT_METER},
+    {"id": "ingame_score", "name": "Star Tracker Score", "author": "Star Tracker", "cat": "race", "glyph": "star",
+     "title": "Your star score in the race HUD",
+     "why": "What Star Tracker's overlay shows, drawn by the game itself in its own lettering: how far ahead or "
+            "behind 3 stars you are, coloured green, yellow or red. Star Tracker must be running; offline only.",
+     "source": "https://github.com/GitTonda/mkw-star-tracker", "codes": HUD},
     {"id": "no_sun_filter", "name": "No Sun Filter", "author": "Anarion", "cat": "look", "glyph": "sun",
      "title": "No sun filter",
      "why": "Removes the warm yellow haze over the sunny courses, for clean, true colours.",
@@ -826,23 +1560,97 @@ PATCHES = [
 WIILINK = {"id": "wiilink", "name": "WiiLink WFC", "author": "WiiLink Team", "cat": "online", "glyph": "globe",
            "title": "Play online (WiiLink WFC)",
            "why": "Nintendo's online servers closed in 2014. WiiLink WFC is a free community server that brings "
-                  "online races back, and it works in Dolphin. Star Tracker downloads WiiLink's own code for your disc.",
-           "source": "https://wfc.wiilink.ca/online/mariokartwii",
+                  "online races back. On Dolphin it needs your own Wii or Wii U: WiiLink checks every emulator "
+                  "player against keys dumped from their console.",
+           "source": "https://wfc.wiilink.ca/online/mariokartwii", "guide": "https://wfc.wiilink.ca/dolphin",
            "url": "https://wfc.wiilink.ca/patches/{id3}D00.txt"}
 
+# Your own copy of WiiLink's open-source server (github.com/WiiLink24/wfc-server), for playing with friends.
+# Its admin builds WiiLink's patcher (github.com/WiiLink24/wfc-patcher-wii) for their domain and puts the codes
+# at https://<server>/patches/; the server can let Dolphin in without a console's keys.
+PRIVATE = {"id": "private_wfc", "name": "Private WFC", "author": "WiiLink Team, self-hosted",
+           "source": "https://github.com/WiiLink24/wfc-server",
+           "url": "https://{server}/patches/{id3}D00.txt"}
 
-def fetch_wiilink(game_id: str, get=None) -> list[str]:
-    """WiiLink's current loader code for this disc, checked line by line."""
-    import re
+
+def clean_server(addr: str) -> str:
+    """A private server's address as typed (maybe with https:// or a slash) -> its bare host name."""
+    host = str(addr or "").strip().lower()
+    host = re.sub(r"^[a-z]+://", "", host).split("/")[0].strip(".")
+    if not re.fullmatch(r"(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}", host):
+        raise ValueError("That doesn't look like a server address (for example wfc.example.com).")
+    return host
+
+
+CERTS = ("clientca.pem", "clientcakey.pem", "rootca.pem")
+
+
+def wii_root(paths) -> Path:
+    """Dolphin's emulated Wii storage (its NAND)."""
+    wii = paths.game_settings.parent / "Wii"
+    try:   # Dolphin lets you move the Wii folder: Config > Paths > Wii NAND Root
+        import configparser
+        ini = configparser.ConfigParser(strict=False, interpolation=None)
+        ini.read(paths.config / "Dolphin.ini", encoding="utf-8")
+        custom = ini.get("General", "NANDRootPath", fallback="").strip()
+        if custom:
+            wii = Path(custom)
+    except (OSError, configparser.Error):
+        pass
+    return wii
+
+
+def wii_certs_ready(paths) -> bool:
+    """Nintendo's SSL certificates, which every online service needs. Dolphin puts them in its Wii
+    folder when it performs a system update (Tools > Perform Online System Update); without them the
+    game stops with error 20100 ("Unable to connect to the Internet")."""
+    return all((wii_root(paths) / c).is_file() for c in CERTS)
+
+
+def console_imported(paths) -> bool:
+    """Dolphin writes the console's keys.bin into its Wii folder when it imports a BootMii NAND
+    backup (DiscIO/NANDImporter.cpp, ExportKeys). WiiLink needs that on emulators (error 22001)."""
+    return (wii_root(paths) / "keys.bin").is_file()
+
+
+NAND_BIN_SIZE = (0x800 + 0x40) * 0x40000   # a BootMii nand.bin, as Dolphin checks it
+NAND_KEYS_SIZE = 0x400                     # newer BootMii backups have keys.bin appended
+
+
+def nand_backups(folder: Path, depth: int = 2) -> list[dict]:
+    """BootMii NAND backups in a folder (Downloads) and its subfolders: Dolphin imports them itself."""
+    out = []
+
+    def walk(d: Path, level: int):
+        try:
+            entries = list(d.iterdir())
+        except OSError:
+            return
+        for e in entries:
+            try:
+                if e.is_file() and e.suffix.lower() == ".bin" and e.stat().st_size in (NAND_BIN_SIZE, NAND_BIN_SIZE + NAND_KEYS_SIZE):
+                    keys = e.stat().st_size == NAND_BIN_SIZE + NAND_KEYS_SIZE or (e.parent / "keys.bin").is_file()
+                    out.append({"path": str(e), "name": e.name, "folder": str(e.parent), "keys": keys})
+                elif e.is_dir() and level < depth and not e.name.startswith("."):
+                    walk(e, level + 1)
+            except OSError:
+                continue
+    walk(folder, 0)
+    return out[:3]
+
+
+def fetch_wiilink(game_id: str, get=None, server: str | None = None) -> list[str]:
+    """WiiLink's current loader code for this disc (or a private server's), checked line by line."""
     import urllib.request
-    url = WIILINK["url"].format(id3=game_id[:4])
+    url = (PRIVATE["url"].format(server=clean_server(server), id3=game_id[:4]) if server
+           else WIILINK["url"].format(id3=game_id[:4]))
     if get is None:
         req = urllib.request.Request(url, headers={"User-Agent": "StarTracker"})
         with urllib.request.urlopen(req, timeout=20) as r:   # noqa: S310 - fixed https URL
             get = r.read(64_000).decode("ascii", "replace")
     lines = [ln.strip().upper() for ln in get.splitlines() if ln.strip()]
     if not lines or len(lines) > 2000 or not all(re.fullmatch(r"[0-9A-F]{8} [0-9A-F]{8}", ln) for ln in lines):
-        raise ValueError("WiiLink's download didn't look like a Gecko code. Try again later.")
+        raise ValueError(("The server's" if server else "WiiLink's") + " download didn't look like a Gecko code. Try again later.")
     return lines
 
 # Custom textures: Dolphin looks in <user>/Load/Textures/<game id> first, then <first 3 letters>.
@@ -854,27 +1662,92 @@ TEXTURE_PACKS = [
 
 def links() -> set[str]:
     """Every page the shop may open."""
-    return {p["source"] for p in PATCHES} | {t["url"] for t in TEXTURE_PACKS} | {WIILINK["source"]}
+    return {p["source"] for p in PATCHES} | {t["url"] for t in TEXTURE_PACKS} | {WIILINK["source"], WIILINK["guide"], PRIVATE["source"]}
 
 
 def by_id(pid: str) -> dict | None:
     return next((p for p in PATCHES if p["id"] == pid), None)
 
 
+# The speedometer, the Mini-turbo Meter and Star Tracker's score all use the speedometer's HUD hooks, so
+# only one code of theirs can be on. On their own, the first two are their published codes; any other mix
+# is the HUD code with a control for each part that's on, under a name that lists them.
+HUD_PARTS = [("speedometer", 0, "speed"), ("mt_meter", 2, "mini-turbo"), ("ingame_score", 3, "score")]
+HUD_NAME = "Star Tracker HUD"
+CODE_LINES_MAX = 400   # Dolphin's code space: 0x80001800-0x80003000 less its code handler, ~407 lines
+
+
+def hud_code(game_id: str, parts: list[str]) -> list[str]:
+    """The HUD code for these parts (ids from HUD_PARTS), in the HUD_PARTS order."""
+    tags = [t for pid, t, _ in HUD_PARTS if pid in parts]
+    if not tags:
+        raise ValueError("no HUD parts")
+    lines = list(HUD[game_id])
+    word = "".join(f"{t:02X}" for t in tags).ljust(8, "F")
+    lines = [ln.replace("54414753", word) for ln in lines]
+    head = lines[0].split()[0]
+    body = ["7C63F214"] * len(tags) + ["83E1001C"]          # add r3, r3, r30 per part; lwz r31, 0x1c(r1)
+    if len(body) % 2 == 0:
+        body.append("60000000")
+    body.append("00000000")
+    count = [f"{head} {len(body) // 2:08X}"] + [f"{body[i]} {body[i + 1]}" for i in range(0, len(body), 2)]
+    old = int(lines[0].split()[1], 16)
+    return count + lines[1 + old:]
+
+
+def _hud_name(parts: list[str]) -> str:
+    return f"{HUD_NAME}: " + ", ".join(word for pid, _, word in HUD_PARTS if pid in parts)
+
+
+LEGACY_HUD = {"Speedometer + Mini-turbo Meter": {"speedometer", "mt_meter"}}   # written by the first build
+
+
+def _hud_parts(enabled: set[str]) -> set[str]:
+    """Which HUD parts the switched-on codes hold."""
+    on = set()
+    for n, parts in LEGACY_HUD.items():
+        if n in enabled:
+            on |= parts
+    for pid, _, word in HUD_PARTS:
+        p = by_id(pid)
+        if p is not None and p["name"] in enabled:
+            on.add(pid)
+    for n in enabled:
+        if n.startswith(f"{HUD_NAME}: "):
+            words = {w.strip() for w in n.split(":", 1)[1].split(",")}
+            on |= {pid for pid, _, word in HUD_PARTS if word in words}
+    return on
+
+
 def switch(game_ini_text: str, pid: str, game_id: str, on: bool) -> str:
-    """The game's settings file with one patch switched on or off. Switching on takes off the patches it
-    excludes (codes that hook the same spots in the game would fight over them)."""
-    from .dolphincfg import set_gecko
+    """The game's settings file with one patch switched on or off. The HUD parts (HUD_PARTS) share hooks,
+    so they're written as one code for whichever of them are on."""
+    from .dolphincfg import drop_gecko, gecko_state, set_gecko
     p = by_id(pid)
     if p is None or game_id not in p["codes"]:
         return game_ini_text
+    if pid not in [x for x, _, _ in HUD_PARTS]:
+        return set_gecko(game_ini_text, p["name"], p["author"], p["codes"][game_id], on)
+    have, enabled = gecko_state(game_ini_text)
+    want = _hud_parts(enabled)
+    (want.add if on else want.discard)(pid)
     text = game_ini_text
-    if on:
-        for other in p.get("excludes", []):
-            o = by_id(other)
-            if o is not None:
-                text = set_gecko(text, o["name"], o["author"], [], False)
-    return set_gecko(text, p["name"], p["author"], p["codes"][game_id], on)
+    for n in have:
+        if n.startswith(f"{HUD_NAME}: ") or n in LEGACY_HUD or n in {by_id(x)["name"] for x, _, _ in HUD_PARTS}:
+            text = drop_gecko(text, n)
+    if not want:
+        return text
+    if len(want) == 1 and next(iter(want)) in ("speedometer", "mt_meter"):
+        q = by_id(next(iter(want)))
+        return set_gecko(text, q["name"], q["author"], q["codes"][game_id], True)
+    parts = [x for x, _, _ in HUD_PARTS if x in want]
+    return set_gecko(text, _hud_name(parts), "stebler, Star Tracker", hud_code(game_id, parts), True)
+
+
+def code_lines(game_ini_text: str) -> int:
+    """How many code lines Dolphin will load for this game: every enabled Gecko code."""
+    from .dolphincfg import gecko_lines
+    return gecko_lines(game_ini_text)
 
 
 def status(game_ini_text: str, game_id: str) -> list[dict]:
@@ -882,7 +1755,8 @@ def status(game_ini_text: str, game_id: str) -> list[dict]:
     from .dolphincfg import gecko_state
     _, enabled = gecko_state(game_ini_text)
     return [{"id": p["id"], "title": p["title"], "why": p["why"], "author": p["author"], "source": p["source"],
-             "cat": p["cat"], "glyph": p["glyph"], "on": p["name"] in enabled, "available": game_id in p["codes"]}
+             "cat": p["cat"], "glyph": p["glyph"], "on": p["name"] in enabled or p["id"] in _hud_parts(enabled),
+             "available": game_id in p["codes"]}
             for p in PATCHES]
 
 

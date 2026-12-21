@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.11.0
+
+- **Your star score inside the game.** A new Shop add-on (Race) draws what the overlay shows straight into the race HUD, in the game's own lettering: how far ahead or behind 3 stars you are, in green, yellow or red, and what a wall or a hit just cost you. Star Tracker must be running; it vanishes on its own when Star Tracker closes.
+- **Speedometer, Mini-turbo Meter and score together.** Tick any of the three in the Shop and they stack in the race HUD's corner: speed, the mini-turbo charge just above it, your score above that. Star Tracker writes them as one code, since they hook the same spots in the game.
+- The Shop won't switch on an add-on when your add-ons together would no longer fit in the space Dolphin has for game codes (about 400 lines); it says so instead of letting Dolphin quietly drop some.
+- Shop, Play online: a new "play with friends on your own server" box. Type the address of a private WiiLink server and Star Tracker installs that server's code in place of WiiLink's. On such a server Dolphin needs no console keys.
+- **Shop add-ons land in the right game.** With the game closed, Star Tracker assumed the American disc, so on a European disc the add-ons you got looked switched off once the game started. It now remembers your disc, or reads it from your save.
+- **Online play shows its missing step.** Dolphin needs the Wii's system files to connect (without them the game stops with error 20100). The online card now checks for them and tells you how to get them: Tools → Perform Online System Update in Dolphin. It also says up front that WiiLink needs keys dumped from your own Wii or Wii U on Dolphin. When your BootMii backup is in Downloads, the card finds it and shows how to import it into Dolphin, and turns green once Dolphin has your console's keys.
+- The Shop no longer shows a price.
+
 ## 1.10.0
 
 - **Mini-turbo meter inside the game.** A new add-on in the Shop (Race): while you drift, a number in the game's own HUD lettering counts to the next mini-turbo. It is white up to the blue mini-turbo, then blue up to the orange one (karts), and turns orange when that's ready. Bikes stop at blue. It's built on the Pretty Speedometer and sits in the same spot, so getting one takes the other off. Meant for offline play. Get it, then restart the game in Dolphin.

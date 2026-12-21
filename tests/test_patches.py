@@ -68,18 +68,92 @@ class MiniTurboMeterTest(unittest.TestCase):
             for w in ("A90300FC", "A12300FE", "A1430100"):          # lha r8,0xFC / lhz r9,0xFE / lhz r10,0x100 (r3 = KartMove)
                 self.assertIn(w, words)
 
-    def test_takes_turns_with_the_speedometer(self):
-        speedo, meter = patches.by_id("speedometer"), patches.by_id("mt_meter")
+    def test_hud_parts_share_one_code(self):
+        from mkw_star_tracker.dolphincfg import gecko_state
+        st = lambda t: {x["id"]: x["on"] for x in patches.status(t, "RMCP01")}
         text = patches.switch("", "speedometer", "RMCP01", True)
+        self.assertEqual(gecko_state(text), ({"Pretty Speedometer"}, {"Pretty Speedometer"}))   # alone: stebler's own
         text = patches.switch(text, "mt_meter", "RMCP01", True)
-        st = {x["id"]: x["on"] for x in patches.status(text, "RMCP01")}
-        self.assertEqual((st["speedometer"], st["mt_meter"]), (False, True))
-        text = patches.switch(text, "speedometer", "RMCP01", True)
-        st = {x["id"]: x["on"] for x in patches.status(text, "RMCP01")}
-        self.assertEqual((st["speedometer"], st["mt_meter"]), (True, False))
-        self.assertNotEqual(speedo["name"], meter["name"])
+        name = "Star Tracker HUD: speed, mini-turbo"
+        self.assertEqual(gecko_state(text), ({name}, {name}))   # one code, not two fighting over the hooks
+        self.assertEqual(text.count("C2857CA0"), 1)
+        text = patches.switch(text, "ingame_score", "RMCP01", True)
+        name = "Star Tracker HUD: speed, mini-turbo, score"
+        self.assertEqual(gecko_state(text), ({name}, {name}))
+        self.assertEqual((st(text)["speedometer"], st(text)["mt_meter"], st(text)["ingame_score"]), (True, True, True))
         text = patches.switch(text, "speedometer", "RMCP01", False)
+        self.assertEqual(gecko_state(text)[1], {"Star Tracker HUD: mini-turbo, score"})
+        text = patches.switch(text, "ingame_score", "RMCP01", False)
+        self.assertEqual(gecko_state(text), ({"Mini-turbo Meter"}, {"Mini-turbo Meter"}))   # alone: its own code
+        text = patches.switch(text, "mt_meter", "RMCP01", False)
         self.assertFalse(any(x["on"] for x in patches.status(text, "RMCP01")))
+        self.assertEqual(gecko_state(text), (set(), set()))
+
+    def test_score_alone_is_the_hud_code(self):
+        from mkw_star_tracker.dolphincfg import gecko_state
+        text = patches.switch("", "ingame_score", "RMCE01", True)
+        self.assertEqual(gecko_state(text)[1], {"Star Tracker HUD: score"})
+        words = text.split()
+        at = words.index("5354524B")
+        self.assertEqual(words[at + 1], "48554431")   # the mailbox magic, "STRKHUD1"
+
+    def test_reads_the_first_build_combined_name(self):
+        from mkw_star_tracker.dolphincfg import gecko_state, set_gecko
+        text = set_gecko("", "Speedometer + Mini-turbo Meter", "stebler, Star Tracker", ["04000000 00000000"], True)
+        st = {x["id"]: x["on"] for x in patches.status(text, "RMCE01")}
+        self.assertTrue(st["speedometer"] and st["mt_meter"])
+        text = patches.switch(text, "speedometer", "RMCE01", False)
+        self.assertEqual(gecko_state(text), ({"Mini-turbo Meter"}, {"Mini-turbo Meter"}))
+
+    def test_other_codes_are_left_alone(self):
+        from mkw_star_tracker.dolphincfg import gecko_state
+        text = patches.switch("", "no_fog", "RMCE01", True)
+        text = patches.switch(text, "speedometer", "RMCE01", True)
+        text = patches.switch(text, "mt_meter", "RMCE01", True)
+        self.assertIn("No Fog", gecko_state(text)[1])
+
+    def test_counts_code_lines_of_switched_on_codes(self):
+        text = patches.switch("", "speedometer", "RMCE01", True)
+        self.assertEqual(patches.code_lines(text), len(patches.SPEEDOMETER["RMCE01"]))
+        text = patches.switch(text, "mt_meter", "RMCE01", True)
+        self.assertEqual(patches.code_lines(text), len(patches.hud_code("RMCE01", ["speedometer", "mt_meter"])))
+
+
+class HudCodeTest(unittest.TestCase):
+    def body(self, ws):
+        ws = list(ws)
+        while ws[-1] in ("00000000", "60000000"):
+            ws.pop()
+        return ws
+
+    def test_is_the_speedometer_with_three_blocks_changed(self):
+        for g in GAME_IDS:
+            hud, speedo = gecko_blocks(patches.HUD[g]), gecko_blocks(patches.SPEEDOMETER[g])
+            self.assertEqual([b[:2] for b in hud], [b[:2] for b in speedo], g)
+            changed = [i for i, (x, y) in enumerate(zip(hud, speedo)) if x != y]
+            self.assertEqual(changed, [0, 3, 4], g)   # control count, placing, per-frame text
+            fmt = hud[4][2]
+            code = self.body(speedo[4][2])
+            self.assertEqual(self.body(fmt)[-len(code):], code)   # the speedometer's own block, word for word
+            self.assertEqual(fmt[:2], ["887E0081", "2C030002"])
+            for w in ("A90300FC", "A12300FE", "A1430100", "5354524B", "48554431"):
+                self.assertIn(w, fmt)
+            self.assertEqual(self.body(hud[3][2])[-1], "38600208")   # li r3, 0x208: the replaced instruction
+            self.assertEqual(hud[3][2].count("54414753"), 1)          # the tag list placeholder
+
+    def test_fills_in_the_parts(self):
+        for parts, tags, adds in ((["speedometer", "mt_meter"], "0002FFFF", 2), (["ingame_score"], "03FFFFFF", 1),
+                                  (["speedometer", "mt_meter", "ingame_score"], "000203FF", 3),
+                                  (["mt_meter", "ingame_score"], "0203FFFF", 2)):
+            code = patches.hud_code("RMCK01", parts)
+            words = [w for ln in code for w in ln.split()]
+            self.assertIn(tags, words)
+            self.assertNotIn("54414753", words)
+            count = gecko_blocks(code)[0][2]
+            self.assertEqual(count.count("7C63F214"), adds)
+            self.assertEqual(self.body(count)[-1], "83E1001C")
+            self.assertEqual([b[:2] for b in gecko_blocks(code)], [b[:2] for b in gecko_blocks(patches.HUD["RMCK01"])])
+
 
 class PackInstallTest(unittest.TestCase):
     def _zip(self, d, names):
@@ -142,3 +216,71 @@ class WiiLinkTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             patches.fetch_wiilink("RMCP01", get="<html>Just a moment...</html>")
         self.assertEqual(patches.WIILINK["url"].format(id3="RMCP01"[:4]), "https://wfc.wiilink.ca/patches/RMCPD00.txt")
+
+
+class CertsTest(unittest.TestCase):
+    def test_ready_only_with_all_three(self):
+        import tempfile
+        from pathlib import Path
+        from mkw_star_tracker.dolphincfg import Paths
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            p = Paths(config=d / "cfg", game_settings=d / "user" / "GameSettings")
+            (d / "user" / "Wii").mkdir(parents=True)
+            self.assertFalse(patches.wii_certs_ready(p))
+            for c in patches.CERTS:
+                (d / "user" / "Wii" / c).write_bytes(b"x")
+            self.assertTrue(patches.wii_certs_ready(p))
+            (d / "cfg").mkdir()
+            (d / "cfg" / "Dolphin.ini").write_text(f"[General]\nNANDRootPath = {d / 'nand'}\n")
+            self.assertFalse(patches.wii_certs_ready(p))   # the moved folder has none
+
+
+class NandTest(unittest.TestCase):
+    def test_finds_bootmii_backups_by_size(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            (d / "BootMii").mkdir()
+            with open(d / "BootMii" / "nand.bin", "wb") as f:   # sparse: only the size matters
+                f.truncate(patches.NAND_BIN_SIZE)
+            (d / "BootMii" / "keys.bin").write_bytes(b"k" * 0x400)
+            (d / "other.bin").write_bytes(b"x" * 100)
+            found = patches.nand_backups(d)
+            self.assertEqual([(b["name"], b["keys"]) for b in found], [("nand.bin", True)])
+
+    def test_imported_means_keys_in_the_wii_folder(self):
+        import tempfile
+        from pathlib import Path
+        from mkw_star_tracker.dolphincfg import Paths
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            p = Paths(config=d / "cfg", game_settings=d / "u" / "GameSettings")
+            (d / "u" / "Wii").mkdir(parents=True)
+            self.assertFalse(patches.console_imported(p))
+            (d / "u" / "Wii" / "keys.bin").write_bytes(b"k")
+            self.assertTrue(patches.console_imported(p))
+
+
+class PrivateServerTest(unittest.TestCase):
+    def test_address_is_cleaned(self):
+        self.assertEqual(patches.clean_server(" HTTPS://WFC.Example.com/patches/ "), "wfc.example.com")
+        for bad in ("", "localhost", "wfc example.com", "http://", "a..b.com", "x.c"):
+            with self.assertRaises(ValueError):
+                patches.clean_server(bad)
+
+    def test_code_comes_from_the_server(self):
+        seen = []
+        import urllib.request
+        real = urllib.request.urlopen
+        class R:
+            def __enter__(s): return s
+            def __exit__(s, *a): return False
+            def read(s, n): return b"C6000000 00000000\n"
+        urllib.request.urlopen = lambda req, timeout=0: (seen.append(req.full_url), R())[1]
+        try:
+            self.assertEqual(patches.fetch_wiilink("RMCP01", server="wfc.example.com"), ["C6000000 00000000"])
+        finally:
+            urllib.request.urlopen = real
+        self.assertEqual(seen, ["https://wfc.example.com/patches/RMCPD00.txt"])

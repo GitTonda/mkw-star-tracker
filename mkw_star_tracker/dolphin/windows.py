@@ -14,6 +14,8 @@ from .base import (
 
 PROCESS_QUERY_INFORMATION = 0x0400
 PROCESS_VM_READ = 0x0010
+PROCESS_VM_WRITE = 0x0020
+PROCESS_VM_OPERATION = 0x0008
 TH32CS_SNAPPROCESS = 0x2
 MEM_COMMIT = 0x1000
 MEM_MAPPED = 0x40000
@@ -64,6 +66,8 @@ def _k32():
                                    ctypes.POINTER(MEMORY_BASIC_INFORMATION), ctypes.c_size_t]
     k32.ReadProcessMemory.argtypes = [wintypes.HANDLE, ctypes.c_void_p, ctypes.c_void_p,
                                       ctypes.c_size_t, ctypes.POINTER(ctypes.c_size_t)]
+    k32.WriteProcessMemory.argtypes = [wintypes.HANDLE, ctypes.c_void_p, ctypes.c_void_p,
+                                       ctypes.c_size_t, ctypes.POINTER(ctypes.c_size_t)]
     return k32
 
 
@@ -90,6 +94,7 @@ class WindowsDolphin(DolphinBase):
         super().__init__()
         self._k32 = None
         self._h = None
+        self._wh = None   # a handle that may write, opened only when something is written
 
     def hook(self) -> None:
         self.unhook()
@@ -146,8 +151,21 @@ class WindowsDolphin(DolphinBase):
     def _read_raw(self, region: Region, offset: int, size: int) -> bytes:
         return self._rpm(region.loc + offset, size)
 
+    def _write_raw(self, region: Region, offset: int, data: bytes) -> None:
+        k32 = self._k32
+        if not self._wh:
+            self._wh = k32.OpenProcess(PROCESS_VM_WRITE | PROCESS_VM_OPERATION, False, self.pid)
+            if not self._wh:
+                raise DolphinError(f"cannot open Dolphin for writing (error {ctypes.get_last_error()})")
+        n = ctypes.c_size_t(0)
+        buf = ctypes.create_string_buffer(data, len(data))
+        if not k32.WriteProcessMemory(self._wh, ctypes.c_void_p(region.loc + offset), buf, len(data), ctypes.byref(n)) \
+                or n.value != len(data):
+            raise DolphinError(f"write failed (error {ctypes.get_last_error()})")
+
     def unhook(self) -> None:
-        if self._h:
-            self._k32.CloseHandle(self._h)
-        self._h = None
+        for h in (self._h, self._wh):
+            if h:
+                self._k32.CloseHandle(h)
+        self._h = self._wh = None
         super().unhook()

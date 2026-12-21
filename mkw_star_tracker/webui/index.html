@@ -432,21 +432,27 @@ details.race[open] .chev { transform: rotate(90deg); color: var(--ink) }
 .shopbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 0 14px }
 .shopbar .filters span { color: var(--ink-3); margin-left: 4px }
 .shopnote { color: var(--good); margin: -4px 0 12px }
-.shopgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px }
-.scard { background: var(--plate); display: grid; grid-template-rows: auto 1fr auto; min-width: 0; position: relative;
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%) }
-.scard.wide { grid-column: span 2; grid-template-columns: 160px 1fr; grid-template-rows: 1fr auto }
-.scard.wide .sart { grid-row: span 2; height: auto }
-.scard.wide .sfoot { grid-column: 2 }
-@media (max-width: 700px) { .scard.wide { grid-column: auto; grid-template-columns: 1fr } .scard.wide .sart { grid-row: auto; height: 104px } .scard.wide .sfoot { grid-column: auto } }
-.sart { height: 104px; display: grid; place-items: center; position: relative; overflow: hidden;
-  background: linear-gradient(135deg, color-mix(in srgb, var(--sc) 22%, var(--plate-2)), var(--plate-2) 70%) }
-.sart::before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(-60deg, transparent 0 18px, color-mix(in srgb, var(--sc) 7%, transparent) 18px 20px) }
-.sart svg { width: 58px; height: 58px; fill: none; stroke: var(--sc); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; position: relative;
+.shopsec { margin-top: 18px }
+.shopsec > h3 { margin: 0 0 10px; font-size: 20px; display: flex; align-items: baseline; gap: 10px }
+.shopsec > h3 span { font: 500 14px/1 var(--sans, inherit); text-transform: none; letter-spacing: 0; color: var(--ink-3) }
+.shopgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(460px, 1fr)); gap: 10px }
+@media (max-width: 560px) { .shopgrid { grid-template-columns: 1fr } }
+.scard { background: var(--plate); display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: 0 18px; align-items: center;
+  padding: 16px 18px; min-width: 0; position: relative; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%) }
+.scard.wide { grid-column: 1 / -1; align-items: start }
+.scard.wide .sbody > p, .scard.wide .sbody > .by { max-width: 80ch }
+.scard.wide .sfoot { align-self: end }
+@media (max-width: 760px) { .scard, .scard.wide { grid-template-columns: 56px minmax(0, 1fr) } .scard .sfoot { grid-column: 2; flex-direction: row; justify-content: space-between; margin-top: 12px } }
+.sart { width: 72px; height: 72px; display: grid; place-items: center; position: relative; overflow: hidden; align-self: start;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--sc) 26%, var(--plate-2)), var(--plate-2) 75%);
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%) }
+@media (max-width: 760px) { .sart { width: 56px; height: 56px } }
+.sart::before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(-60deg, transparent 0 10px, color-mix(in srgb, var(--sc) 8%, transparent) 10px 12px) }
+.sart svg { width: 40px; height: 40px; fill: none; stroke: var(--sc); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; position: relative;
   transition: transform var(--t2) var(--snap) }
 .sart svg .x { stroke: var(--ink); opacity: .8 }
 .scard:hover .sart svg { transform: scale(1.08) rotate(-4deg) }
-.sbody { padding: 14px 16px 6px; display: flex; flex-direction: column; gap: 7px; min-width: 0 }
+.sbody { display: flex; flex-direction: column; gap: 6px; min-width: 0 }
 .scat { font: italic 700 12px/1 var(--cond); text-transform: uppercase; letter-spacing: .12em; color: var(--sc) }
 .sbody h3 { margin: 0 }
 .sbody p { margin: 0; color: var(--ink-2); font-size: 14.5px; line-height: 1.45 }
@@ -456,13 +462,26 @@ details.race[open] .chev { transform: rotate(90deg); color: var(--ink) }
 .sbody .acts { margin-top: 4px }
 .sbody .found { display: flex; flex-direction: column; gap: 6px }
 .sbody .found > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--plate-2); padding: 8px 8px 8px 12px; border-left: 3px solid var(--gold); font-size: 14px }
-.sfoot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 16px 16px }
-.price { font: italic 800 18px/1 var(--cond); text-transform: uppercase; letter-spacing: .06em; color: var(--gold) }
+.sfoot { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; min-width: 104px }
+.sfoot:empty { display: none }
+.sbody .wsteps li { display: list-item }
+.sbody .wsteps { margin: 2px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 5px; font-size: 13.5px; color: var(--ink-2) }
+.sbody .wsteps b { color: var(--ink) }
+.sbody .wsteps em { color: var(--gold); font-style: normal }
+.sbody .wsteps li.done, .sbody .wsteps li.done b { color: var(--good) }
+.sbody .nandacts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px }
+.pwfc { margin-top: 14px; padding: 12px 14px; background: var(--plate-2); box-shadow: inset 3px 0 0 var(--ink-3) }
+.pwfc.on { box-shadow: inset 3px 0 0 var(--good) }
+.pwfc h4 { margin: 0 0 4px; font-size: 15px }
+.pwfc p { margin: 0 0 8px }
+.pwfcrow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px }
+.pwfcrow input { flex: 1 1 220px; min-width: 0; background: var(--plate); color: var(--ink); border: 1px solid var(--ink-3); padding: 8px 10px; font: inherit }
+.pwfcrow input:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px }
 .owned { font: italic 700 14px/1 var(--cond); text-transform: uppercase; letter-spacing: .08em; color: var(--good) }
 .btn.get { background: var(--gold); color: var(--bg); min-width: 92px }
 .btn[disabled] { opacity: .45; cursor: var(--cur-no) }
 .scard.got { box-shadow: inset 3px 0 0 var(--good) }
-.scard.got .sart { background: linear-gradient(135deg, color-mix(in srgb, var(--good) 20%, var(--plate-2)), var(--plate-2) 70%) }
+.scard.got .sart { background: linear-gradient(135deg, color-mix(in srgb, var(--good) 24%, var(--plate-2)), var(--plate-2) 75%) }
 .shoplink { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; background: var(--plate); padding: 14px 18px; color: var(--ink); text-decoration: none; border-left: 3px solid var(--gold) }
 .shoplink span { color: var(--ink-2) }
 .shoplink:hover { background: var(--plate-2) }
@@ -1331,6 +1350,7 @@ function drawOverlayPage() {
 }
 document.addEventListener("input", e => {
   const t = e.target;
+  if (t.id === "pwfc") { shopServer = t.value; return; }
   if (t.dataset.ov) {
     const k = t.dataset.ov, v = Number(t.value);
     const out = document.querySelector(`[data-ovout="${k}"]`); if (out) out.textContent = (OV_FMT[k] || (x => x))(v);
@@ -1503,6 +1523,7 @@ function renderGarage() {
 const SHOP_CATS = [["all", "Everything"], ["look", "Look"], ["sound", "Sound"], ["race", "Race"], ["online", "Online"]];
 const SHOP_C = {look: "#CBBB8A", sound: "#AFA3C9", race: "#8DB79A", online: "#8FAFC9"};
 const GLYPH = {
+  star: `<path d="M24 6l5.3 11.4 12.4 1.4-9.2 8.5 2.5 12.3L24 33.4l-11 6.2 2.5-12.3-9.2-8.5 12.4-1.4Z"/>`,
   sun: `<circle cx="24" cy="24" r="8"/><path d="M24 6v5M24 37v5M6 24h5M37 24h5M11.3 11.3l3.5 3.5M33.2 33.2l3.5 3.5M11.3 36.7l3.5-3.5M33.2 14.8l3.5-3.5"/><path d="M8 40 40 8" class="x"/>`,
   glare: `<circle cx="17" cy="17" r="6"/><path d="M17 5v4M17 25v4M5 17h4M25 17h4"/><circle cx="31" cy="31" r="3"/><circle cx="38" cy="38" r="1.6"/><path d="M8 40 40 8" class="x"/>`,
   blur: `<path d="M4 38 17 18l8 11 6-8 13 17Z"/><circle cx="34" cy="11" r="4"/>`,
@@ -1516,12 +1537,13 @@ const GLYPH = {
   globe: `<circle cx="24" cy="24" r="17"/><path d="M7 24h34M24 7c-6 5-6 29 0 34M24 7c6 5 6 29 0 34"/>`,
   textures: `<rect x="7" y="7" width="15" height="15"/><rect x="26" y="7" width="15" height="15"/><rect x="7" y="26" width="15" height="15"/><rect x="26" y="26" width="15" height="15"/><path d="M33 29v8M29 33h8"/>`,
 };
+let shopServer = null;   // what's typed in the private server box, kept across re-renders
 let shopCat = "all";
 function renderShop() {
   const R = S.run_better;
   section("shop", {R, c: shopCat}, ({R}) => {
     let html = `<div class="eyebrow" style="--c:var(--gold)">Shop</div><h2>Add-ons for the game</h2>
-      <p class="note shopintro">Free extras made by the Mario Kart Wii modding community. None of them changes races, items or your scores. Get one, then restart the game in Dolphin.</p>`;
+      <p class="note shopintro">Extras made by the Mario Kart Wii modding community. None of them changes races, items or your scores. Get one, then restart the game in Dolphin.</p>`;
     if (!R || !R.found || !R.patches) return html + `<p class="note">${R && R.found === false ? "Dolphin's settings folder wasn't found. Start Dolphin once, then come back here." : "Checking Dolphin…"}</p>`;
     const T = R.textures || {}, W = R.wiilink;
     const count = c => (c === "all" ? R.patches.filter(x => x.available).length + 1 + (W ? 1 : 0) : R.patches.filter(x => x.available && x.cat === c).length + (c === "look" ? 1 : 0) + (c === "online" && W ? 1 : 0));
@@ -1533,14 +1555,14 @@ function renderShop() {
     const credit = (by, src) => `<span class="by">By ${esc(by)} · <button class="lnk" data-open="patch:${esc(src)}">Where it comes from</button></span>`;
     const show = c => shopCat === "all" || shopCat === c;
     const cards = [];
-    R.patches.filter(x => x.available && show(x.cat)).forEach(x => cards.push(`<article class="scard${x.on ? " got" : ""}" style="--sc:${SHOP_C[x.cat]}">${art(x.glyph, SHOP_C[x.cat])}
-      <div class="sbody"><span class="scat">${esc((SHOP_CATS.find(c => c[0] === x.cat) || [])[1] || "")}</span><h3>${esc(x.title)}</h3><p>${esc(x.why)}</p>${credit(x.author, x.source)}</div>
+    R.patches.filter(x => x.available && show(x.cat)).forEach(x => cards.push({cat: x.cat, html: `<article class="scard${x.on ? " got" : ""}" style="--sc:${SHOP_C[x.cat]}">${art(x.glyph, SHOP_C[x.cat])}
+      <div class="sbody"><h3>${esc(x.title)}</h3><p>${esc(x.why)}</p>${credit(x.author, x.source)}</div>
       <div class="sfoot">${x.on ? `<span class="owned">In your game ✓</span><button class="btn ghost" data-patch="${esc(x.id)}" data-on="0">Remove</button>`
-        : `<span class="price">Free</span><button class="btn get" data-patch="${esc(x.id)}" data-on="1">Get</button>`}</div></article>`));
+        : `<button class="btn get" data-patch="${esc(x.id)}" data-on="1">Get</button>`}</div></article>`}));
     if (show("look")) {
       const busy = T.install && T.install.busy;
-      cards.push(`<article class="scard wide${T.on ? " got" : ""}" style="--sc:${SHOP_C.look}">${art("textures", SHOP_C.look)}
-        <div class="sbody"><span class="scat">Look</span><h3>HD textures</h3>
+      cards.push({cat: "look", html: `<article class="scard wide${T.on ? " got" : ""}" style="--sc:${SHOP_C.look}">${art("textures", SHOP_C.look)}
+        <div class="sbody"><h3>HD textures</h3>
           <p>Fan-made sharper textures in place of the game's own. Download a pack from its author's page, then install it here: Star Tracker puts it in the right folder.</p>
           <span class="by">Get a pack: ${(T.packs || []).map(k => `<button class="lnk" data-open="patch:${esc(k.url)}">${esc(k.name)}</button>`).join(" · ")}</span>
           ${T.pack ? `<span class="ok">Installed: ${esc(T.pack.source)}, ${(+T.pack.textures).toLocaleString()} textures.</span>` : T.files ? `<span class="ok">${T.files.toLocaleString()} custom textures in the folder.</span>` : ""}
@@ -1551,14 +1573,34 @@ function renderShop() {
             ${T.pack ? `<button class="btn ghost" data-patch="pack_remove" data-confirm="Remove the texture pack Star Tracker installed? You can install it again from the zip.">Remove pack</button>` : ""}
             <button class="btn ghost" data-open="textures">Open the folder</button></div></div>
         <div class="sfoot">${T.on ? `<span class="owned">In your game ✓</span><button class="btn ghost" data-patch="textures" data-on="0">Switch off</button>`
-          : `<span class="price">Free</span><button class="btn get" data-patch="textures" data-on="1" ${T.files ? "" : "disabled title=\"Install a pack first\""}>Switch on</button>`}</div></article>`);
+          : `<button class="btn get" data-patch="textures" data-on="1" ${T.files ? "" : "disabled title=\"Install a pack first\""}>Switch on</button>`}</div></article>`});
     }
-    if (W && show("online")) cards.push(`<article class="scard${W.on ? " got" : ""}" style="--sc:${SHOP_C.online}">${art("globe", SHOP_C.online)}
-      <div class="sbody"><span class="scat">Online</span><h3>${esc(W.title)}</h3><p>${esc(W.why)}</p>${credit(W.author, W.source)}
-        <span class="by">If the game says your console can't connect, WiiLink may need data from a real Wii: their guide explains it.</span></div>
-      <div class="sfoot">${W.busy ? `<span class="price">Downloading…</span>` : W.on ? `<span class="owned">In your game ✓</span><button class="btn ghost" data-patch="wiilink" data-on="0">Remove</button>`
-        : `<span class="price">Free</span><button class="btn get" data-patch="wiilink" data-on="1">Get</button>`}</div></article>`);
-    return html + `<div class="shopgrid">${cards.join("")}</div>`;
+    if (W && show("online")) cards.push({cat: "online", html: `<article class="scard wide${W.on || (W.private || {}).on ? " got" : ""}" style="--sc:${SHOP_C.online}">${art("globe", SHOP_C.online)}
+      <div class="sbody"><h3>${esc(W.title)}</h3><p>${esc(W.why)}</p>${credit(W.author, W.source)}
+        <ol class="wsteps">
+          <li class="${W.certs ? "done" : ""}"><b>Wii system files</b> ${W.certs ? "✓ found" : `missing. In Dolphin: <em>Tools → Perform Online System Update → Current Region</em>. It downloads them from Nintendo once (without them the game stops with error 20100).`}</li>
+          <li class="${W.on ? "done" : ""}"><b>WiiLink's code</b> ${W.on ? "✓ in your game" : "press Get"}</li>
+          <li class="${W.console ? "done" : ""}"><b>Your console's keys</b> ${W.console ? "✓ imported" : (W.backups || []).length
+            ? `found your backup: <b>${esc(W.backups[0].name)}</b> in ${esc(W.backups[0].folder)}${W.backups[0].keys ? "" : " (Dolphin will also ask for its keys.bin)"}. In Dolphin: <em>Tools → Manage NAND → Import BootMii NAND Backup</em> and pick it.
+              <span class="nandacts"><button class="btn ghost" data-copy="${esc(W.backups[0].path)}">Copy its path</button><button class="btn ghost" data-open="nand:${esc(W.backups[0].folder)}">Open its folder</button></span>`
+            : `WiiLink requires everyone on Dolphin to use keys from their own Wii or Wii U (error 22001 without them). Back up your console with BootMii and put the backup in Downloads: Star Tracker finds it. <button class="lnk" data-open="patch:${esc(W.guide)}">WiiLink's guide</button>`}</li>
+          <li>Restart the game, then pick <em>Wii Wi-Fi Connection</em>.</li></ol>
+        ${(() => { const P = W.private || {}; return `<div class="pwfc${P.on ? " on" : ""}">
+          <h4>Or play with friends on your own server</h4>
+          <p>A friend who runs WiiLink's open-source server gives you its address. It works on Dolphin without a console's keys, and only people with the address can join you. ${credit("WiiLink Team", P.source)}</p>
+          <div class="pwfcrow"><input id="pwfc" type="text" inputmode="url" spellcheck="false" autocomplete="off" placeholder="wfc.example.com" aria-label="Private server address" value="${esc(shopServer ?? P.server ?? "")}">
+          ${W.busy ? `<span class="owned" style="color:var(--ink-2)">Downloading…</span>` : P.on ? `<span class="owned">Connected to ${esc(P.server)} ✓</span><button class="btn ghost" data-patch="private_wfc" data-on="0">Remove</button>`
+            : `<button class="btn get" data-patch="private_wfc" data-on="1">Use this server</button>`}</div>
+          ${P.on ? `<p class="note">Restart the game, pick <em>Wii Wi-Fi Connection</em>, then <em>Friends</em>: swap friend codes with your friends to see each other's rooms.</p>` : ""}
+        </div>`; })()}</div>
+      <div class="sfoot">${W.busy ? `<span class="owned" style="color:var(--ink-2)">Downloading…</span>` : W.on ? `<span class="owned">WiiLink in your game ✓</span><button class="btn ghost" data-patch="wiilink" data-on="0">Remove</button>`
+        : (W.private || {}).on ? `<button class="btn ghost" data-patch="wiilink" data-on="1">Use WiiLink instead</button>`
+        : `<button class="btn get" data-patch="wiilink" data-on="1">Get WiiLink</button>`}</div></article>`});
+    const secs = SHOP_CATS.slice(1).filter(([k]) => show(k)).map(([k, l]) => {
+      const mine = cards.filter(c => c.cat === k).map(c => c.html);
+      return mine.length ? `<section class="shopsec"><h3>${l}<span>${mine.length}</span></h3><div class="shopgrid">${mine.join("")}</div></section>` : "";
+    });
+    return html + secs.join("");
   });
 }
 
@@ -1908,6 +1950,7 @@ document.addEventListener("click", e => {
   if (t.dataset.ttgo) { const c = $("ttc" + t.dataset.ttgo); if (c) { c.scrollIntoView({block: "center", behavior: RM ? "auto" : "smooth"}); c.classList.remove("ping"); void c.offsetWidth; c.classList.add("ping"); } return; }
   if (t.dataset.shopcat) { shopCat = t.dataset.shopcat; renderShop(); return; }
   if (t.dataset.patch && t.dataset.confirm && !confirm(t.dataset.confirm)) return;
+  if (t.dataset.patch === "private_wfc") { post("patch", {id: "private_wfc", on: t.dataset.on === "1", server: (document.getElementById("pwfc") || {}).value || ""}); return; }
   if (t.dataset.patch) { post("patch", {id: t.dataset.patch, on: t.dataset.on === "1"}); t.setAttribute("aria-checked", t.dataset.on === "1"); return; }
   if (t.dataset.unpick !== undefined) { picked = null; render(); return; }
   if (t.dataset.gtab) { garageTab = t.dataset.gtab; render(); return; }

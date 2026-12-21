@@ -196,6 +196,26 @@ def gecko_state(text: str) -> tuple[set[str], set[str]]:
     return names("Gecko"), names("Gecko_Enabled")
 
 
+def gecko_lines(text: str) -> int:
+    """How many code lines the switched-on codes hold (what Dolphin has to fit in the game's memory)."""
+    rows = text.splitlines()
+    _, enabled = gecko_state(text)
+    start, end = _section_span(rows, "Gecko")
+    if start is None:
+        return 0
+    n, on = 0, False
+    for r in rows[start + 1:end]:
+        r = r.strip()
+        if r.startswith("$"):
+            on = _gecko_name(r) in enabled
+        elif on and _CODE_LINE.match(r):
+            n += 1
+    return n
+
+
+_CODE_LINE = re.compile(r"^[0-9A-Fa-f]{8} [0-9A-Fa-f]{8}$")
+
+
 def _gecko_name(line: str) -> str:
     """'$Skip intro [Someone]' -> 'Skip intro' (Dolphin reads the trailing [..] as the author)."""
     n = line.strip()[1:]
@@ -203,18 +223,23 @@ def _gecko_name(line: str) -> str:
 
 
 def drop_gecko(text: str, name: str) -> str:
-    """Take one code's block (its $ line and its lines) out of [Gecko]; other codes stay as they are."""
+    """Take one code out: its block (its $ line and its lines) in [Gecko] and its switch in [Gecko_Enabled].
+    Other codes stay as they are."""
     rows = text.splitlines()
-    start, end = _section_span(rows, "Gecko")
-    if start is None:
-        return text
-    out, skip = rows[:start + 1], False
-    for r in rows[start + 1:end]:
-        if r.strip().startswith("$"):
-            skip = _gecko_name(r) == name
-        if not skip:
-            out.append(r)
-    return "\n".join(out + rows[end:]) + "\n"
+    for section in ("Gecko", "Gecko_Enabled"):
+        start, end = _section_span(rows, section)
+        if start is None:
+            continue
+        out, skip = rows[:start + 1], False
+        for r in rows[start + 1:end]:
+            if r.strip().startswith("$"):
+                skip = _gecko_name(r) == name
+            elif section == "Gecko_Enabled":
+                skip = False
+            if not skip:
+                out.append(r)
+        rows = out + rows[end:]
+    return "\n".join(rows) + "\n"
 
 
 def set_gecko(text: str, name: str, author: str, code: list[str], on: bool) -> str:

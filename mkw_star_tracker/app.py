@@ -147,6 +147,8 @@ class App:
         self.overlay = Overlay(session, managed=managed_overlay, master=self.root, cfg=self.cfg,
                                on_quit=self._overlay_menu_quit)
         self.overlay.hide()
+        from .ingame import InGameHud
+        self.ingame = InGameHud(session.dolphin, self.overlay.opts)   # the Shop's "Star Tracker Score" add-on
         m = self.overlay.menu
         m.insert_command(0, label="Open stats window", command=self.show_window)
         m.insert_command(1, label="Customize overlay…", command=lambda: self.show_page("overlay"))
@@ -209,8 +211,26 @@ class App:
         save = self.saves.save if hasattr(self.saves, "save") else None
         return getattr(save, "region", "") or ""
 
+    def _game_id(self) -> str:
+        """The disc whose Dolphin settings we change: the running one, else the last one seen,
+        else the save's region. (Guessing the American disc put a European player's patches in
+        the wrong file, so they looked switched off once the game started.)"""
+        from . import dolphincfg
+        live = self.session.game_id.strip()
+        if live in dolphincfg.GAME_IDS:
+            if self.cfg.get("last_game_id") != live:
+                self.cfg["last_game_id"] = live
+                config.save(self.cfg)
+            return live
+        last = self.cfg.get("last_game_id")
+        if last in dolphincfg.GAME_IDS:
+            return last
+        reg = {"USA": "E", "PAL": "P", "JPN": "J", "KOR": "K"}.get(self._region(), "E")
+        return f"RMC{reg}01"
+
     def _remember_dolphin(self) -> None:
         """Where Dolphin is, from the running one: the Play button can start it next time."""
+        self._game_id()
         d = self.session.dolphin
         if not d.hooked or d.pid == self._exe_pid:
             return
@@ -277,6 +297,11 @@ class App:
         v = self.session.poll()
         now = time.monotonic()
         opts = self.overlay.opts
+        try:
+            self.ingame.model.configure(opts)
+            self.ingame.tick(v, now)
+        except Exception:
+            log.exception("in-game HUD")
         kind_ok = not v.header or bool(opts["show_tt"] if v.tt else opts["show_gp"])
         if v.header:
             self._demo_until = 0.0  # a race started: the real thing
@@ -465,6 +490,10 @@ class App:
             webbrowser.open(KOFI)
         elif what == "textures":
             self._open_textures()
+        elif isinstance(what, str) and what.startswith("nand:"):   # the folder of a NAND backup we found
+            from . import patches
+            if what[5:] in {b["folder"] for b in patches.nand_backups(Path.home() / "Downloads")}:
+                _open_path(Path(what[5:]))
         elif isinstance(what, str) and what.startswith("patch:"):   # a patch's or texture pack's page: only our own list
             from . import patches
             if what[6:] in patches.links():
@@ -593,7 +622,7 @@ class App:
             except OSError:
                 exe = None
         paths = dolphincfg.paths(exe)
-        game_id = self.session.game_id.strip() if self.session.game_id.strip() in dolphincfg.GAME_IDS else "RMCE01"
+        game_id = self._game_id()
         live = dolphincfg.live(gamewin.titles(d.pid)) if d.hooked else {}
         return paths, game_id, live
 
@@ -622,9 +651,15 @@ class App:
                                 "live": live, "speeds": speeds, "can_undo": dolphincfg.can_undo(),
                                 "note": self._tweak_note, **tweaks.public(rec),
                                 "patches": patches.status(text, game_id), "textures": tex,
-                                "wiilink": {**{k: patches.WIILINK[k] for k in ("title", "why", "author", "source", "glyph", "cat")},
+                                "wiilink": {**{k: patches.WIILINK[k] for k in ("title", "why", "author", "source", "guide", "glyph", "cat")},
                                             "on": patches.WIILINK["name"] in dolphincfg.gecko_state(text)[1],
-                                            "busy": getattr(self, "_wiilink_busy", False)},
+                                            "certs": patches.wii_certs_ready(paths),
+                                            "console": patches.console_imported(paths),
+                                            "backups": patches.nand_backups(Path.home() / "Downloads"),
+                                            "busy": getattr(self, "_wiilink_busy", False),
+                                            "private": {"server": self.cfg.get("private_wfc") or "",
+                                                        "on": patches.PRIVATE["name"] in dolphincfg.gecko_state(text)[1],
+                                                        "source": patches.PRIVATE["source"]}},
                                 "cheats_on": eff.get("Core.EnableCheats") == "True"}
         except Exception:
             log.exception("run better check failed")
@@ -643,6 +678,13 @@ class App:
             if body.get("id") == "wiilink":
                 self._wiilink(paths, game_id, on)
                 return
+            if body.get("id") == "private_wfc":
+                server = None
+                if on:
+                    server = patches.clean_server(body.get("server") or self.cfg.get("private_wfc"))
+                    self.cfg["private_wfc"] = server
+                self._wiilink(paths, game_id, on, server=server or "-")
+                return
             if body.get("id") == "textures":
                 dolphincfg.apply(paths, game_id, {("Video_Settings", "HiresTextures"): "True" if on else "False"})
             else:
@@ -650,7 +692,14 @@ class App:
                 if p is None or game_id not in p["codes"]:
                     return
                 sets = {("Core", "EnableCheats"): "True"} if on else {}
-                dolphincfg.apply(paths, game_id, sets, edit=lambda t: patches.switch(t, p["id"], game_id, on))
+                def edit(t: str) -> str:
+                    new = patches.switch(t, p["id"], game_id, on)
+                    n = patches.code_lines(new)
+                    if on and n > patches.CODE_LINES_MAX:
+                        raise ValueError(f"with this one on, your add-ons would need {n} lines of game code and Dolphin "
+                                         f"only has room for about {patches.CODE_LINES_MAX}. Switch another one off first")
+                    return new
+                dolphincfg.apply(paths, game_id, sets, edit=edit)
             log.info("game patch %s %s for %s", body.get("id"), "on" if on else "off", game_id)
             self._tweak_note = ("Saved. Restart Mario Kart Wii in Dolphin to see it (stop the game, start it again)."
                                 if self.session.dolphin.hooked else "Saved. It applies the next time you start Mario Kart Wii.")
@@ -709,10 +758,14 @@ class App:
                 install(src)
         threading.Thread(target=go, name="texture-pack", daemon=True).start()
 
-    def _wiilink(self, paths, game_id: str, on: bool) -> None:
-        """Online play: download WiiLink's current code for this disc (off the Tk thread) and switch it on."""
+    def _wiilink(self, paths, game_id: str, on: bool, server: str | None = None) -> None:
+        """Online play: download WiiLink's current code for this disc (off the Tk thread) and switch it on.
+        With a server, the code comes from that private server instead. The two patch the same spots in
+        the game, so switching one on takes the other out."""
         from . import dolphincfg, patches
-        name, author = patches.WIILINK["name"], patches.WIILINK["author"]
+        src = patches.PRIVATE if server else patches.WIILINK
+        other = patches.WIILINK if server else patches.PRIVATE
+        name, author = src["name"], src["author"]
         if not on:
             dolphincfg.apply(paths, game_id, {}, edit=lambda t: dolphincfg.set_gecko(t, name, author, [], False))
             self._tweak_note = "Online play switched off. Restart the game in Dolphin."
@@ -724,16 +777,20 @@ class App:
 
         def go():
             try:
-                code = patches.fetch_wiilink(game_id)
-                def strip_old(t):   # always the fresh code: drop an older copy first
-                    return dolphincfg.set_gecko(dolphincfg.drop_gecko(t, name), name, author, code, True)
+                code = patches.fetch_wiilink(game_id, server=server)
+                def strip_old(t):   # always the fresh code: drop an older copy, and the other server's code
+                    t = dolphincfg.drop_gecko(dolphincfg.drop_gecko(t, name), other["name"])
+                    return dolphincfg.set_gecko(t, name, author, code, True)
                 dolphincfg.apply(paths, game_id, {("Core", "EnableCheats"): "True"}, edit=strip_old)
                 self._tweak_note = ("Online play is set up. Restart the game in Dolphin, then pick "
                                     "Wii Wi-Fi Connection in the game's menu.")
-                log.info("WiiLink WFC code installed for %s (%d lines)", game_id, len(code))
+                if server:
+                    self._tweak_note = (f"Your private server ({server}) is set up. Restart the game in Dolphin, then pick "
+                                        "Wii Wi-Fi Connection, and add your friends' friend codes.")
+                log.info("%s code installed for %s (%d lines)", name, game_id, len(code))
             except (OSError, ValueError) as e:
-                log.exception("WiiLink download failed")
-                self._tweak_note = f"Couldn't get WiiLink's code: {e}"
+                log.exception("online code download failed")
+                self._tweak_note = f"Couldn't get {'the private server' if server else 'WiiLink'}'s code: {e}"
             finally:
                 self._wiilink_busy = False
             self.root.after(0, self._build_run_better)
