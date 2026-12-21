@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Restart a Grand Prix from the pause menu.** A new Shop add-on (Race) adds Restart to the Grand Prix pause menu, between Continue and Quit. It starts the cup over from its first race with no points, as if you'd just picked it. Star Tracker counts the cup you left as abandoned and the restart as a new one.
+
 ## 1.11.0
 
 - **Your star score inside the game.** A new Shop add-on (Race) draws what the overlay shows straight into the race HUD, in the game's own lettering: how far ahead or behind 3 stars you are, in green, yellow or red, and what a wall or a hit just cost you. Star Tracker must be running; it vanishes on its own when Star Tracker closes.
