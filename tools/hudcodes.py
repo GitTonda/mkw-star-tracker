@@ -224,8 +224,10 @@ place:
     addi r3, r5, -0x6c
     b jump
 both_made:
+    rlwinm r21, r21, 0, 24, 24   # back to the game's own flag only: it tests r21 again later (0x80836968,
+                                 # NTSC-U) and any other bit there makes it add a battle control with no room
     addi r3, r5, 0x6c            # skip the battle add-point control
-    andi. r0, r21, 0x80          # battle: make the regular battle point control too
+    cmpwi r21, 0                 # battle: make the regular battle point control too
     beq jump
     addi r3, r5, -0x6c
     ori r21, r21, 1
