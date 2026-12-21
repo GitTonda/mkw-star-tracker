@@ -685,7 +685,14 @@ class App:
                 if p is None or game_id not in p["codes"]:
                     return
                 sets = {("Core", "EnableCheats"): "True"} if on else {}
-                dolphincfg.apply(paths, game_id, sets, edit=lambda t: patches.switch(t, p["id"], game_id, on))
+                def edit(t: str) -> str:
+                    new = patches.switch(t, p["id"], game_id, on)
+                    n = patches.code_lines(new)
+                    if on and n > patches.CODE_LINES_MAX:
+                        raise ValueError(f"with this one on, your add-ons would need {n} lines of game code and Dolphin "
+                                         f"only has room for about {patches.CODE_LINES_MAX}. Switch another one off first")
+                    return new
+                dolphincfg.apply(paths, game_id, sets, edit=edit)
             log.info("game patch %s %s for %s", body.get("id"), "on" if on else "off", game_id)
             self._tweak_note = ("Saved. Restart Mario Kart Wii in Dolphin to see it (stop the game, start it again)."
                                 if self.session.dolphin.hooked else "Saved. It applies the next time you start Mario Kart Wii.")

@@ -196,6 +196,26 @@ def gecko_state(text: str) -> tuple[set[str], set[str]]:
     return names("Gecko"), names("Gecko_Enabled")
 
 
+def gecko_lines(text: str) -> int:
+    """How many code lines the switched-on codes hold (what Dolphin has to fit in the game's memory)."""
+    rows = text.splitlines()
+    _, enabled = gecko_state(text)
+    start, end = _section_span(rows, "Gecko")
+    if start is None:
+        return 0
+    n, on = 0, False
+    for r in rows[start + 1:end]:
+        r = r.strip()
+        if r.startswith("$"):
+            on = _gecko_name(r) in enabled
+        elif on and _CODE_LINE.match(r):
+            n += 1
+    return n
+
+
+_CODE_LINE = re.compile(r"^[0-9A-Fa-f]{8} [0-9A-Fa-f]{8}$")
+
+
 def _gecko_name(line: str) -> str:
     """'$Skip intro [Someone]' -> 'Skip intro' (Dolphin reads the trailing [..] as the author)."""
     n = line.strip()[1:]

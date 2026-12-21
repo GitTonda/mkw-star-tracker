@@ -68,18 +68,61 @@ class MiniTurboMeterTest(unittest.TestCase):
             for w in ("A90300FC", "A12300FE", "A1430100"):          # lha r8,0xFC / lhz r9,0xFE / lhz r10,0x100 (r3 = KartMove)
                 self.assertIn(w, words)
 
-    def test_takes_turns_with_the_speedometer(self):
-        speedo, meter = patches.by_id("speedometer"), patches.by_id("mt_meter")
+    def test_on_together_as_one_combined_code(self):
+        from mkw_star_tracker.dolphincfg import gecko_state
+        combo = patches.COMBOS[0]["name"]
+        st = lambda t: {x["id"]: x["on"] for x in patches.status(t, "RMCP01")}
         text = patches.switch("", "speedometer", "RMCP01", True)
         text = patches.switch(text, "mt_meter", "RMCP01", True)
-        st = {x["id"]: x["on"] for x in patches.status(text, "RMCP01")}
-        self.assertEqual((st["speedometer"], st["mt_meter"]), (False, True))
+        self.assertEqual((st(text)["speedometer"], st(text)["mt_meter"]), (True, True))
+        have, on = gecko_state(text)
+        self.assertEqual((have, on), ({combo}, {combo}))            # one code, not two fighting over the hooks
+        self.assertIn(patches.SPEED_MT["RMCP01"][0], text)
+        text = patches.switch(text, "speedometer", "RMCP01", False)  # the meter stays, on its own
+        self.assertEqual(gecko_state(text), ({"Mini-turbo Meter"}, {"Mini-turbo Meter"}))
+        self.assertEqual((st(text)["speedometer"], st(text)["mt_meter"]), (False, True))
         text = patches.switch(text, "speedometer", "RMCP01", True)
-        st = {x["id"]: x["on"] for x in patches.status(text, "RMCP01")}
-        self.assertEqual((st["speedometer"], st["mt_meter"]), (True, False))
-        self.assertNotEqual(speedo["name"], meter["name"])
+        text = patches.switch(text, "mt_meter", "RMCP01", False)
+        self.assertEqual(gecko_state(text), ({"Pretty Speedometer"}, {"Pretty Speedometer"}))
         text = patches.switch(text, "speedometer", "RMCP01", False)
         self.assertFalse(any(x["on"] for x in patches.status(text, "RMCP01")))
+        self.assertEqual(gecko_state(text), (set(), set()))
+
+    def test_other_codes_are_left_alone(self):
+        from mkw_star_tracker.dolphincfg import gecko_state
+        text = patches.switch("", "no_fog", "RMCE01", True)
+        text = patches.switch(text, "speedometer", "RMCE01", True)
+        text = patches.switch(text, "mt_meter", "RMCE01", True)
+        self.assertIn("No Fog", gecko_state(text)[1])
+
+    def test_counts_code_lines_of_switched_on_codes(self):
+        text = patches.switch("", "speedometer", "RMCE01", True)
+        self.assertEqual(patches.code_lines(text), len(patches.SPEEDOMETER["RMCE01"]))
+        text = patches.switch(text, "mt_meter", "RMCE01", True)
+        self.assertEqual(patches.code_lines(text), len(patches.SPEED_MT["RMCE01"]))
+
+
+class SpeedAndMeterTest(unittest.TestCase):
+    def test_is_the_speedometer_with_three_blocks_changed(self):
+        for g in GAME_IDS:
+            both, speedo = gecko_blocks(patches.SPEED_MT[g]), gecko_blocks(patches.SPEEDOMETER[g])
+            self.assertEqual([b[:2] for b in both], [b[:2] for b in speedo], g)
+            changed = [i for i, (x, y) in enumerate(zip(both, speedo)) if x != y]
+            self.assertEqual(changed, [0, 3, 4], g)   # control count, placing, per-frame text
+            self.assertEqual(both[0][2][:3], ["7C63F214", "7C63F214", "83E1001C"])   # two per player
+            fmt, old = both[4][2], speedo[4][2]
+            def body(ws):
+                ws = list(ws)
+                while ws[-1] in ("00000000", "60000000"):
+                    ws.pop()
+                return ws
+            code = body(old)
+            self.assertEqual(body(fmt)[-len(code):], code)   # the speedometer's own block, word for word
+            self.assertEqual(fmt[:2], ["887E0081", "2C030002"])   # tag 2: the mini-turbo number
+            for w in ("A90300FC", "A12300FE", "A1430100"):
+                self.assertIn(w, fmt)
+            self.assertEqual(body(both[3][2])[-1], "38600208")   # li r3, 0x208: the replaced instruction
+
 
 class PackInstallTest(unittest.TestCase):
     def _zip(self, d, names):
