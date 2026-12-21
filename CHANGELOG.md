@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.12.1
+
+- **Restart really starts the Grand Prix over.** In 1.12.0 it restarted the race you were in; now it goes back to the cup's first race with no points.
+- The race HUD stacks speed, then your score, then the mini-turbo charge on top. Switch one off and the others close the gap.
+- Shop add-ons you've switched on are brought up to date when Star Tracker starts and when you press Play, so fixes like these reach you without switching anything off and on.
+
 ## 1.12.0
 
 - **Restart a Grand Prix from the pause menu.** A new Shop add-on (Race) adds Restart to the Grand Prix pause menu, between Continue and Quit. It starts the cup over from its first race with no points, as if you'd just picked it. Star Tracker counts the cup you left as abandoned and the restart as a new one.
