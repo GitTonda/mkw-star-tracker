@@ -68,25 +68,42 @@ class MiniTurboMeterTest(unittest.TestCase):
             for w in ("A90300FC", "A12300FE", "A1430100"):          # lha r8,0xFC / lhz r9,0xFE / lhz r10,0x100 (r3 = KartMove)
                 self.assertIn(w, words)
 
-    def test_on_together_as_one_combined_code(self):
+    def test_hud_parts_share_one_code(self):
         from mkw_star_tracker.dolphincfg import gecko_state
-        combo = patches.COMBOS[0]["name"]
         st = lambda t: {x["id"]: x["on"] for x in patches.status(t, "RMCP01")}
         text = patches.switch("", "speedometer", "RMCP01", True)
+        self.assertEqual(gecko_state(text), ({"Pretty Speedometer"}, {"Pretty Speedometer"}))   # alone: stebler's own
         text = patches.switch(text, "mt_meter", "RMCP01", True)
-        self.assertEqual((st(text)["speedometer"], st(text)["mt_meter"]), (True, True))
-        have, on = gecko_state(text)
-        self.assertEqual((have, on), ({combo}, {combo}))            # one code, not two fighting over the hooks
-        self.assertIn(patches.SPEED_MT["RMCP01"][0], text)
-        text = patches.switch(text, "speedometer", "RMCP01", False)  # the meter stays, on its own
-        self.assertEqual(gecko_state(text), ({"Mini-turbo Meter"}, {"Mini-turbo Meter"}))
-        self.assertEqual((st(text)["speedometer"], st(text)["mt_meter"]), (False, True))
-        text = patches.switch(text, "speedometer", "RMCP01", True)
-        text = patches.switch(text, "mt_meter", "RMCP01", False)
-        self.assertEqual(gecko_state(text), ({"Pretty Speedometer"}, {"Pretty Speedometer"}))
+        name = "Star Tracker HUD: speed, mini-turbo"
+        self.assertEqual(gecko_state(text), ({name}, {name}))   # one code, not two fighting over the hooks
+        self.assertEqual(text.count("C2857CA0"), 1)
+        text = patches.switch(text, "ingame_score", "RMCP01", True)
+        name = "Star Tracker HUD: speed, mini-turbo, score"
+        self.assertEqual(gecko_state(text), ({name}, {name}))
+        self.assertEqual((st(text)["speedometer"], st(text)["mt_meter"], st(text)["ingame_score"]), (True, True, True))
         text = patches.switch(text, "speedometer", "RMCP01", False)
+        self.assertEqual(gecko_state(text)[1], {"Star Tracker HUD: mini-turbo, score"})
+        text = patches.switch(text, "ingame_score", "RMCP01", False)
+        self.assertEqual(gecko_state(text), ({"Mini-turbo Meter"}, {"Mini-turbo Meter"}))   # alone: its own code
+        text = patches.switch(text, "mt_meter", "RMCP01", False)
         self.assertFalse(any(x["on"] for x in patches.status(text, "RMCP01")))
         self.assertEqual(gecko_state(text), (set(), set()))
+
+    def test_score_alone_is_the_hud_code(self):
+        from mkw_star_tracker.dolphincfg import gecko_state
+        text = patches.switch("", "ingame_score", "RMCE01", True)
+        self.assertEqual(gecko_state(text)[1], {"Star Tracker HUD: score"})
+        words = text.split()
+        at = words.index("5354524B")
+        self.assertEqual(words[at + 1], "48554431")   # the mailbox magic, "STRKHUD1"
+
+    def test_reads_the_first_build_combined_name(self):
+        from mkw_star_tracker.dolphincfg import gecko_state, set_gecko
+        text = set_gecko("", "Speedometer + Mini-turbo Meter", "stebler, Star Tracker", ["04000000 00000000"], True)
+        st = {x["id"]: x["on"] for x in patches.status(text, "RMCE01")}
+        self.assertTrue(st["speedometer"] and st["mt_meter"])
+        text = patches.switch(text, "speedometer", "RMCE01", False)
+        self.assertEqual(gecko_state(text), ({"Mini-turbo Meter"}, {"Mini-turbo Meter"}))
 
     def test_other_codes_are_left_alone(self):
         from mkw_star_tracker.dolphincfg import gecko_state
@@ -99,29 +116,43 @@ class MiniTurboMeterTest(unittest.TestCase):
         text = patches.switch("", "speedometer", "RMCE01", True)
         self.assertEqual(patches.code_lines(text), len(patches.SPEEDOMETER["RMCE01"]))
         text = patches.switch(text, "mt_meter", "RMCE01", True)
-        self.assertEqual(patches.code_lines(text), len(patches.SPEED_MT["RMCE01"]))
+        self.assertEqual(patches.code_lines(text), len(patches.hud_code("RMCE01", ["speedometer", "mt_meter"])))
 
 
-class SpeedAndMeterTest(unittest.TestCase):
+class HudCodeTest(unittest.TestCase):
+    def body(self, ws):
+        ws = list(ws)
+        while ws[-1] in ("00000000", "60000000"):
+            ws.pop()
+        return ws
+
     def test_is_the_speedometer_with_three_blocks_changed(self):
         for g in GAME_IDS:
-            both, speedo = gecko_blocks(patches.SPEED_MT[g]), gecko_blocks(patches.SPEEDOMETER[g])
-            self.assertEqual([b[:2] for b in both], [b[:2] for b in speedo], g)
-            changed = [i for i, (x, y) in enumerate(zip(both, speedo)) if x != y]
+            hud, speedo = gecko_blocks(patches.HUD[g]), gecko_blocks(patches.SPEEDOMETER[g])
+            self.assertEqual([b[:2] for b in hud], [b[:2] for b in speedo], g)
+            changed = [i for i, (x, y) in enumerate(zip(hud, speedo)) if x != y]
             self.assertEqual(changed, [0, 3, 4], g)   # control count, placing, per-frame text
-            self.assertEqual(both[0][2][:3], ["7C63F214", "7C63F214", "83E1001C"])   # two per player
-            fmt, old = both[4][2], speedo[4][2]
-            def body(ws):
-                ws = list(ws)
-                while ws[-1] in ("00000000", "60000000"):
-                    ws.pop()
-                return ws
-            code = body(old)
-            self.assertEqual(body(fmt)[-len(code):], code)   # the speedometer's own block, word for word
-            self.assertEqual(fmt[:2], ["887E0081", "2C030002"])   # tag 2: the mini-turbo number
-            for w in ("A90300FC", "A12300FE", "A1430100"):
+            fmt = hud[4][2]
+            code = self.body(speedo[4][2])
+            self.assertEqual(self.body(fmt)[-len(code):], code)   # the speedometer's own block, word for word
+            self.assertEqual(fmt[:2], ["887E0081", "2C030002"])
+            for w in ("A90300FC", "A12300FE", "A1430100", "5354524B", "48554431"):
                 self.assertIn(w, fmt)
-            self.assertEqual(body(both[3][2])[-1], "38600208")   # li r3, 0x208: the replaced instruction
+            self.assertEqual(self.body(hud[3][2])[-1], "38600208")   # li r3, 0x208: the replaced instruction
+            self.assertEqual(hud[3][2].count("54414753"), 1)          # the tag list placeholder
+
+    def test_fills_in_the_parts(self):
+        for parts, tags, adds in ((["speedometer", "mt_meter"], "0002FFFF", 2), (["ingame_score"], "03FFFFFF", 1),
+                                  (["speedometer", "mt_meter", "ingame_score"], "000203FF", 3),
+                                  (["mt_meter", "ingame_score"], "0203FFFF", 2)):
+            code = patches.hud_code("RMCK01", parts)
+            words = [w for ln in code for w in ln.split()]
+            self.assertIn(tags, words)
+            self.assertNotIn("54414753", words)
+            count = gecko_blocks(code)[0][2]
+            self.assertEqual(count.count("7C63F214"), adds)
+            self.assertEqual(self.body(count)[-1], "83E1001C")
+            self.assertEqual([b[:2] for b in gecko_blocks(code)], [b[:2] for b in gecko_blocks(patches.HUD["RMCK01"])])
 
 
 class PackInstallTest(unittest.TestCase):

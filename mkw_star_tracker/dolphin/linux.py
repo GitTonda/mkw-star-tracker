@@ -36,6 +36,8 @@ class LinuxDolphin(DolphinBase):
     def __init__(self) -> None:
         super().__init__()
         self._fd: int | None = None
+        self._wfd: int | None = None   # opened for writing only when something is written
+        self._path = ""
         self._via_fd = False
         self._dolphin_fd = ""      # /proc/<pid>/fd/N we opened the game's memory through
         self._ino = None           # that memory file's identity, to notice it being replaced
@@ -87,7 +89,7 @@ class LinuxDolphin(DolphinBase):
                     continue
                 if target.replace(" (deleted)", "") == shm_name:
                     fd = os.open(f"/proc/{pid}/fd/{n}", os.O_RDONLY)
-                    self._dolphin_fd = f"/proc/{pid}/fd/{n}"
+                    self._dolphin_fd = self._path = f"/proc/{pid}/fd/{n}"
                     break
         except OSError:
             fd = None
@@ -100,6 +102,7 @@ class LinuxDolphin(DolphinBase):
             try:
                 fd = os.open(f"/proc/{pid}/mem", os.O_RDONLY)
                 os.pread(fd, 4, mem1[0])
+                self._path = f"/proc/{pid}/mem"
             except OSError as e:
                 if fd is not None:
                     os.close(fd)
@@ -116,13 +119,24 @@ class LinuxDolphin(DolphinBase):
         self._next_check = time.monotonic() + self.CHECK_EVERY_S
 
     def unhook(self) -> None:
-        if self._fd is not None:
-            try:
-                os.close(self._fd)
-            except OSError:
-                pass
-        self._fd = None
+        for fd in (self._fd, self._wfd):
+            if fd is not None:
+                try:
+                    os.close(fd)
+                except OSError:
+                    pass
+        self._fd = self._wfd = None
         super().unhook()
+
+    def _write_raw(self, region: Region, offset: int, data: bytes) -> None:
+        self._still_there()
+        try:
+            if self._wfd is None:
+                self._wfd = os.open(self._path, os.O_RDWR)
+            if os.pwrite(self._wfd, data, region.loc + offset) != len(data):
+                raise DolphinError("short write")
+        except OSError as e:
+            raise DolphinError(f"write failed: {e}") from e
 
     def _still_there(self) -> None:
         """Our fd keeps the game's memory alive after Dolphin stops the game or quits, so

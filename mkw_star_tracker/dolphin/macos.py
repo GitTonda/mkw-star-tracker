@@ -26,6 +26,7 @@ def _libc():
         ctypes.c_int, ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint), ctypes.POINTER(ctypes.c_uint)]
     lib.mach_vm_read_overwrite.argtypes = [
         ctypes.c_uint, ctypes.c_uint64, ctypes.c_uint64, ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64)]
+    lib.mach_vm_write.argtypes = [ctypes.c_uint, ctypes.c_uint64, ctypes.c_void_p, ctypes.c_uint]
     lib.task_for_pid.argtypes = [ctypes.c_uint, ctypes.c_int, ctypes.POINTER(ctypes.c_uint)]
     return lib
 
@@ -105,3 +106,9 @@ class MacDolphin(DolphinBase):
 
     def _read_raw(self, region: Region, offset: int, size: int) -> bytes:
         return self._vm_read(region.loc + offset, size)
+
+    def _write_raw(self, region: Region, offset: int, data: bytes) -> None:
+        buf = ctypes.create_string_buffer(data, len(data))
+        kr = self._lib.mach_vm_write(self._task, region.loc + offset, ctypes.addressof(buf), len(data))
+        if kr != KERN_SUCCESS:
+            raise DolphinError(f"mach_vm_write failed ({kr})")

@@ -83,15 +83,18 @@ o = run("RMCP01", 1, 100, 0, False, idx_flag=1)
 print("not a speedometer control ->", o)
 
 
-# ---------- SPEED_MT ----------
+# ---------- HUD ----------
 from tools.hudcodes import SYSTEM_MANAGER  # noqa: E402
 
 def block(code, i):
     return gecko_blocks(code)[i][2]
 
-def run_text(region, tag, state=1, mt=135):
-    """SPEED_MT's per-frame block for a control with this tag: what text it sets (None: leaves it)."""
-    words = block(patches.SPEED_MT[region], 4)
+ALL = ["speedometer", "mt_meter", "ingame_score"]
+
+def run_text(region, tag, state=1, mt=135, mailbox=None, frames=1, screen=0):
+    """The HUD per-frame block for a control with this tag: what text it sets (None: leaves it).
+    mailbox(u, addr) may fill the score's mailbox before each frame."""
+    words = block(patches.hud_code(region, ALL), 4)
     code = b"".join(bytes.fromhex(w) for w in words[:-1])
     end = 0x81000000 + len(code) - 4
     while struct.unpack(">I", code[end - 0x81000000:end - 0x81000000 + 4])[0] == 0x60000000:
@@ -108,7 +111,7 @@ def run_text(region, tag, state=1, mt=135):
     put(ko, "I", ptrs); put(ptrs + 0x28, "I", km); put(ko + 0x14, "I", ks); put(ks, "I", 0)
     put(km + 0xFC, "hHH", state, mt, 0); put(km + 0x20, "f", 87.5)
     ctrl, sp = 0x80F00000, 0x80E00000
-    put(ctrl + 0x81, "B", tag); put(ctrl + 0x190, "B", 0)
+    put(ctrl + 0x81, "B", tag); put(ctrl + 0x190, "B", screen)
     out = {}
     def utf16(a):
         s = []
@@ -131,15 +134,20 @@ def run_text(region, tag, state=1, mt=135):
     u.hook_add(UC_HOOK_CODE, hook)
     from unicorn.ppc_const import UC_PPC_REG_MSR
     u.reg_write(UC_PPC_REG_MSR, u.reg_read(UC_PPC_REG_MSR) | 0x2000)   # floating point on, as in the game
-    u.reg_write(UC_PPC_REG_1, sp); u.reg_write(UC_PPC_REG_30, ctrl); u.reg_write(UC_PPC_REG_LR, 0x81F00000)
-    u.emu_start(0x81000000, 0x81000000 + len(code) + 0x100, count=5000)
-    assert out.get("ended"), hex(u.reg_read(UC_PPC_REG_PC))
+    box = 0x81000000 + code.find(b"STRKHUD1")
+    for f in range(frames):
+        if mailbox:
+            mailbox(u, box, f)
+        out.pop("ended", None); out.pop("text", None)
+        u.reg_write(UC_PPC_REG_1, sp); u.reg_write(UC_PPC_REG_30, ctrl); u.reg_write(UC_PPC_REG_LR, 0x81F00000)
+        u.emu_start(0x81000000, 0x81000000 + len(code) + 0x100, count=5000)
+        assert out.get("ended"), hex(u.reg_read(UC_PPC_REG_PC))
     return out
 
-def run_place(region, r21, aspect=1, screen="1", r17=0):
-    """SPEED_MT's placing block after a battle point control is loaded: the tag, x/y and where it goes next."""
+def run_place(region, r21, aspect=1, screen="1", r17=0, parts=ALL):
+    """The HUD placing block after a battle point control is loaded: the tag, x/y and where it goes next."""
     from unicorn.ppc_const import UC_PPC_REG_17, UC_PPC_REG_20, UC_PPC_REG_21
-    words = block(patches.SPEED_MT[region], 3)
+    words = block(patches.hud_code(region, parts), 3)
     code = b"".join(bytes.fromhex(w) for w in words[:-1])
     G = 0x80836000
     u = Uc(UC_ARCH_PPC, UC_MODE_PPC32 | UC_MODE_BIG_ENDIAN)
@@ -167,10 +175,36 @@ def run_place(region, r21, aspect=1, screen="1", r17=0):
     return {"tag": u.mem_read(ctrl + 0x81, 1)[0], "x": x, "y": y, "r21": hex(u.reg_read(UC_PPC_REG_21)),
             "scale": struct.unpack(">f", bytes(u.mem_read(pane + 0x40, 4)))[0], **out}
 
-print("\nSPEED_MT")
+def score_text(text, colour=0x33):
+    return [0x1A, 0x0800, 0x0001, colour] + [ord(c) for c in text] + [0]
+
+def write_box(u, box, text, beat):
+    u.mem_write(box + 0x14, b"".join(struct.pack(">H", c) for c in text))
+    u.mem_write(box + 8, struct.pack(">I", beat))
+
+def walk(region, parts, r21):
+    """Every placing step for one player, as the game would run it, until the game goes on."""
+    steps = []
+    for _ in range(6):
+        o = run_place(region, r21, parts=parts)
+        steps.append((o["tag"], o["y"], o["next"]))
+        r21 = int(o["r21"], 16)
+        if o["next"] != "make another":
+            return steps, r21
+    raise AssertionError("never stops")
+
+print("\nHUD")
 for region in FUNCS:
     for tag in (0, 1, 2):
         o = run_text(region, tag)
         print(f"{region} tag {tag}: fmt={o.get('fmt')!r} text={show(o.get('text')) if 'text' in o else None!r}")
-    print(region, "race:  ", run_place(region, 0), "|", run_place(region, 2))
-    print(region, "battle:", run_place(region, 0x80), "|", run_place(region, 0x82), "|", run_place(region, 0x83))
+    live = run_text(region, 3, frames=3, mailbox=lambda u, b, f: write_box(u, b, score_text("+120"), f + 1))
+    stale = run_text(region, 3, frames=100, mailbox=lambda u, b, f: write_box(u, b, score_text("+120"), 7))
+    empty = run_text(region, 3, frames=2, mailbox=lambda u, b, f: write_box(u, b, [0], f + 1))
+    other = run_text(region, 3, frames=2, screen=1, mailbox=lambda u, b, f: write_box(u, b, score_text("+120"), f + 1))
+    print(f"{region} score live={show(live.get('text'))!r} [{''.join(chr(c) for c in live['text'][4:])}] "
+          f"stale={show(stale.get('text'))!r} empty={show(empty.get('text'))!r} 2nd screen={show(other.get('text'))!r}")
+    for parts in (["speedometer", "mt_meter"], ["ingame_score"], ALL):
+        for r21 in (0, 0x80):
+            steps, end = walk(region, parts, r21)
+            print(f"{region} {'+'.join(p[:5] for p in parts):24s} {'battle' if r21 else 'race  '} {steps} r21 after={hex(end)}")

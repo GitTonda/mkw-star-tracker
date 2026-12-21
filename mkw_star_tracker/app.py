@@ -147,6 +147,8 @@ class App:
         self.overlay = Overlay(session, managed=managed_overlay, master=self.root, cfg=self.cfg,
                                on_quit=self._overlay_menu_quit)
         self.overlay.hide()
+        from .ingame import InGameHud
+        self.ingame = InGameHud(session.dolphin, self.overlay.opts)   # the Shop's "Star Tracker Score" add-on
         m = self.overlay.menu
         m.insert_command(0, label="Open stats window", command=self.show_window)
         m.insert_command(1, label="Customize overlay…", command=lambda: self.show_page("overlay"))
@@ -295,6 +297,11 @@ class App:
         v = self.session.poll()
         now = time.monotonic()
         opts = self.overlay.opts
+        try:
+            self.ingame.model.configure(opts)
+            self.ingame.tick(v, now)
+        except Exception:
+            log.exception("in-game HUD")
         kind_ok = not v.header or bool(opts["show_tt"] if v.tt else opts["show_gp"])
         if v.header:
             self._demo_until = 0.0  # a race started: the real thing
