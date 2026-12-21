@@ -222,6 +222,21 @@ def _gecko_name(line: str) -> str:
     return re.sub(r"\s*\[[^\]]*\]\s*$", "", n).strip()
 
 
+def gecko_code(text: str, name: str) -> list[str]:
+    """The code lines written for one code in [Gecko] (empty when it isn't there)."""
+    rows = text.splitlines()
+    start, end = _section_span(rows, "Gecko")
+    if start is None:
+        return []
+    out, mine = [], False
+    for r in rows[start + 1:end]:
+        if r.strip().startswith("$"):
+            mine = _gecko_name(r) == name
+        elif mine and _CODE_LINE.match(r.strip()):
+            out.append(r.strip().upper())
+    return out
+
+
 def drop_gecko(text: str, name: str) -> str:
     """Take one code out: its block (its $ line and its lines) in [Gecko] and its switch in [Gecko_Enabled].
     Other codes stay as they are."""

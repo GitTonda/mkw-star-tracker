@@ -174,6 +174,21 @@ class GpRestartTest(unittest.TestCase):
         self.assertTrue(next(x for x in patches.status(text, "RMCE01") if x["id"] == "gp_restart")["on"])
 
 
+class RefreshTest(unittest.TestCase):
+    def test_older_codes_are_brought_up_to_date(self):
+        from mkw_star_tracker.dolphincfg import gecko_code, gecko_state, set_gecko
+        old_hud = [ln.replace("000302FF", "000203FF") for ln in patches.hud_code("RMCE01", ["speedometer", "ingame_score", "mt_meter"])]
+        text = set_gecko("", "Star Tracker HUD: speed, mini-turbo, score", "stebler, Star Tracker", old_hud, True)
+        text = set_gecko(text, "Grand Prix Restart", "Star Tracker", ["04000000 00000000"], True)
+        text = set_gecko(text, "No Fog", "x", ["04000000 11111111"], True)   # a Shop code from an older build too
+        new = patches.refresh(text, "RMCE01")
+        self.assertEqual(gecko_state(new)[1], {"Star Tracker HUD: speed, score, mini-turbo", "No Fog", "Grand Prix Restart"})
+        self.assertEqual(gecko_code(new, "Star Tracker HUD: speed, score, mini-turbo"),
+                         patches.hud_code("RMCE01", ["speedometer", "ingame_score", "mt_meter"]))
+        self.assertEqual(gecko_code(new, "Grand Prix Restart"), patches.GP_RESTART["RMCE01"])
+        self.assertEqual(patches.refresh(new, "RMCE01"), new)   # nothing left to change
+
+
 class PackInstallTest(unittest.TestCase):
     def _zip(self, d, names):
         import zipfile

@@ -149,6 +149,7 @@ class App:
         self.overlay.hide()
         from .ingame import InGameHud
         self.ingame = InGameHud(session.dolphin, self.overlay.opts)   # the Shop's "Star Tracker Score" add-on
+        self._refresh_codes()
         m = self.overlay.menu
         m.insert_command(0, label="Open stats window", command=self.show_window)
         m.insert_command(1, label="Customize overlay…", command=lambda: self.show_page("overlay"))
@@ -206,6 +207,24 @@ class App:
         self.overlay.show()
         self.overlay.update(views[i])
         return True
+
+    def _refresh_codes(self) -> None:
+        """Bring the Shop codes in the game's Dolphin settings up to this version, so a fixed code
+        reaches people who switched it on before. Writes nothing when they're already current."""
+        try:
+            from . import dolphincfg, patches
+            paths, game_id, _ = self._dolphin()
+            if paths is None:
+                return
+            ini = paths.game_ini(game_id)
+            if not ini.exists():
+                return
+            old = ini.read_text(encoding="utf-8", errors="replace")
+            if patches.refresh(old, game_id) != old:
+                dolphincfg.apply(paths, game_id, {}, edit=lambda t: patches.refresh(t, game_id))
+                log.info("Shop codes for %s brought up to date", game_id)
+        except Exception:
+            log.exception("refreshing Shop codes")
 
     def _region(self) -> str:
         save = self.saves.save if hasattr(self.saves, "save") else None
@@ -474,6 +493,7 @@ class App:
         if what in ("ms-settings:display-advancedgraphics", "ms-settings:gaming-gamemode") and sys.platform == "win32":
             os.startfile(what)  # noqa: S606 - one of two fixed Windows settings pages
         elif what == "play":
+            self._refresh_codes()
             err = self.launcher.launch(self.cfg, self._region())
             self._push({"kind": "play", "error": err})
         elif what == "data":

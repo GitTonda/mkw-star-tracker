@@ -1931,6 +1931,25 @@ def switch(game_ini_text: str, pid: str, game_id: str, on: bool) -> str:
     return set_gecko(text, _hud_name(parts), "stebler, Star Tracker", hud_code(game_id, parts), True)
 
 
+def refresh(game_ini_text: str, game_id: str) -> str:
+    """The game's settings file with every switched-on Shop code brought up to this version's code (a fix
+    only reaches people when the code itself is rewritten). Codes that are off are left alone."""
+    from .dolphincfg import drop_gecko, gecko_code, gecko_state, set_gecko
+    text = game_ini_text
+    have, enabled = gecko_state(text)
+    for p in PATCHES:
+        code = p["codes"].get(game_id)
+        if code and p["name"] in enabled and gecko_code(text, p["name"]) != [c.upper() for c in code]:
+            text = set_gecko(drop_gecko(text, p["name"]), p["name"], p["author"], code, True)
+    hud = [n for n in enabled if n.startswith(f"{HUD_NAME}: ")]
+    if len(hud) == 1:
+        n = hud[0]
+        parts = [x for x, _, _ in HUD_PARTS if x in _hud_parts({n})]
+        if parts and (n != _hud_name(parts) or gecko_code(text, n) != hud_code(game_id, parts)):
+            text = set_gecko(drop_gecko(text, n), _hud_name(parts), "stebler, Star Tracker", hud_code(game_id, parts), True)
+    return text
+
+
 def code_lines(game_ini_text: str) -> int:
     """How many code lines Dolphin will load for this game: every enabled Gecko code."""
     from .dolphincfg import gecko_lines
