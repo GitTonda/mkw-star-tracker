@@ -78,11 +78,11 @@ class MiniTurboMeterTest(unittest.TestCase):
         self.assertEqual(gecko_state(text), ({name}, {name}))   # one code, not two fighting over the hooks
         self.assertEqual(text.count("C2857CA0"), 1)
         text = patches.switch(text, "ingame_score", "RMCP01", True)
-        name = "Star Tracker HUD: speed, mini-turbo, score"
+        name = "Star Tracker HUD: speed, score, mini-turbo"
         self.assertEqual(gecko_state(text), ({name}, {name}))
         self.assertEqual((st(text)["speedometer"], st(text)["mt_meter"], st(text)["ingame_score"]), (True, True, True))
         text = patches.switch(text, "speedometer", "RMCP01", False)
-        self.assertEqual(gecko_state(text)[1], {"Star Tracker HUD: mini-turbo, score"})
+        self.assertEqual(gecko_state(text)[1], {"Star Tracker HUD: score, mini-turbo"})
         text = patches.switch(text, "ingame_score", "RMCP01", False)
         self.assertEqual(gecko_state(text), ({"Mini-turbo Meter"}, {"Mini-turbo Meter"}))   # alone: its own code
         text = patches.switch(text, "mt_meter", "RMCP01", False)
@@ -143,8 +143,8 @@ class HudCodeTest(unittest.TestCase):
 
     def test_fills_in_the_parts(self):
         for parts, tags, adds in ((["speedometer", "mt_meter"], "0002FFFF", 2), (["ingame_score"], "03FFFFFF", 1),
-                                  (["speedometer", "mt_meter", "ingame_score"], "000203FF", 3),
-                                  (["mt_meter", "ingame_score"], "0203FFFF", 2)):
+                                  (["speedometer", "mt_meter", "ingame_score"], "000302FF", 3),
+                                  (["mt_meter", "ingame_score"], "0302FFFF", 2)):
             code = patches.hud_code("RMCK01", parts)
             words = [w for ln in code for w in ln.split()]
             self.assertIn(tags, words)

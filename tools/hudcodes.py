@@ -182,9 +182,9 @@ def build(region: str) -> list[str]:
 
 SYSTEM_MANAGER = {"RMCP01": 0x80386000, "RMCE01": 0x80381C80, "RMCJ01": 0x80385980, "RMCK01": 0x80374020}
 # How far above the speedometer each number sits, per screen layout (1/1, 1/2, 2/2, 1/4, 2/4, 3/4, 4/4).
-# Positive y is up.
-MT_RAISE = (28, 22, 22, 18, 18, 18, 18)
-SCORE_RAISE = (58, 46, 46, 38, 38, 38, 38)
+# Positive y is up. The parts that are on take the rows from the bottom, in patches.HUD_PARTS order.
+ROW2_RAISE = (28, 22, 22, 18, 18, 18, 18)
+ROW3_RAISE = (58, 46, 46, 38, 38, 38, 38)
 TAGS_PLACEHOLDER = "54414753"   # "TAGS": patches.hud_code puts the tag list here
 MAILBOX_MAGIC = b"STRKHUD1"     # Star Tracker finds the score's text here (see ingame.py)
 
@@ -210,12 +210,7 @@ tables:
     add r8, r6, r7
     lbz r8, 0xa8(r8)             # its tag
     stb r8, 0x81(r20)
-    addi r9, r8, -1              # its table: tag 0 -> 0, 2 -> 1, 3 -> 2
-    cmpwi r9, 0
-    bge have_table
-    li r9, 0
-have_table:
-    mulli r9, r9, 0x38
+    mulli r9, r7, 0x38           # its row: the n-th control on the n-th row up, so they stack with no gaps
     add r3, r6, r9
     add r3, r3, r4
     lhz r4, 0(r3)
@@ -354,14 +349,14 @@ def build_hud(region: str) -> list[str]:
     if cw[:2] != ["7C63F214", "83E1001C"]:
         raise ValueError(f"{region}: unexpected count hook {cw}")
     count = _c2(count[0].split()[0], ["7C63F214"] * 3 + ["83E1001C"])
-    # placing: the speedometer's position table, then the same raised for the mini-turbo and the score
+    # placing: the speedometer's position table, then the same raised one and two rows
     pw = [w for ln in place[1:] for w in ln.split()]
     if pw[3] != "4800003D":   # bl over the 0x38-byte table
         raise ValueError(f"{region}: unexpected place hook")
     table = [h for w in pw[4:18] for h in (w[:4], w[4:])]
     vals = [struct.unpack(">f", bytes.fromhex(h) + b"\0\0")[0] for h in table]
     halves = list(table)
-    for raise_by in (MT_RAISE, SCORE_RAISE):
+    for raise_by in (ROW2_RAISE, ROW3_RAISE):
         raised = list(vals)
         for aspect in (0, 14):
             for k in range(7):
