@@ -155,6 +155,25 @@ class HudCodeTest(unittest.TestCase):
             self.assertEqual([b[:2] for b in gecko_blocks(code)], [b[:2] for b in gecko_blocks(patches.HUD["RMCK01"])])
 
 
+class GpRestartTest(unittest.TestCase):
+    def test_guarded_and_same_shape_on_every_disc(self):
+        shapes = set()
+        for g in GAME_IDS:
+            code = patches.GP_RESTART[g]
+            self.assertTrue(code[0].startswith("20") and code[0].endswith("38600002"), g)   # only if li r3, 2 is there
+            self.assertEqual(code[-1], "E2000001 00000000")
+            self.assertEqual(code[1].split()[1], "38600003")                                 # three buttons
+            self.assertTrue(code[2].split()[1].startswith("48"))                             # b to the TT layout name
+            shapes.add(tuple(ln.split()[0][:2] for ln in code))
+        self.assertEqual(len(shapes), 1)
+
+    def test_in_the_shop(self):
+        p = patches.by_id("gp_restart")
+        self.assertEqual(set(p["codes"]), set(GAME_IDS))
+        text = patches.switch("", "gp_restart", "RMCE01", True)
+        self.assertTrue(next(x for x in patches.status(text, "RMCE01") if x["id"] == "gp_restart")["on"])
+
+
 class PackInstallTest(unittest.TestCase):
     def _zip(self, d, names):
         import zipfile

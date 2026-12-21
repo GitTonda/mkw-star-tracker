@@ -1,0 +1,130 @@
+"""Build the "Restart" in the Grand Prix pause menu Gecko code (patches.GP_RESTART).
+
+In a Grand Prix the pause menu has Continue and Quit. Time Trials has Restart, which reloads the race
+section (RaceMenuPage::onButtonFront, case Restart1). This code:
+
+  1. gives the GP pause page three buttons, Continue, Restart and Quit (getButtonCount returns 3,
+     getButtons returns our own list), laid out from the Time Trial pause layout, which has a Restart
+     button (getResFileName branches to the Time Trial page's own);
+  2. when Restart is chosen in a Grand Prix, puts the menu scenario back to how a cup starts, read from
+     the game at the start of a GP: the cup's first course, race number 0, and for every player
+     points 0, previous points 0, hidden score 0 and starting rank playerCount - index. Then the game's
+     own restart reloads the race, which copies the menu scenario into the race.
+
+US (RMCE01) addresses were found in the game; the other regions are mapped from PAL with MKW-SP's
+address chunks (github.com/mkw-sp/mkw-sp, port.py), and every part only goes in if the GP page's
+getButtonCount still reads "li r3, 2" at the mapped address, so a wrong address changes nothing.
+
+RaceConfig layout (MKW-SP RaceConfig.hh): raceScenario at +0x20, menuScenario at +0xC10; in a scenario
+playerCount +0x4, players +0x8 (0xF0 each: prevScore +0xD8, score +0xDA, hidden score +0xDE,
+rank +0xE0 and +0xE1), courseId +0xB48, gameMode +0xB50 (0 = Grand Prix), cupId +0xB68, raceNumber +0xB6C.
+
+Needs keystone-engine (dev only):  uv run --with keystone-engine python tools/gprestart.py
+"""
+from __future__ import annotations
+
+import re
+import sys
+
+# GP pause page (UI::RaceMenuPage subclass) getResFileName / getButtons / getButtonCount, the Time Trial
+# page's getResFileName, and the "stw r0, 0x1764(r3)" in the Restart case (r3 = RaceConfig).
+ADDR = {
+    "RMCE01": dict(gp_res=0x8060251C, gp_buttons=0x80602528, gp_count=0x80602534, ta_res=0x806025C4, restart=0x808395D8),
+    "RMCP01": dict(gp_res=0x806333D0, gp_buttons=0x806333DC, gp_count=0x806333E8, ta_res=0x80633478, restart=0x8085B068),
+    "RMCJ01": dict(gp_res=0x80632B1C, gp_buttons=0x80632B28, gp_count=0x80632B34, ta_res=0x80632BC4, restart=0x8085A6D4),
+    "RMCK01": dict(gp_res=0x806217C8, gp_buttons=0x806217D4, gp_count=0x806217E0, ta_res=0x80621870, restart=0x80849428),
+}
+# The first course of each cup (course slot ids, cups in menu order).
+FIRST_COURSE = (0x08, 0x00, 0x09, 0x0E, 0x10, 0x1B, 0x15, 0x18)
+
+BUTTONS_ASM = """
+    mflr r12                     # this replaces the whole function: keep the caller's return address
+    bl list_end
+    .long 0, 2, 1                # Continue, Restart, Quit (RaceMenuPage::ButtonId)
+list_end:
+    mflr r3
+    mtlr r12
+    blr
+"""
+
+RESTART_ASM = """
+    stw r0, 0x1764(r3)           # the instruction this replaces (r3 = RaceConfig)
+    lwz r4, 0xb70(r3)            # race scenario game mode
+    cmpwi r4, 0                  # Grand Prix only: other modes restart as before
+    bne end
+    addi r5, r3, 0xc10           # menu scenario
+    lwz r4, 0xb68(r5)            # cup
+    cmplwi r4, 7
+    bgt end
+    bl table_end
+    .long 0x{t0}, 0x{t1}
+table_end:
+    mflr r6
+    lbzx r6, r6, r4
+    stw r6, 0xb48(r5)            # the cup's first course
+    li r6, 0
+    stb r6, 0xb6c(r5)            # race 1
+    lbz r7, 4(r5)                # player count
+    addi r8, r5, 0xe0            # players[0] + 0xD8
+    li r9, 0
+loop:
+    cmpw r9, r7
+    bge end
+    stw r6, 0(r8)                # previous points, points
+    stw r6, 4(r8)                # +0xDC, hidden score
+    subf r10, r9, r7             # starting rank: playerCount - index
+    stb r10, 8(r8)
+    stb r10, 9(r8)
+    sth r6, 10(r8)
+    addi r8, r8, 0xf0
+    addi r9, r9, 1
+    b loop
+end:
+"""
+
+
+def _asm(src: str) -> list[str]:
+    from keystone import KS_ARCH_PPC, KS_MODE_32, KS_MODE_BIG_ENDIAN, Ks
+    src = "\n".join(ln.split("#")[0] for ln in src.splitlines())
+    src = re.sub(r"\br(\d+)\b", r"\1", src)
+    code, _ = Ks(KS_ARCH_PPC, KS_MODE_32 | KS_MODE_BIG_ENDIAN).asm(src, 0)
+    return [bytes(code[i:i + 4]).hex().upper() for i in range(0, len(code), 4)]
+
+
+def _c2(addr: int, words: list[str]) -> list[str]:
+    words = list(words)
+    if len(words) % 2 == 0:
+        words.append("60000000")
+    words.append("00000000")
+    body = [f"{words[i]} {words[i + 1]}" for i in range(0, len(words), 2)]
+    return [f"C2{addr & 0xFFFFFF:06X} {len(body):08X}"] + body
+
+
+def _04(addr: int, word: int) -> str:
+    return f"04{addr & 0xFFFFFF:06X} {word:08X}"
+
+
+def build(region: str) -> list[str]:
+    a = ADDR[region]
+    tab = "".join(f"{c:02X}" for c in FIRST_COURSE)
+    out = [f"20{a['gp_count'] & 0xFFFFFF:06X} 38600002"]               # only if the GP page is where we think
+    out.append(_04(a["gp_count"], 0x38600003))                          # li r3, 3
+    out.append(_04(a["gp_res"], 0x48000000 | ((a["ta_res"] - a["gp_res"]) & 0x3FFFFFC)))   # b TA getResFileName
+    out += _c2(a["gp_buttons"], _asm(BUTTONS_ASM))
+    out += _c2(a["restart"], _asm(RESTART_ASM.format(t0=tab[:8], t1=tab[8:])))
+    out.append("E2000001 00000000")                                     # end if
+    return out
+
+
+def main() -> None:
+    print("GP_RESTART = {")
+    for r in ("RMCP01", "RMCE01", "RMCJ01", "RMCK01"):
+        print(f'    "{r}": [')
+        for ln in build(r):
+            print(f'        "{ln}",')
+        print("    ],")
+    print("}")
+
+
+if __name__ == "__main__":
+    sys.exit(main())
