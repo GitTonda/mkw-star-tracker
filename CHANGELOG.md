@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.13.0
 
 - **3D course map with racing lines.** The Map shows the course in 3D (drag to turn, scroll to zoom), read from your own game disc the first time you open it, with up to three lines on it: your best Time Trial, the fastest staff ghost you've raced and the fastest other ghost (a world record when the game says so). A ghost file only stores button presses, so a ghost's line is recorded the first time you race it in a Time Trial. Works with NKit ISO and RVZ/WIA images; a plain ISO or WBFS is encrypted, and the page asks you to convert it to RVZ in Dolphin. Every Time Trial card has a 3D map button. The 2D map of mistakes is still there under "Mistakes".
 - **Lighter.** The window overlay and the terminal view are gone: your score lives in the game's own race HUD (the Star Tracker Score add-on, switched on the first time you press Play). Star Tracker no longer needs Tk, uses about a fifth less memory, and reads less from the game each update (no more menu or kart reads it only needed for the overlay).
