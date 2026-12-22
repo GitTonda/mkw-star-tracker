@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.14.0
 
 - **A better-looking 3D map.** Lit, shaded course with fog and a floor grid, a checkered finish line read from the course's own data, ramps and jump pads in their own colour, and glowing lines.
 - **Every Time Trial run is kept**, not only your best: your last 20 plus your fastest, each with the race clock along its line and where your mini-turbos fired. Lines from 1.13.0 are moved over (without the clock, so they don't play back).
