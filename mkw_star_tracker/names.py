@@ -27,18 +27,6 @@ VEHICLE_IDS = ["Standard Kart S", "Standard Kart M", "Standard Kart L", "Booster
                "Sneakster", "Spear", "Jet Bubble", "Dolphin Dasher", "Phantom"]
 
 
-def character_name(cid: int) -> str | None:
-    if 0 <= cid < len(CHARACTER_IDS):
-        return CHARACTER_IDS[cid]
-    if 24 <= cid < 48:   # the Miis: small/medium/large, outfit A/B, male/female
-        return "Mii Outfit A" if (cid - 24) // 2 % 2 == 0 else "Mii Outfit B"
-    return None
-
-
-def vehicle_name(vid: int) -> str | None:
-    return VEHICLE_IDS[vid] if 0 <= vid < len(VEHICLE_IDS) else None
-
-
 # SYSCONF IPL.LNG: 0 Japanese, 1 English, 2 German, 3 French, 4 Spanish, 5 Italian, 6 Dutch, ... 9 Korean
 _WII_LANG = {0: "ja", 1: "en", 2: "de", 3: "fr", 4: "es", 5: "it", 6: "nl", 9: "ko"}
 

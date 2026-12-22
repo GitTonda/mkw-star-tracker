@@ -19,9 +19,9 @@ a = Analysis(
     datas=[(str(ROOT / "mkw_star_tracker" / "webui"), "mkw_star_tracker/webui"),
            (str(ROOT / "mkw_star_tracker" / "fonts"), "mkw_star_tracker/fonts")],
     hiddenimports=collect_submodules("mkw_star_tracker"),
-    # Not used on Windows; keep the build small. (Tk's own test/demo files aren't collected anyway.)
-    excludes=["gi", "mkw_star_tracker.webview_gtk", "PIL", "numpy", "unittest", "pydoc", "doctest",
-              "lib2to3", "pdb", "difflib", "tkinter.test", "test", "xmlrpc", "pydoc_data", "distutils",
+    # Not used on Windows; keep the build small. No Tk: the app has no window of its own since 1.13.
+    excludes=["gi", "mkw_star_tracker.webview_gtk", "tkinter", "_tkinter", "PIL",
+              "numpy", "unittest", "pydoc", "doctest", "lib2to3", "pdb", "difflib", "test", "xmlrpc", "pydoc_data", "distutils",
               "setuptools", "pkg_resources", "multiprocessing", "concurrent", "asyncio"],
 )
 pyz = PYZ(a.pure)

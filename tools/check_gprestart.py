@@ -7,7 +7,7 @@ import struct, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from unicorn import Uc, UC_ARCH_PPC, UC_MODE_PPC32, UC_MODE_BIG_ENDIAN, UC_HOOK_CODE
-from unicorn.ppc_const import UC_PPC_REG_PC, UC_PPC_REG_LR, UC_PPC_REG_3, UC_PPC_REG_4, UC_PPC_REG_0, UC_PPC_REG_12, UC_PPC_REG_28
+from unicorn.ppc_const import UC_PPC_REG_LR, UC_PPC_REG_3, UC_PPC_REG_4, UC_PPC_REG_0, UC_PPC_REG_12, UC_PPC_REG_28
 from mkw_star_tracker import patches
 from tests.test_patches import gecko_blocks
 sys.path.insert(0, str(Path(__file__).resolve().parent))

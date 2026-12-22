@@ -28,7 +28,6 @@ SCN_SETTINGS = 0xB48
 P_TYPE = 0x10            # 0 = real local (human)
 P_GP_SCORE = 0xDA        # GP points so far
 P_STAR_RANK_SCORE = 0xDE # hidden score so far (s16)
-P_VEHICLE, P_CHARACTER = 0x08, 0x0C   # RaceConfig::Player (SeekyCt/mkw-structures)
 # RaceConfig::Settings
 S_COURSE, S_CLASS, S_MODE, S_CUP, S_RACE_NUM, S_LAPS, S_FLAGS = 0x00, 0x04, 0x08, 0x20, 0x24, 0x25, 0x28
 MODE_GP, MODE_TT, MODE_GHOST = 0, 2, 5   # RaceConfig mode: Grand Prix, Time Trial, ghost race (Pulsar Identifiers.hpp)
@@ -48,69 +47,14 @@ T_MIN, T_SEC, T_MS, T_ACTIVE = 0x4, 0x6, 0x8, 0xA
 KOM_OBJECTS = 0x20
 KO_SETTINGS = 0x14
 KS_GP_STATS, KS_RACE_STATS = 0x34, 0x38
-GP_START_BOOST, GP_MTS, GP_OFFROAD, GP_WALLS, GP_OBJECTS, GP_OOB, GP_AI_BONUS = 0x0, 0x4, 0x8, 0xC, 0x10, 0x14, 0x18
-RS_ITEM_HITS = 0x08
+# GpStats as updateGpRankScore (US 0x80531DB0) reads it: a flag byte, then counters it reads as 32-bit
+# words but only scores the low 16 bits of (u16 at +6, +0xE, +0x12, +0x16), off-road frames as a whole
+# u32 at +8, and the AI bonus as a u16 at +0x18. RaceStats: item hits, the low 16 bits of the word at +8.
+GP_START_BOOST, GP_MTS, GP_OFFROAD, GP_WALLS, GP_OBJECTS, GP_OOB, GP_AI_BONUS = 0x0, 0x6, 0x8, 0xE, 0x12, 0x16, 0x18
+RS_ITEM_HITS = 0x0A
 # KartObject -> KartPointers (inline) -> KartBody -> VehicleDynamics -> position (vec3 f32)
 # (TASLabz/mkw-scripts: kart_object.py, kart_body.py, vehicle_dynamics.py)
 KO_POINTERS, KP_BODY, KB_DYNAMICS, VD_POSITION = 0x1C, 0x08, 0x90, 0x18
-# KartPointers -> KartMove: drift state (s16) then the two charge counters (u16), one 6-byte read.
-# Charge rules from Kinoko KartMove::calcMtCharge (0x8057EE50) and KartMoveBike::calcMtCharge:
-# every drifting frame +2, +3 more with the stick held into the turn. A kart charges 270 for the
-# blue mini-turbo (state 1 -> 2), then 300 on the second counter for the orange one (2 -> 3).
-# A bike stops at blue: state 2 is final.
-KP_MOVE, KM_DRIFT = 0x28, 0xFC
-KS_IS_BIKE = 0x00   # KartSettings (TASLabz/mkw-scripts kart_settings.py)
-MT_MAX, SMT_MAX = 270, 300
-MT_PER_FRAME = (2, 5)   # without / with the stick held into the turn
-
-
-@dataclass(frozen=True)
-class MiniTurbo:
-    """The drift's mini-turbo charge, for the overlay's meter."""
-    state: int      # 0 not drifting, 1 charging blue, 2 blue ready (karts: charging orange), 3 orange ready
-    bike: bool
-    blue: float     # 0..1 towards the blue mini-turbo
-    orange: float   # 0..1 towards the orange one (karts only)
-
-    @property
-    def drifting(self) -> bool:
-        return 1 <= self.state <= 3
-
-    @property
-    def fill(self) -> float:
-        """How full the meter is, 0..1. A kart's meter is blue then orange, sized by charge."""
-        if self.bike:
-            return self.blue
-        return (self.blue * MT_MAX + self.orange * SMT_MAX) / (MT_MAX + SMT_MAX)
-
-    @property
-    def ready(self) -> str:
-        """The boost a release would give now: "", "blue" or "orange"."""
-        if self.state == 3 and not self.bike:
-            return "orange"
-        return "blue" if self.state >= 2 else ""
-
-    def frames_left(self) -> tuple[int, int]:
-        """Frames to the next colour (fastest with the stick held, slowest without); (0, 0) when done."""
-        if not self.drifting or self.state == 3 or (self.bike and self.state == 2):
-            return 0, 0
-        left = (1 - self.blue) * MT_MAX if self.state == 1 else (1 - self.orange) * SMT_MAX
-        fast, slow = MT_PER_FRAME[1], MT_PER_FRAME[0]
-        return -(-int(left) // fast), -(-int(left) // slow)
-
-
-def mini_turbo(raw: bytes, bike: bool) -> MiniTurbo:
-    """KartMove 0xFC..0x101 (drift state, MT charge, SMT charge) as a MiniTurbo."""
-    state, mt, smt = struct.unpack(">hHH", raw[:6])
-    if not 0 <= state <= 3:
-        state = 0
-    if state == 0:
-        return MiniTurbo(0, bike, 0.0, 0.0)
-    blue = 1.0 if state >= 2 else max(0.0, min(1.0, mt / MT_MAX))
-    orange = 0.0 if bike else (1.0 if state == 3 else max(0.0, min(1.0, smt / SMT_MAX)) if state == 2 else 0.0)
-    return MiniTurbo(state, bike, blue, orange)
-
-
 @dataclass
 class Snapshot:
     game_id: str
@@ -135,13 +79,6 @@ class Snapshot:
     finish_ms: int = 0      # the game's own finish time, once finished
     # In the menus (no race running): what the player is setting up, as far as chosen so far
     in_menu: bool = False
-    menu_mode: int = -1     # MODE_GP, MODE_TT, ...
-    menu_class: int = -1    # 0 50cc .. 2 150cc (menu_mirror for Mirror)
-    menu_mirror: bool = False
-    menu_cup: int = -1
-    menu_course: int = -1
-    menu_character: int = -1
-    menu_vehicle: int = -1
 
 
 class Game:
@@ -164,10 +101,9 @@ class Game:
         self._key = None
         self._chain = None
         self._ticks = 0
-        self._kart_move: tuple[int, bool] | None = None   # (KartMove address, is a bike), from _resolve
 
     def invalidate(self) -> None:
-        self._key = self._chain = self._kart_move = None
+        self._key = self._chain = None
 
     def _resolve(self, gid: str, rc: int):
         d = self.d
@@ -191,25 +127,7 @@ class Game:
             dyn = d.ptr(d.ptr(ko + KO_POINTERS + KP_BODY) + KB_DYNAMICS) + VD_POSITION
         except InvalidPointer:
             dyn = None
-        try:  # so is the mini-turbo meter
-            km = d.ptr(ko + KO_POINTERS + KP_MOVE)
-            bike = gp is not None and d.u32(ks + KS_IS_BIKE) != 0
-            self._kart_move = (km, bike)
-        except InvalidPointer:
-            self._kart_move = None
         return idx, rm, rmp, gp, rs, mp, dyn
-
-    def mini_turbo(self) -> MiniTurbo | None:
-        """The human player's drift charge, one small read. Only between snapshots of a running
-        race (the KartMove found by the last snapshot); None when there's no race or with auto drift,
-        which has no mini-turbos."""
-        if self._kart_move is None or self._chain is None or self.auto_drift:
-            return None
-        km, bike = self._kart_move
-        try:
-            return mini_turbo(self.d.read(km + KM_DRIFT, 6), bike)
-        except InvalidPointer:
-            return None
 
     def _timer_ms(self, addr: int) -> int:
         """A game Timer as milliseconds, or 0 if it isn't readable or not set."""
@@ -238,7 +156,8 @@ class Game:
         rc = d.ptr(RACE_CONFIG[gid])
         if d.u32(RACE_MANAGER[gid]) == 0:   # no race running: the menus
             self.invalidate()
-            return self._menu(snap, rc)
+            snap.in_menu = True
+            return snap
         st = d.read(rc + RC_RACE_SCENARIO + SCN_SETTINGS, 0x2C)
         course, eclass, mode = struct.unpack_from(">III", st, S_COURSE)
         if mode not in (MODE_GP, MODE_TT, MODE_GHOST):
@@ -286,8 +205,9 @@ class Game:
             snap.stats = RaceStats(frames=frames)
             return self._position(snap, dyn)
         g = d.read(gp, 0x1A)
-        mts, offroad, walls, objs, oob = struct.unpack_from(">IIIII", g, GP_MTS)
-        item_hits = struct.unpack_from(">I", d.read(rs + RS_ITEM_HITS, 4), 0)[0]
+        mts, offroad = struct.unpack_from(">HI", g, GP_MTS)
+        walls, objs, oob = (struct.unpack_from(">H", g, o)[0] for o in (GP_WALLS, GP_OBJECTS, GP_OOB))
+        item_hits = struct.unpack_from(">H", d.read(rs + RS_ITEM_HITS, 2), 0)[0]
         snap.stats = RaceStats(
             frames=frames,
             frames_in_first=first,
@@ -303,24 +223,6 @@ class Game:
             auto_drift=self.auto_drift,
         )
         return self._position(snap, dyn)
-
-    def _menu(self, snap: Snapshot, rc: int) -> Snapshot:
-        """The menu scenario: the game fills it in as the player picks mode, class, driver and kart."""
-        d = self.d
-        snap.in_menu = True
-        st = d.read(rc + RC_MENU_SCENARIO + SCN_SETTINGS, 0x2C)
-        course, eclass, mode = struct.unpack_from(">III", st, S_COURSE)
-        snap.menu_mode = mode if mode < 16 else -1
-        snap.menu_class = eclass if eclass < 3 else -1
-        snap.menu_mirror = bool(struct.unpack_from(">I", st, S_FLAGS)[0] & FLAG_MIRROR)
-        cup = struct.unpack_from(">I", st, S_CUP)[0]
-        snap.menu_cup = cup if cup < 8 else -1
-        snap.menu_course = course if course < 32 else -1
-        p = d.read(rc + RC_MENU_SCENARIO + SCN_PLAYERS, 0x10)   # player 1
-        veh, ch = struct.unpack_from(">II", p, P_VEHICLE)
-        snap.menu_vehicle = veh if veh < 36 else -1
-        snap.menu_character = ch if ch < 48 else -1
-        return snap
 
     def _position(self, snap: Snapshot, dyn) -> Snapshot:
         if dyn is not None:

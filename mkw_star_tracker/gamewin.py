@@ -1,11 +1,9 @@
-"""Where Dolphin's game window is: its rectangle on the desktop, whether it's
-fullscreen, and which virtual desktop it's on. The overlay uses this to sit on
-the same monitor and desktop as the game.
+"""Dolphin's windows: their titles (Dolphin puts its CPU and video backend there, which the
+"run it better" page reads) and where the game window is.
 
 Backends, cheapest first: Hyprland (its IPC socket), sway (swaymsg), any X11
-desktop (Xlib through ctypes), Windows (user32). Anything else returns None and
-the overlay falls back to the top of the screen. Called about once a second
-while you race, never from a hot path.
+desktop (Xlib through ctypes), Windows (user32). Anything else finds nothing.
+Called every few seconds, never from a hot path.
 """
 from __future__ import annotations
 
@@ -261,22 +259,6 @@ def find(pid: int | None) -> GameWindow | None:
             return _sway(pid)
         if os.environ.get("DISPLAY") and sys.platform != "darwin":
             return _xlib(pid)
-    except Exception:  # a window system hiccup must never break the overlay
+    except Exception:  # a window system hiccup must never break the app
         return None
     return None
-
-
-def foreground() -> tuple[int, int]:
-    """Windows: (window handle, process id) of the window that has the keyboard, or (0, 0)."""
-    if sys.platform != "win32":
-        return 0, 0
-    import ctypes
-    from ctypes import wintypes
-    u = ctypes.windll.user32
-    u.GetForegroundWindow.restype = wintypes.HWND
-    hwnd = u.GetForegroundWindow()
-    if not hwnd:
-        return 0, 0
-    pid = wintypes.DWORD()
-    u.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
-    return hwnd, pid.value

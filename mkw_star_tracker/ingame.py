@@ -56,20 +56,17 @@ def pack(units: list[int]) -> bytes:
 
 
 class InGameHud:
-    """Feeds the mailbox from the same HudModel as the overlay window."""
+    """Feeds the mailbox from HudModel."""
 
-    def __init__(self, dolphin, opts: dict | None = None) -> None:
+    def __init__(self, dolphin) -> None:
         self.dolphin = dolphin
-        self.model = HudModel(opts)
+        self.model = HudModel()
         self.box: int | None = None
         self._beat = 0
         self._written: bytes | None = None
         self._next_scan = 0.0
         self._pid = None
         self.text = ""   # what we last asked the game to show (for the app and tests)
-
-    def configure(self, opts: dict) -> None:
-        self.model.configure(opts)
 
     def find(self) -> int | None:
         lo, hi = CODE_AREA
@@ -81,7 +78,7 @@ class InGameHud:
         return None if at < 0 or at % 4 else lo + at
 
     def tick(self, v, now: float, text: str | None = None, colour: int | None = None) -> None:
-        """Once per app tick. text/colour override what the overlay model would show (for tests in game)."""
+        """Once per app tick. text/colour override what the model would show (for tests in game)."""
         d = self.dolphin
         if not d.hooked:
             self.box, self._pid = None, None

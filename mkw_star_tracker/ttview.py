@@ -53,7 +53,7 @@ class TTTracker:
         self.pace = PaceTracker()
         self.best_ms: int | None = None   # the save's best when this run started
         self.laps: list[float] = []       # frame at each lap line crossed (interpolated)
-        self.tight_s = TIGHT_S            # overlay option: within this of the target is yellow
+        self.tight_s = TIGHT_S            # within this of the target is yellow
         self.flash = (0, "", "")          # (sequence, text, status): a new sequence is a new flash
         self._seq = 0
         self._prev: tuple[int, float] | None = None
@@ -124,8 +124,8 @@ class TTTracker:
                     OK if slack >= self.tight_s else WARN if slack > -self.tight_s else BEHIND)
 
 
-def build(s: Snapshot, t: TTTracker, source: str = "") -> View:
-    v = View(source=source, tt=True)
+def build(s: Snapshot, t: TTTracker) -> View:
+    v = View(tt=True)
     name = course_name(s.course_id)
     v.header = f"Time Trial, {name}"
     v.course, v.course_id, v.race = name, s.course_id, 1

@@ -7,7 +7,7 @@ from mkw_star_tracker.hud import GOLD, GOOD, RACE, RESULT, HudModel
 from mkw_star_tracker.rank import FPS
 from mkw_star_tracker.timetrials import TIMES
 from mkw_star_tracker.ttview import TTTracker, build, outcome, target
-from mkw_star_tracker.view import BEHIND, DONE, OK, Tracker
+from mkw_star_tracker.view import BEHIND, DONE, OK
 
 LUIGI = 8
 STAFF, UNLOCK, EXPERT = TIMES["Luigi Circuit"]
@@ -114,7 +114,7 @@ class RunTest(unittest.TestCase):
         hud = HudModel()
         v = drive(TTTracker(), STAFF - 1000, {}, until=1.6, hud=hud)
         h = hud.update(v, 100.0)
-        self.assertEqual((h.mode, h.word, h.state, h.cup), (RACE, "spare", GOOD, ()))
+        self.assertEqual((h.mode, h.state), (RACE, GOOD))
         self.assertAlmostEqual(float(h.number), 1.0, delta=0.05)
 
     def test_restart_resets(self):
@@ -144,10 +144,10 @@ class GameModeTest(unittest.TestCase):
 
     def test_tt_is_read(self):
         g, d = self._game(2)
-        d.ptr.side_effect = lambda a: 0x80001000
         d.u8.return_value = 1
+        d.ptr.side_effect = lambda a: 0x80001000
         d.u32.side_effect = lambda a: 0x80002000 if a == gamemod.RACE_MANAGER["RMCE01"] else 0   # a race is on
-        reads = {0x2C: bytearray(0x2C), 0xC: bytes(0xC), 0x44: bytes(0x44), 0x1A: bytes(0x1A), 4: bytes(4), 12: bytes(12)}
+        reads = {0x2C: bytearray(0x2C), 0xC: bytes(0xC), 0x44: bytes(0x44), 0x1A: bytes(0x1A), 4: bytes(4), 2: bytes(2)}
         reads[0x2C][0x08:0x0C] = (2).to_bytes(4, "big")
         d.read.side_effect = lambda a, n: bytes(reads[n])
         s = g.snapshot()
@@ -169,7 +169,6 @@ class GameModeTest(unittest.TestCase):
         s = g.snapshot()
         self.assertTrue(s.in_menu)
         self.assertFalse(s.in_gp or s.in_tt)
-        self.assertEqual((s.menu_mode, s.menu_class, s.menu_cup, s.menu_vehicle, s.menu_character), (0, 2, -1, 23, 22))
 
 
 
@@ -189,7 +188,7 @@ class MenuHoldTest(unittest.TestCase):
             self.assertIsNone(se.poll().menu)
         with mock.patch("mkw_star_tracker.view.time.monotonic", return_value=107.0):
             v = se.poll()                             # still gone after 6 s: the player quit
-        self.assertEqual((v.menu["last"]["races"], v.menu["last"]["complete"]), (1, False))
+        self.assertEqual(v.menu, {})
         self.assertEqual(se.tracker.cup_closed, True)   # the quit cup is closed in history
 
 

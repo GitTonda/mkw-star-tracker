@@ -133,7 +133,7 @@ def _write_desktop(exec_line: str, workdir: Path | None) -> Path:
         "Type=Application\n"
         f"Name={APP_NAME}\n"
         "GenericName=Mario Kart Wii 3-star tracker\n"
-        "Comment=Hidden star-rank score overlay and race history for Mario Kart Wii in Dolphin\n"
+        "Comment=Hidden star-rank score and race history for Mario Kart Wii in Dolphin\n"
         f"Exec={exec_field}\n"
         + (f"Path={workdir}\n" if workdir else "")
         + f"Icon={APP_ID}\n"

@@ -93,11 +93,8 @@ class DolphinBase:
         raise InvalidPointer(addr)
 
     def u8(self, a: int) -> int: return self.read(a, 1)[0]
-    def s8(self, a: int) -> int: return struct.unpack(">b", self.read(a, 1))[0]
     def u16(self, a: int) -> int: return struct.unpack(">H", self.read(a, 2))[0]
-    def s16(self, a: int) -> int: return struct.unpack(">h", self.read(a, 2))[0]
     def u32(self, a: int) -> int: return struct.unpack(">I", self.read(a, 4))[0]
-    def f32(self, a: int) -> float: return struct.unpack(">f", self.read(a, 4))[0]
 
     def ptr(self, a: int) -> int:
         p = self.u32(a)

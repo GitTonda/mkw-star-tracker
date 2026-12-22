@@ -188,8 +188,6 @@ class Launcher:
         if not st["ready"]:
             return st["error"]
         args = [*st["cmd"], "-b", "-e", st["path"]]
-        if sys.platform == "win32":   # exclusive fullscreen hides every other window, the overlay too
-            args[-2:-2] = ["-C", "Graphics.Settings.BorderlessFullscreen=True"]   # Dolphin calls GFX.ini "Graphics"
         kw: dict = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
         if sys.platform == "win32":
             kw["creationflags"] = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
