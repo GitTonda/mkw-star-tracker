@@ -899,6 +899,7 @@ class App:
         gp = bool(v.header) and not v.tt
         self._remember_dolphin()
         play = {k: v_ for k, v_ in self.launcher.state(self.cfg, save.region if save else "").items() if k != "cmd"}
+        self.bridge.disc_path = play.get("path", "")   # the 3D map reads course meshes from it
         state = {
             "play": play,
             "dolphin": "racing" if gp else ("connected" if d.hooked else "waiting"),

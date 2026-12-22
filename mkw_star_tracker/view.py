@@ -395,6 +395,8 @@ class Session:
         self.speeds: list[tuple] = []  # finished races: (course_id, race_number, Speed), drained by the app
         from . import ttview
         self.tt = ttview.TTTracker()
+        from .ttlines import LineRecorder
+        self.tt_lines = LineRecorder()   # racing lines for the 3D map
         self.tt_best: dict[int, int] = {}  # course id -> best Time Trial ms from the save, set by the app
         self._in_menu = False
         self._menu_since: float | None = None
@@ -421,6 +423,13 @@ class Session:
             if snap.in_tt:  # Time Trials leave the Grand Prix cup alone
                 from . import ttview
                 self.tt.update(snap, self.tt_best)
+                lines = self.tt_lines.update(snap)
+                if lines and self.recorder is not None:
+                    try:
+                        self.recorder.handle([("tt_line", *ln) for ln in lines], snap.game_id)
+                    except Exception as e:  # history must never break the live view
+                        self.history_error = f"{type(e).__name__}: {e}"
+                        _log.exception("could not save a racing line")
                 return ttview.build(snap, self.tt)
             self.tracker.update(snap)
             self._measure(snap)

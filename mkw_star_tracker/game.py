@@ -26,6 +26,11 @@ SCN_PLAYERS, SCN_PLAYER_SIZE = 0x08, 0xF0
 SCN_SETTINGS = 0xB48
 # RaceConfig::Player
 P_TYPE = 0x10            # 0 = real local (human)
+P_TYPE_GHOST = 3         # PlayerType: 0 real local, 1 CPU, 3 ghost, 4 online, 5 none (SeekyCt/mkw-structures racedata.h)
+# RaceConfig ends with two RKG ghost buffers after its three scenarios (0x20 + 3 * 0xBF0): the
+# ghosts a Time Trial races against. Each starts with an RKG header ("RKGD"; mkwiiki RKG_(File_Format)).
+RC_GHOSTS, RKG_SIZE = 0x23F0, 0x2800
+RKG_TIME, RKG_TYPE = 0x04, 0x0C   # finish time m7 s7 ms10 (3 bytes); ghost type = low 7 bits of a u16 at 0x0C, >> 2
 P_GP_SCORE = 0xDA        # GP points so far
 P_STAR_RANK_SCORE = 0xDE # hidden score so far (s16)
 # RaceConfig::Settings
@@ -77,6 +82,10 @@ class Snapshot:
     stats: RaceStats = field(default_factory=RaceStats)
     pos: tuple[float, float, float] | None = None  # the kart in course space (x, y up, z), when readable
     finish_ms: int = 0      # the game's own finish time, once finished
+    # Time Trials against a ghost: where the ghost's kart is, and what the ghost is (from its RKG header)
+    ghost_pos: tuple[float, float, float] | None = None
+    ghost_type: int = 0     # RKG ghost type: 0x25 staff, 0x26 expert staff, 1 your best, 2 world record, ...; 0 unknown
+    ghost_ms: int = 0       # the ghost's finish time from its header
     # In the menus (no race running): what the player is setting up, as far as chosen so far
     in_menu: bool = False
 
@@ -100,20 +109,22 @@ class Game:
         self._pid = None
         self._key = None
         self._chain = None
+        self._ghost = None   # (position address, RKG type, RKG finish ms) of the ghost kart, in a Time Trial
         self._ticks = 0
 
     def invalidate(self) -> None:
-        self._key = self._chain = None
+        self._key = self._chain = self._ghost = None
 
     def _resolve(self, gid: str, rc: int):
         d = self.d
         race = rc + RC_RACE_SCENARIO
         count = min(d.u8(race + SCN_PLAYER_COUNT), 12)
-        idx = 0
-        for i in range(count):  # human = first "real local" player
-            if d.u32(race + SCN_PLAYERS + i * SCN_PLAYER_SIZE + P_TYPE) == 0:
-                idx = i
-                break
+        idx, ghost = 0, None
+        types = [d.u32(race + SCN_PLAYERS + i * SCN_PLAYER_SIZE + P_TYPE) for i in range(count)]
+        if 0 in types:   # human = first "real local" player
+            idx = types.index(0)
+        if P_TYPE_GHOST in types:
+            ghost = types.index(P_TYPE_GHOST)
         rm = d.ptr(RACE_MANAGER[gid])
         rmp = d.ptr(d.ptr(rm + RM_PLAYERS) + idx * 4)
         ko = d.ptr(d.ptr(d.ptr(KART_OBJ_MGR[gid]) + KOM_OBJECTS) + idx * 4)
@@ -127,7 +138,29 @@ class Game:
             dyn = d.ptr(d.ptr(ko + KO_POINTERS + KP_BODY) + KB_DYNAMICS) + VD_POSITION
         except InvalidPointer:
             dyn = None
+        self._ghost = None
+        if ghost is not None:
+            try:
+                gko = d.ptr(d.ptr(d.ptr(KART_OBJ_MGR[gid]) + KOM_OBJECTS) + ghost * 4)
+                gdyn = d.ptr(d.ptr(gko + KO_POINTERS + KP_BODY) + KB_DYNAMICS) + VD_POSITION
+                self._ghost = (gdyn, *self._rkg_header(rc))
+            except InvalidPointer:
+                pass
         return idx, rm, rmp, gp, rs, mp, dyn
+
+    def _rkg_header(self, rc: int) -> tuple[int, int]:
+        """(ghost type, finish ms) of the ghost being raced: the first RKG buffer that isn't
+        your own best, else the first one; (0, 0) if neither holds a ghost."""
+        found = []
+        for k in range(2):
+            try:
+                h = self.d.read(rc + RC_GHOSTS + k * RKG_SIZE, 0x10)
+            except InvalidPointer:
+                continue
+            if h[:4] == b"RKGD":
+                found.append(parse_rkg_header(h))
+        found.sort(key=lambda t: t[0] == 1)
+        return found[0] if found else (0, 0)
 
     def _timer_ms(self, addr: int) -> int:
         """A game Timer as milliseconds, or 0 if it isn't readable or not set."""
@@ -226,7 +259,25 @@ class Game:
 
     def _position(self, snap: Snapshot, dyn) -> Snapshot:
         if dyn is not None:
-            x, y, z = struct.unpack(">fff", self.d.read(dyn, 12))
-            if all(abs(v) < 1e6 for v in (x, y, z)) and (x or z):  # NaN fails this too
-                snap.pos = (x, y, z)
+            snap.pos = self._vec(dyn)
+        if snap.in_tt and self._ghost is not None:
+            gdyn, snap.ghost_type, snap.ghost_ms = self._ghost
+            try:
+                snap.ghost_pos = self._vec(gdyn)
+            except InvalidPointer:
+                pass
         return snap
+
+    def _vec(self, addr: int):
+        x, y, z = struct.unpack(">fff", self.d.read(addr, 12))
+        if all(abs(v) < 1e6 for v in (x, y, z)) and (x or z):  # NaN fails this too
+            return (x, y, z)
+        return None
+
+
+def parse_rkg_header(h: bytes) -> tuple[int, int]:
+    """(ghost type, finish time ms) from the first 0x10 bytes of an RKG ghost."""
+    t = int.from_bytes(h[RKG_TIME:RKG_TIME + 3], "big")
+    m, s, ms = t >> 17, (t >> 10) & 0x7F, t & 0x3FF
+    kind = (struct.unpack_from(">H", h, RKG_TYPE)[0] >> 2) & 0x7F
+    return kind, ((m * 60 + s) * 1000 + ms if s < 60 and ms < 1000 else 0)

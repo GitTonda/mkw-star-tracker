@@ -649,6 +649,17 @@ dialog.side[open] { animation: sideIn 420ms var(--out) }
 @media (max-width: 760px) { .mapgrid { grid-template-columns: 1fr } }
 .map { background: var(--plate-2); display: flex; flex-direction: column; gap: 8px; padding: 10px }
 .map > svg { width: 100%; height: auto; max-height: 60vh }
+.map3d { position: relative; background: radial-gradient(120% 90% at 50% 30%, var(--plate-2), var(--bg)); height: min(62vh, 560px); min-height: 280px }
+.map3d canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab }
+.map3d canvas:active { cursor: grabbing }
+.map3d canvas:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px }
+.map3d .reset { position: absolute; right: 10px; top: 10px }
+.map3d .msg { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; color: var(--ink-2) }
+.ttc .tt3d { align-self: flex-start; border: 0; background: var(--plate-2); color: var(--ink-2); font: italic 700 12px/1 var(--cond); text-transform: uppercase; letter-spacing: .1em; padding: 6px 10px; clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); transition: color var(--t1), background var(--t1) }
+.ttc .tt3d:hover, .ttc .tt3d:focus-visible { background: var(--ink); color: var(--bg) }
+.lines3d { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13.5px; color: var(--ink-2) }
+.lines3d span { display: flex; align-items: center; gap: 7px }
+.lines3d i { width: 18px; height: 4px; display: inline-block; transform: skewX(-20deg) }
 .map .legend svg { width: 14px; height: 14px }
 .map .line { fill: none; stroke: var(--line); stroke-linejoin: round }
 .map .line.top { stroke: var(--ink) }
@@ -723,6 +734,7 @@ dialog.side[open] { animation: sideIn 420ms var(--out) }
 <div class="flag" id="flag" aria-hidden="true"><div class="band"></div><div class="title" id="flagTitle"></div></div>
 
 <script src="/art.js"></script>
+<script src="/map3d.js"></script>
 <script>
 "use strict";
 const A = window.StarArt;
@@ -1158,7 +1170,7 @@ function renderTT() {
       return `<div class="ttc ${done ? "done" : ""} ${r.ms ? "has" : "none"}" id="ttc${r.course_id}" data-in style="--i:${i++ % 12}" title="${esc(r.marks.map(m => `${m.name} ${m.time}`).join("\n"))}"><div class="tmap" aria-hidden="true">${trackFor(r.course_id, {thin: 0.03, empty: ""})}</div><h4>${done ? '<span class="star" aria-hidden="true">★</span>' : ""}${esc(courseName(r.course_id))}</h4>
         <div class="tm num ${r.ms ? "" : "none"}">${r.ms ? esc(r.time) : "No time"}</div>
         <div class="ladder" role="img" aria-label="${r.level} of 3 targets beaten">${r.marks.map((m, k) => `<i class="${k < r.level ? "on" : k === r.level && r.ms ? "nx" : ""}" style="--d:${k + r.course_id}"></i>`).join("")}</div>
-        <div class="gap">${gap}</div></div>`;
+        <div class="gap">${gap}</div><button class="tt3d" data-map="${r.course_id}" aria-label="3D map of ${esc(courseName(r.course_id))}">3D map</button></div>`;
     };
     const cupRow = c => { const all = CUP_COURSES[c].every(cid => T.rows[cid].level === 3);
       return `<div class="ttcup ${all ? "done" : ""}" style="${cupVar(c)}">${A.cupIcon(c).replace("<svg", `<svg style="width:24px;height:24px;color:${CUP_C[c]};flex:none"`)}<h3>${esc(CUPS[c])}</h3>${all ? `<span class="rk g three" style="cursor:var(--cur)">★</span>` : ""}</div>
@@ -1631,7 +1643,9 @@ async function copyDiagnostics() {
 
 // ---------- course map ----------
 const MAP_KINDS = ["wall", "hit", "fall", "offroad", "first"];
-let mapReq = null, mapData = null, mapHistKey = "";
+let mapReq = null, mapData = null, mapHistKey = "", mapView = "3d", map3d = null;
+const meshes = {};   // course id -> mesh from /api/mesh (or {error}), fetched once
+const LINE_C = {you: "#F2C94C", staff: "#5AB4FF", expert: "#B48CFF", wr: "#FF5A8C", ghost: "#2FBF9B"};
 function mapMark(kind, x, y, r, d = 0) {
   const st = `style="--d:${d}"`;
   if (kind === "wall") return `<rect class="ev k-wall" ${st} x="${x - r}" y="${y - r}" width="${2 * r}" height="${2 * r}"/>`;
@@ -1644,6 +1658,7 @@ function openMap(course, mirror) {
   mapReq = {course, mirror: !!mirror, range: mapReq && mapReq.course === course ? mapReq.range : 30};
   mapData = null; renderMap(); $("mapDlg").showModal(); requestMap();
 }
+$("mapDlg").addEventListener("close", () => { if (map3d && !$("mapDlg").open) { map3d.destroy(); map3d = null; } });
 async function requestMap() {
   if (!mapReq) return;
   await fetch("/api/map", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(mapReq)}).catch(() => {});
@@ -1660,9 +1675,12 @@ function renderMap() {
   const c = (S.courses || []).find(k => k.course_id === req.course) || {};
   const name = m ? m.course : (c.course || "Course");
   const seg = [[1, "Last race"], [10, "Last 10"], [30, "All"]].map(([n, l]) => `<button data-map-range="${n}" aria-pressed="${req.range === n}">${l}</button>`).join("");
+  const views = [["3d", "3D lines"], ["2d", "Mistakes"]].map(([v, l]) => `<button data-map-view="${v}" aria-pressed="${mapView === v}">${l}</button>`).join("");
   let html = `<div class="head"><h2 id="mapTitle">${esc(name)}${req.mirror ? " (Mirror)" : ""}</h2>${CLOSE}</div>
-    <div class="row"><div class="filters" role="group" aria-label="Races">${seg}</div>${c.mapped_mirror ? `<button class="btn ghost" data-map-mirror>${req.mirror ? "Normal" : "Mirror"}</button>` : ""}</div>`;
+    <div class="row"><div class="filters" role="group" aria-label="View">${views}</div>${mapView === "2d" ? `<div class="filters" role="group" aria-label="Races">${seg}</div>` : ""}${c.mapped_mirror ? `<button class="btn ghost" data-map-mirror>${req.mirror ? "Normal" : "Mirror"}</button>` : ""}</div>`;
+  if (map3d) { map3d.destroy(); map3d = null; }
   if (!m) { body.innerHTML = html + `<p class="note">Loading the map…</p>`; return; }
+  if (mapView === "3d") { render3d(body, html, m, req); return; }
   if (!m.races) { body.innerHTML = html + `<div class="empty"><b>No map for this course yet</b><span>Every race you finish here from now on adds to it: your driving line becomes the track, and each wall, obstacle, fall and trip off-road is marked where it happened.</span></div>`; return; }
   const [x0, z0, x1, z1] = m.bounds, span = Math.max(x1 - x0, z1 - z0, 1), pad = span * .06, sc = 1000 / (span + 2 * pad);
   const P = (x, z) => [+((x - x0 + pad) * sc).toFixed(1), +((z - z0 + pad) * sc).toFixed(1)];
@@ -1686,6 +1704,28 @@ function renderMap() {
       <p class="note" style="margin-top:10px">The line is your latest race on this course; the gold dot is where it started.</p></div></div>`;
   const line = body.querySelector(".trk-line");
   if (line && !RM) { const len = line.getTotalLength(); line.style.setProperty("--len", len); line.classList.add("draw"); requestAnimationFrame(() => requestAnimationFrame(() => line.classList.remove("draw"))); }
+}
+function render3d(body, html, m, req) {
+  const mesh = meshes[req.course], lines = m.lines || [];
+  const legend = lines.length ? lines.map(ln => `<span><i style="background:${LINE_C[ln.kind]}"></i>${esc(ln.label)} <b class="num">${clockMs(ln.ms)}</b></span>`).join("")
+    : `<span>No racing lines yet.</span>`;
+  const msg = !mesh ? "Reading the course from your disc…" : mesh.error ? esc(mesh.error) : "";
+  body.innerHTML = html + `<div class="map3d">${msg ? `<div class="msg">${msg}</div>` : `<canvas tabindex="0" aria-label="3D map of ${esc(m.course)}: drag to turn, right-drag to move, scroll to zoom; arrow keys and + and - work too"></canvas><button class="btn ghost reset" data-map-reset>Reset view</button>`}</div>
+    <div class="lines3d" aria-label="Racing lines">${legend}</div>
+    <p class="note">Lines are recorded in Time Trials: your own run, and the ghost you race against (a staff ghost, or any ghost you've loaded). A ghost file only holds button presses, so its line appears after you race it once.</p>`;
+  if (!mesh) { loadMesh(req.course); return; }
+  if (mesh.error) return;
+  const cv = body.querySelector(".map3d canvas");
+  map3d = window.Map3D && Map3D.mount(cv, mesh, lines.map(ln => ({color: LINE_C[ln.kind], path: ln.path})), {mirror: req.mirror});
+  if (!map3d) body.querySelector(".map3d").innerHTML = `<div class="msg">This window can't draw 3D (WebGL is off).</div>`;
+}
+async function loadMesh(course) {
+  if (meshes[course] !== undefined) return;
+  meshes[course] = null;
+  try { meshes[course] = await (await fetch(`/api/mesh?course=${course}`, {cache: "no-store"})).json(); }
+  catch (e) { meshes[course] = {error: "Couldn't load the course."}; }
+  if (meshes[course].error) setTimeout(() => { if (meshes[course] && meshes[course].error) delete meshes[course]; }, 30000);   // try again later
+  if (mapReq && mapReq.course === course && $("mapDlg").open) renderMap();
 }
 document.addEventListener("mouseover", e => {
   const el = e.target.closest && e.target.closest("#mapBody [data-spot]");
@@ -1714,6 +1754,8 @@ document.addEventListener("click", e => {
   if (t.id === "quitBtn") { post("quit", {}); $("main").innerHTML = '<section><h1>Star Tracker has quit</h1><p class="lede">You can close this tab.</p></section>'; return; }
   if (t.id === "settingsBtn") { openSettings(); return; }
   if (t.dataset.map !== undefined) { openMap(Number(t.dataset.map), t.dataset.mirror === "1"); return; }
+  if (t.dataset.mapView) { mapView = t.dataset.mapView; renderMap(); return; }
+  if (t.dataset.mapReset !== undefined) { if (map3d) map3d.reset(); return; }
   if (t.dataset.mapRange) { mapReq.range = Number(t.dataset.mapRange); mapData = null; renderMap(); requestMap(); return; }
   if (t.dataset.mapMirror !== undefined) { mapReq.mirror = !mapReq.mirror; mapData = null; renderMap(); requestMap(); return; }
   if (t.dataset.close !== undefined) { if (t.dataset.upd) post("update", {action: t.dataset.upd}); t.closest("dialog").close(); return; }

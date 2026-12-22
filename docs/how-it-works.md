@@ -94,6 +94,10 @@ While you race, the app also reads the kart's position (KartObject → KartBody 
 
 A course's map is drawn top-down from the game's x and z coordinates. The line is your latest race there, so no game art is used. Mistakes within about 1,500 units of each other (roughly a corner) from up to your last 30 races are grouped into hot spots, ranked by points lost. 50cc, 100cc and 150cc share a map; Mirror has its own.
 
+**3D map.** The course itself comes from your own disc, never from the app: `disc.py` opens the image Dolphin's game list points at (read-only) and `course3d.py` takes `Race/Course/<name>.szs` (Yaz0 → U8 archive → `course.kcl`) and turns the collision prisms into triangles, coloured by surface (road, off-road, boost, wall; invisible walls and triggers left out). Formats from mkwiiki.org (formerly wiki.tockdom.com) and Dolphin's `docs/WiaAndRvz.md`. Only images that keep the game data decrypted can be read without Nintendo's keys, which the app doesn't ship: NKit ISO and RVZ/WIA (Zstandard chunks, Dolphin's default, need Python 3.14); the tools also take an extracted folder (`files/Race/Course`). The mesh is quantised to 16 bits and cached in `courses/` in the data folder, so the disc is read once per course (about a second). `/api/mesh?course=N` serves it; `webui/map3d.js` draws it with plain WebGL (no library). `tools/check_course3d.py` decodes all 32 courses and checks that your recorded lines fall on them.
+
+The lines on it come from Time Trials (`ttlines.py`, table `tt_lines`: the fastest run of each kind per course). An RKG ghost holds only controller inputs (0x88-byte header, then inputs), so a line can't be read from a ghost file without the game's physics. Instead the app reads the ghost's kart while you race it: the racer whose RaceConfig player type is 3, through the same KartObject chain as yours. What the ghost is comes from the RKG headers the game keeps after RaceConfig's three scenarios (RaceConfig + 0x23F0, two 0x2800-byte buffers): type 0x25 staff, 0x26 expert staff, 2 world record, 1 your best; otherwise its finish time is matched against the staff times. The line is saved when you finish, and again at the next run if the ghost drove on further. The map shows your best, the fastest staff ghost and the fastest other ghost. `tools/check_ghost.py` prints all of this live.
+
 ## Permissions
 - **Linux**: it reads through Dolphin's own shared-memory file descriptor, so it runs as your normal user. Only if that fails does it fall back to `/proc/<pid>/mem`, which needs `sudo sysctl kernel.yama.ptrace_scope=0` or `sudo`.
 - **Windows**: none, as long as Dolphin and the tracker run as the same user.
@@ -116,7 +120,9 @@ mkw_star_tracker/
   savefile.py          rksys.dat reader: licenses, cup ranks, time trials
   history.py           SQLite history + Recorder
   app.py               app shell: main loop, snapshot for the page, commands
-  web.py, webui/       local server (also /api/upload/<kind>) + the stats page (HTML/CSS/JS), art.js track maps and cup icons
+  web.py, webui/       local server (also /api/upload/<kind>, /api/mesh) + the stats page (HTML/CSS/JS), art.js track maps and cup icons, map3d.js 3D course map
+  disc.py, course3d.py read course meshes from your own disc image (NKit, RVZ/WIA, folder)
+  ttlines.py           Time Trial racing lines: yours and the ghost's
   fonts/               Barlow fonts (bundled, used by the web page only)
   coach.py             next target + milestones
   webview_gtk.py       native window for the page (WebKitGTK)
