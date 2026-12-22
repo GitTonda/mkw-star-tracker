@@ -213,7 +213,8 @@ def undo() -> str | None:
 
 # ---------- history: merge, never replace ----------
 def merge_history(history, incoming: bytes) -> int:
-    """Add the other PC's cups, races, maps and speeds that this one doesn't have. Returns races added."""
+    """Add the other PC's cups, races, maps, racing lines and speeds that this one doesn't have.
+    Returns races added."""
     with tempfile.TemporaryDirectory() as t:
         p = Path(t) / "in.db"
         p.write_bytes(incoming)
@@ -258,6 +259,13 @@ def _merge(src, db) -> int:
                        "finished_at, path, events) VALUES (?,?,?,?,?,?,?,?)",
                        (new, r["race_number"], r["course"], r["engine_class"], r["mirror"], r["finished_at"],
                         r["path"], r["events"]))
+    for r in src.execute("SELECT * FROM tt_lines") if "tt_lines" in tables else []:   # 3D map: faster wins
+        have = db.execute("SELECT finish_ms, path FROM tt_lines WHERE course = ? AND mirror = ? AND kind = ?",
+                          (r["course"], r["mirror"], r["kind"])).fetchone()
+        if have is None or r["finish_ms"] < have[0] or (
+                r["finish_ms"] == have[0] and len(json.loads(r["path"])) > len(json.loads(have[1]))):
+            db.execute("INSERT OR REPLACE INTO tt_lines VALUES (?,?,?,?,?,?)",
+                       (r["course"], r["mirror"], r["kind"], r["finish_ms"], r["recorded_at"], r["path"]))
     if "race_speed" in tables:
         for r in src.execute("SELECT * FROM race_speed"):
             if not db.execute("SELECT 1 FROM race_speed WHERE finished_at = ?", (r["finished_at"],)).fetchone():

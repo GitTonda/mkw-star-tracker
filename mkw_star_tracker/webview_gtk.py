@@ -30,6 +30,7 @@ def main(url: str) -> int:
         win.set_default_size(1120, 900)
         win.set_icon_name("mkw-star-tracker")
         view = WebKit.WebView()
+        view.get_settings().set_enable_webgl(True)   # the 3D course map
         bg = Gdk.RGBA()
         bg.parse("#11140F")
         view.set_background_color(bg)

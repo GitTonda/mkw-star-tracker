@@ -58,39 +58,25 @@ PY="$(command -v python3 || true)"
 
 # ---- system packages ----
 has() { "$PY" -c "$1" >/dev/null 2>&1; }
-need_tk=0; need_web=0
-has 'import tkinter' || need_tk=1
+need_web=0
 has 'import gi; gi.require_version("Gtk", "4.0"); gi.require_version("WebKit", "6.0"); from gi.repository import WebKit' || need_web=1
 
-if [ $((need_tk + need_web)) -gt 0 ]; then
-    pkgs=""; cmd=""
-    if command -v pacman >/dev/null 2>&1; then
-        [ $need_tk = 1 ] && pkgs="$pkgs tk";
-        [ $need_web = 1 ] && pkgs="$pkgs webkitgtk-6.0 python-gobject"; cmd="sudo pacman -S --needed$pkgs"
-    elif command -v apt-get >/dev/null 2>&1; then
-        [ $need_tk = 1 ] && pkgs="$pkgs python3-tk";
-        [ $need_web = 1 ] && pkgs="$pkgs gir1.2-webkit-6.0 python3-gi"; cmd="sudo apt-get install -y$pkgs"
-    elif command -v dnf >/dev/null 2>&1; then
-        [ $need_tk = 1 ] && pkgs="$pkgs python3-tkinter";
-        [ $need_web = 1 ] && pkgs="$pkgs webkitgtk6.0 python3-gobject"; cmd="sudo dnf install -y$pkgs"
-    elif command -v zypper >/dev/null 2>&1; then
-        [ $need_tk = 1 ] && pkgs="$pkgs python3-tk";
-        [ $need_web = 1 ] && pkgs="$pkgs typelib-1_0-WebKit-6_0 python3-gobject"; cmd="sudo zypper install -y$pkgs"
+if [ $need_web = 1 ]; then
+    cmd=""
+    if command -v pacman >/dev/null 2>&1; then cmd="sudo pacman -S --needed webkitgtk-6.0 python-gobject"
+    elif command -v apt-get >/dev/null 2>&1; then cmd="sudo apt-get install -y gir1.2-webkit-6.0 python3-gi"
+    elif command -v dnf >/dev/null 2>&1; then cmd="sudo dnf install -y webkitgtk6.0 python3-gobject"
+    elif command -v zypper >/dev/null 2>&1; then cmd="sudo zypper install -y typelib-1_0-WebKit-6_0 python3-gobject"
     fi
     say ""
-    say "A few system packages would make Star Tracker work best:"
-    [ $need_tk = 1 ] && say "  - Tk: needed for the race overlay"
-    [ $need_web = 1 ] && say "  - WebKitGTK: shows the stats in their own window (optional; otherwise your browser is used)"
+    say "Optional: WebKitGTK shows the stats in their own window (otherwise your browser is used)."
     if [ -n "$cmd" ]; then
-        say "This installs them:"
+        say "This installs it:"
         say "  $cmd"
         if ask "Run it now?"; then
             sh -c "$cmd" < /dev/tty || say "That didn't finish. Star Tracker will still install; you can run the command later."
         fi
-    else
-        say "Install them with your package manager, then run this again if anything doesn't work."
     fi
-    has 'import tkinter' || say "Without Tk there's no overlay: the stats window still works."
     say ""
 fi
 

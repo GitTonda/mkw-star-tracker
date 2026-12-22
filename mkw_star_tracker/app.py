@@ -1,17 +1,18 @@
-"""The Star Tracker app: the race overlay plus a stats window, in one process.
+"""The Star Tracker app: reads the game, records races, keeps the in-game score up to date and
+serves the stats window, in one process.
 
-- The overlay is a Tk window (it has to float over the game).
 - The stats window is a web page (webui/index.html) served on 127.0.0.1 and shown
   in an app window: WebKitGTK if installed, else a Chromium-family browser in
   --app mode (Chrome, Chromium, Brave, Edge, Vivaldi), else your default browser.
   A real web engine gives smooth edges, CSS layout and animation, and native
-  scrolling, which Tk's canvas can't.
+  scrolling.
 - One instance only: starting it again just opens the window again.
 """
 from __future__ import annotations
 
 import datetime as dt
 import json
+import queue
 import logging
 import os
 import platform
@@ -24,10 +25,9 @@ import urllib.request
 import webbrowser
 from pathlib import Path
 
-from . import KOFI, REPO, __version__, config, launcher, names, overlaycfg, savefile, updater
+from . import KOFI, REPO, __version__, config, launcher, names, savefile, updater
 from .history import History, Recorder
 from .krt import course_name
-from .overlay import Overlay, _import_tk, open_root
 from .krt import krt_frames
 from .rank import RACE_MAX, THREE_STAR_RACE_SCORE, RaceStats, clamp, raw_race_score
 from .view import CUP_NAMES, Session
@@ -35,7 +35,6 @@ from .web import Bridge, WebServer
 
 log = logging.getLogger(__name__)
 CLASS_LABELS = ("50cc", "100cc", "150cc", "Mirror")
-DEMO_S, DEMO_STEP_S = 20.0, 2.5   # "Try it on the game": how long, and each sample state
 CHROMIUMS = ("chromium", "chromium-browser", "google-chrome", "google-chrome-stable", "brave",
              "brave-browser", "microsoft-edge", "microsoft-edge-stable", "vivaldi", "vivaldi-stable")
 
@@ -108,17 +107,13 @@ def running_instance() -> str | None:
 
 
 class App:
-    def __init__(self, session: Session, history: History, managed_overlay: bool = False):
-        tk, _ = _import_tk()
-        self.tk = tk
+    def __init__(self, session: Session, history: History):
         self.session, self.history = session, history
         self.cfg = config.load()
         self.saves = savefile.SaveWatcher(self.cfg.get("save_path"))
         self.license_slot = 0
         self.history_version = 0
-        self._last_in_race = 0.0
         self._next_slow = 0.0
-        self._suppress_until_menu = False
         self._hist_cache = (None, [], [])
         self.window: subprocess.Popen | None = None
         self.window_kind = ""
@@ -142,25 +137,14 @@ class App:
         self._tweak_note = ""
         self.handoff: tuple | None = None  # (kind, start this version, fall back to this one)
 
-        self.root = open_root()
-        self.root.withdraw()  # the root only hosts the overlay; the stats window is the web page
-        self.overlay = Overlay(session, managed=managed_overlay, master=self.root, cfg=self.cfg,
-                               on_quit=self._overlay_menu_quit)
-        self.overlay.hide()
+        self._later: queue.Queue = queue.Queue()   # work handed to the main loop by other threads
+        self._stop = threading.Event()
         from .ingame import InGameHud
-        self.ingame = InGameHud(session.dolphin, self.overlay.opts)   # the Shop's "Star Tracker Score" add-on
+        self.ingame = InGameHud(session.dolphin)   # the Shop's "Star Tracker Score" add-on
         self._refresh_codes()
-        m = self.overlay.menu
-        m.insert_command(0, label="Open stats window", command=self.show_window)
-        m.insert_command(1, label="Customize overlay…", command=lambda: self.show_page("overlay"))
-        m.entryconfigure(m.index("end"), label="Hide until next race")
-        m.add_command(label="Quit Star Tracker", command=self.quit)
 
         self.launcher = launcher.Launcher()
         self._exe_pid = None            # the Dolphin whose executable was last remembered
-        self._demo_until = 0.0         # "Try it on the game": sample states on the real overlay
-        self._goto = (0, "")            # (id, page): the page jumps there once
-        self._apply_overlay_opts()
 
         self.bridge = Bridge()
         self.server = WebServer(self.bridge)
@@ -170,43 +154,6 @@ class App:
         self.saves.refresh()
         updater.mark_started()
         log.info("Star Tracker %s started (%s), stats at %s", __version__, self.updater.kind, self.server.url)
-
-    # ---------- overlay options ----------
-    def _apply_overlay_opts(self) -> None:
-        opts = overlaycfg.resolve(self.cfg)
-        self.session.tight_pts = opts["tight_pts"]
-        self.session.tt.tight_s = opts["tight_s"]
-        self.overlay.apply_options(opts)
-
-    def _overlay_command(self, cmd: str, body: dict) -> None:
-        if cmd == "overlay_cfg":
-            overlaycfg.merge(self.cfg, overlaycfg.validate(body))
-        elif cmd == "overlay_profile":
-            name, action = body.get("name"), body.get("action")
-            if not isinstance(name, str):
-                return
-            if action == "save":
-                overlaycfg.save_profile(self.cfg, name)
-            elif action == "load":
-                overlaycfg.load_profile(self.cfg, name)
-            elif action == "delete":
-                overlaycfg.delete_profile(self.cfg, name)
-        elif cmd == "overlay_demo":
-            self._demo_until = time.monotonic() + DEMO_S if body.get("on") else 0.0
-        config.save(self.cfg)
-        self._apply_overlay_opts()
-
-    def _demo(self, now: float) -> bool:
-        """Show sample states on the real overlay for a while (not during a race)."""
-        if now >= self._demo_until:
-            return False
-        from .overlaycfg import demo_views
-        views = demo_views()
-        i = int((DEMO_S - (self._demo_until - now)) / DEMO_STEP_S) % len(views)
-        self.overlay.follow_game()
-        self.overlay.show()
-        self.overlay.update(views[i])
-        return True
 
     def _refresh_codes(self) -> None:
         """Bring the Shop codes in the game's Dolphin settings up to this version, so a fixed code
@@ -225,6 +172,26 @@ class App:
                 log.info("Shop codes for %s brought up to date", game_id)
         except Exception:
             log.exception("refreshing Shop codes")
+
+    def _score_on_once(self) -> None:
+        """The in-game score replaced the overlay window: switch its add-on on the first time Play is
+        pressed after updating (once only, so switching it off in the Shop stays off)."""
+        if self.cfg.get("score_on_once"):
+            return
+        try:
+            from . import dolphincfg, patches
+            paths, game_id, _ = self._dolphin()
+            if paths is None:
+                return
+            def edit(t: str) -> str:
+                new = patches.switch(t, "ingame_score", game_id, True)
+                return new if patches.code_lines(new) <= patches.CODE_LINES_MAX else t
+            dolphincfg.apply(paths, game_id, {("Core", "EnableCheats"): "True"}, edit=edit)
+            self.cfg["score_on_once"] = True
+            config.save(self.cfg)
+            log.info("Star Tracker Score switched on for %s", game_id)
+        except Exception:
+            log.exception("switching the in-game score on")
 
     def _region(self) -> str:
         save = self.saves.save if hasattr(self.saves, "save") else None
@@ -259,13 +226,6 @@ class App:
             self.cfg["dolphin_last_exe"] = exe
             config.save(self.cfg)
 
-    def show_page(self, page: str) -> None:
-        """Open the stats window on a page (or move the open one there)."""
-        self._goto = (self._goto[0] + 1, page)
-        self._next_slow = 0.0
-        if not (self.window and self.window.poll() is None):
-            self.window, self.window_kind = open_window(f"{self.server.url}#{page}")
-
     # ---------- lifecycle ----------
     def show_window(self) -> None:
         if self.window and self.window.poll() is None:
@@ -285,63 +245,55 @@ class App:
             pass
         self.server.stop()
         self.history.close()
-        self.root.destroy()
+        self._stop.set()
 
-    def _overlay_menu_quit(self) -> None:
-        self.overlay.hide()
-        self._last_in_race = 0.0
-        self._suppress_until_menu = True
+    def later(self, fn) -> None:
+        """Run fn on the main loop (from any thread): the loop owns the game, the save and SQLite."""
+        self._later.put(fn)
 
     def run(self) -> None:
         import signal
         # A terminate/interrupt (logout, kill, Ctrl+C) shuts down cleanly: window closed, instance file removed.
         for sig in (signal.SIGTERM, signal.SIGINT):
             try:
-                signal.signal(sig, lambda *_: self.root.after(0, self.quit))
+                signal.signal(sig, lambda *_: self.later(self.quit))
             except (ValueError, OSError):
                 pass
-        self.root.after(250, self._wake)  # let Tk notice signals while idle
         self.show_window()
-        self.tick()
-        self.root.mainloop()
+        self.loop()
 
-    def _wake(self) -> None:
-        self.root.after(250, self._wake)
+    def loop(self) -> None:
+        """Ticks and the work other threads hand over, until quit(). An error in one is
+        logged and the loop goes on, as Tk's mainloop did."""
+        while not self._stop.is_set():
+            try:
+                wait = self.tick()
+            except Exception:
+                log.exception("tick")
+                wait = 0.5
+            deadline = time.monotonic() + wait
+            while not self._stop.is_set():   # wake early for work other threads hand over
+                try:
+                    fn = self._later.get(timeout=max(0.0, deadline - time.monotonic()))
+                except queue.Empty:
+                    break
+                try:
+                    fn()
+                except Exception:
+                    log.exception("handed-over work")
 
     def mark_history_changed(self) -> None:
         self.history_version += 1
 
-    # ---------- main loop (Tk thread) ----------
-    def tick(self) -> None:
+    # ---------- main loop ----------
+    def tick(self) -> float:
+        """One pass of the main loop; returns the seconds until the next one."""
         v = self.session.poll()
         now = time.monotonic()
-        opts = self.overlay.opts
         try:
-            self.ingame.model.configure(opts)
             self.ingame.tick(v, now)
         except Exception:
             log.exception("in-game HUD")
-        kind_ok = not v.header or bool(opts["show_tt"] if v.tt else opts["show_gp"])
-        if v.header:
-            self._demo_until = 0.0  # a race started: the real thing
-            if kind_ok:
-                self._last_in_race = now
-        elif self._suppress_until_menu:
-            self._suppress_until_menu = False
-        auto = bool(self.cfg.get("auto_overlay", True))
-        if v.menu is not None:
-            self._menu_card(v)
-        in_menu = v.menu is not None and opts.get("show_menu", True) and (v.menu.get("card") or v.menu.get("last"))
-        want = (auto and not self._suppress_until_menu and kind_ok
-                and (v.header or in_menu or now - self._last_in_race < opts["hide_after_s"]))
-        if self._demo(now):
-            pass
-        elif want:
-            self.overlay.follow_game()  # same screen and desktop as the game
-            self.overlay.show()
-            self.overlay.update(v)
-        else:
-            self.overlay.hide()
 
         self.launcher.reap()
         self._commands()
@@ -368,8 +320,7 @@ class App:
             self.bridge.publish(self._snapshot(v))
             if self.window is not None and self.window.poll() is not None and self._window_closed(now):
                 self.quit()  # the stats window was closed: quit, as a normal app does
-                return
-        self.root.after(100 if v.live else 500, self.tick)
+        return 0.1 if v.live else 0.5
 
     def _window_closed(self, now: float) -> bool:
         """Our own GTK window is its process: it exited, so it was closed. A Chrome/Edge window
@@ -400,11 +351,7 @@ class App:
                 self.saves = savefile.SaveWatcher(body["path"])
                 self.saves.refresh()
             elif cmd == "quit":
-                self.root.after(10, self.quit)
-            elif cmd.startswith("overlay_"):
-                self._overlay_command(cmd, body)
-            elif cmd == "show_overlay":
-                self._suppress_until_menu = False
+                self.later(self.quit)
             elif cmd == "update":
                 self._update_command(body.get("action"))
             elif cmd == "open":
@@ -415,11 +362,33 @@ class App:
                 self._patch(body)
             elif cmd == "transfer":
                 self._transfer(body)
+            elif cmd == "upload":
+                self._upload(body)
             elif cmd == "map" and isinstance(body.get("course"), int):
                 rng = body.get("range") if body.get("range") in (1, 10, 30) else 30
                 self.map_req = (body["course"], bool(body.get("mirror")), rng)
                 self._publish_map()
             self._next_slow = 0.0  # publish the change right away
+
+    def _upload(self, body: dict) -> None:
+        """A file the page sent (web.py streamed it to a temp file): a save to import, or a texture pack."""
+        tmp = Path(body["path"])
+        if body["kind"] == "save":
+            from . import transfer
+            try:
+                self._incoming = transfer.unpack(tmp.read_bytes())
+                self._xfer["error"] = ""
+            except (transfer.TransferError, OSError) as e:
+                self._xfer["error"] = str(e)
+            finally:
+                tmp.unlink(missing_ok=True)
+            return
+        paths, game_id, _ = self._dolphin()
+        if paths is None:
+            tmp.unlink(missing_ok=True)
+            self._pack = {"note": "Couldn't install it: Dolphin's settings folder wasn't found.", "error": True}
+            return
+        self._pack_command("pack_upload", paths, game_id, upload=tmp)
 
     def _publish_outlines(self) -> None:
         """Every course's shape (your latest driving line, one lap) for the page's track art."""
@@ -432,7 +401,7 @@ class App:
             log.exception("course outlines failed")
 
     def _publish_map(self) -> None:
-        """Build the requested course map (Tk thread: it reads SQLite) for /api/map."""
+        """Build the requested course map (main loop: it reads SQLite) for /api/map."""
         if self.map_req is None:
             return
         key = (self.history_version, self.map_req)
@@ -449,7 +418,7 @@ class App:
         self.bridge.publish_map(m)
 
     def _settings(self, body: dict) -> None:
-        for key in ("auto_overlay", "update_checks", "star_cursor"):
+        for key in ("update_checks", "star_cursor"):
             if isinstance(body.get(key), bool):
                 self.cfg[key] = body[key]
         if body.get("name_lang") == "auto" or body.get("name_lang") in names.LANGS:
@@ -459,8 +428,6 @@ class App:
         if isinstance(body.get("autostart"), bool):
             from .install import set_autostart
             set_autostart(body["autostart"])
-        if body.get("reset_overlay") is True:
-            self.overlay.reset_layout()
         config.save(self.cfg)
 
     def _update_command(self, action) -> None:
@@ -475,7 +442,7 @@ class App:
             config.save(self.cfg)
         elif action == "restart" and u.state == "ready":
             self.handoff = (u.kind, u.ready_version, __version__)
-            self.root.after(10, self.quit)
+            self.later(self.quit)
         elif action == "rollback":
             prev = u.previous()
             if prev:
@@ -486,13 +453,14 @@ class App:
                     u.state, u.error = "error", f"Couldn't go back: {e}"
                     return
                 self.handoff = (u.kind, prev, __version__)
-                self.root.after(10, self.quit)
+                self.later(self.quit)
 
     def _open(self, what) -> None:
         """Open something outside the app. The page only names what; the targets are fixed here."""
         if what in ("ms-settings:display-advancedgraphics", "ms-settings:gaming-gamemode") and sys.platform == "win32":
             os.startfile(what)  # noqa: S606 - one of two fixed Windows settings pages
         elif what == "play":
+            self._score_on_once()
             self._refresh_codes()
             err = self.launcher.launch(self.cfg, self._region())
             self._push({"kind": "play", "error": err})
@@ -559,21 +527,10 @@ class App:
             elif act == "export":
                 if not self.saves.path:
                     raise transfer.TransferError("There's no save on this PC to export.")
-                from tkinter import filedialog
-                name = f"Mario Kart Wii save {time.strftime('%Y-%m-%d')}{transfer.SUFFIX}"
-                dest = filedialog.asksaveasfilename(title="Export your save", initialfile=name,
-                                                    initialdir=str(Path.home() / "Downloads"),
-                                                    defaultextension=transfer.SUFFIX,
-                                                    filetypes=[("Star Tracker save", "*" + transfer.SUFFIX)])
-                if dest:
-                    Path(dest).write_bytes(transfer.pack(self.saves.path, self.history.path))
-                    self._xfer["note"] = f"Saved to {dest}. Move that file to the other PC and import it there."
-            elif act == "import":
-                from tkinter import filedialog
-                src = filedialog.askopenfilename(title="Import a save", initialdir=str(Path.home() / "Downloads"),
-                                                 filetypes=[("Star Tracker save", "*" + transfer.SUFFIX), ("All files", "*")])
-                if src:
-                    self._incoming = transfer.unpack(Path(src).read_bytes())
+                dest = _free_name(_downloads() / f"Mario Kart Wii save {time.strftime('%Y-%m-%d')}{transfer.SUFFIX}")
+                dest.write_bytes(transfer.pack(self.saves.path, self.history.path))
+                self._xfer["note"] = f"Saved to {dest}. Move that file to the other PC and import it there."
+                _open_path(dest.parent)
             elif act == "install" and self._incoming:
                 b = self._incoming
                 out = transfer.install(b, transfer.target_path(b.title_hex), history=self.history)
@@ -657,12 +614,13 @@ class App:
             eff = dolphincfg.effective(paths, game_id)
             rec = tweaks.recommend(eff, live, speeds, hyprland=bool(os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")))
             self._rec = rec
-            from . import patches
+            from . import patches, pick
             ini = paths.game_ini(game_id)
             text = ini.read_text(encoding="utf-8", errors="replace") if ini.exists() else ""
             tex = {"on": eff.get("Video_Settings.HiresTextures") == "True",
                    "pack": patches.installed_pack(patches.texture_dirs(paths.load, game_id)[0]),
                    "install": getattr(self, "_pack", None),
+                   "can_pick": pick.available(),
                    "found": [{"path": str(p), "name": p.name, "mb": round(p.stat().st_size / 1e6)}
                              for p in patches.packs_in(Path.home() / "Downloads")],
                    "files": patches.textures_installed(paths.load, game_id),
@@ -728,8 +686,9 @@ class App:
             self._tweak_note = f"Couldn't change Dolphin's settings: {e}"
         self._build_run_better()
 
-    def _pack_command(self, what: str, paths, game_id: str) -> None:
-        """Install a texture pack the player downloaded (zip or folder), or remove the one we installed."""
+    def _pack_command(self, what: str, paths, game_id: str, upload: Path | None = None) -> None:
+        """Install a texture pack the player downloaded (zip or folder), or remove the one we installed.
+        upload: a zip the page sent (a temp file, deleted once installed)."""
         from . import dolphincfg, patches, pick
         dest = patches.texture_dirs(paths.load, game_id)[0]
         if what == "pack_remove":
@@ -739,13 +698,15 @@ class App:
             self._build_run_better()
             return
         if (getattr(self, "_pack", None) or {}).get("busy"):
+            if upload:
+                upload.unlink(missing_ok=True)
             return
         start = str(Path.home() / "Downloads")
         title = "Pick the texture pack you downloaded" if what == "pack_zip" else "Pick the unzipped texture pack folder"
 
         def install(src: str) -> None:
             self._pack = {"busy": True, "done": 0, "total": 0, "note": f"Installing {Path(src).name}…"}
-            self.root.after(0, self._build_run_better)
+            self.later(self._build_run_better)
             try:
                 n = patches.install_pack(Path(src), dest, progress=lambda d, t: self._pack.update(done=d, total=t))
                 dolphincfg.apply(paths, game_id, {("Video_Settings", "HiresTextures"): "True"})
@@ -754,32 +715,28 @@ class App:
             except (patches.PackError, OSError, ValueError) as e:
                 log.exception("texture pack install failed")
                 self._pack = {"note": f"Couldn't install it: {e}", "error": True}
-            self.root.after(0, self._build_run_better)
+            finally:
+                if upload:
+                    upload.unlink(missing_ok=True)
+            self.later(self._build_run_better)
 
-        def tk_pick() -> None:   # no system picker here (Windows: Tk's is the native one); runs on the Tk thread
-            from tkinter import filedialog
-            src = (filedialog.askopenfilename(title=title, initialdir=start,
-                                              filetypes=[("Zip archive", "*.zip"), ("All files", "*")])
-                   if what == "pack_zip" else filedialog.askdirectory(title=title, initialdir=start))
-            if src:
-                threading.Thread(target=install, args=(src,), name="texture-pack", daemon=True).start()
-
-        def go() -> None:   # off the Tk thread: the picker can stay open as long as the player likes
-            if what.startswith("pack_found:"):   # one the page listed from Downloads: only from our own list
+        def go() -> None:   # off the main loop: the picker can stay open as long as the player likes
+            if upload:
+                src = str(upload)
+            elif what.startswith("pack_found:"):   # one the page listed from Downloads: only from our own list
                 src = what[len("pack_found:"):]
                 if src not in {str(p) for p in patches.packs_in(Path(start))}:
                     return
             else:
                 src = pick.ask("file" if what == "pack_zip" else "folder", title, start)
-                if src is None:
-                    self.root.after(0, tk_pick)
+                if src is None:   # no system picker here: the page uploads the zip instead (pick.available)
                     return
             if src:
                 install(src)
         threading.Thread(target=go, name="texture-pack", daemon=True).start()
 
     def _wiilink(self, paths, game_id: str, on: bool, server: str | None = None) -> None:
-        """Online play: download WiiLink's current code for this disc (off the Tk thread) and switch it on.
+        """Online play: download WiiLink's current code for this disc (off the main loop) and switch it on.
         With a server, the code comes from that private server instead. The two patch the same spots in
         the game, so switching one on takes the other out."""
         from . import dolphincfg, patches
@@ -813,7 +770,7 @@ class App:
                 self._tweak_note = f"Couldn't get {'the private server' if server else 'WiiLink'}'s code: {e}"
             finally:
                 self._wiilink_busy = False
-            self.root.after(0, self._build_run_better)
+            self.later(self._build_run_better)
         threading.Thread(target=go, name="wiilink", daemon=True).start()
         self._build_run_better()
 
@@ -878,7 +835,7 @@ class App:
              "help": self.saves.error or "Play once in Dolphin so the game creates its save. "
                      "If yours is somewhere unusual, set its path below in the Progress section."},
             {"id": "race", "ok": bool(hist), "title": "First Grand Prix tracked",
-             "help": "Start any Grand Prix. The overlay appears at the top of the screen when the race begins."},
+             "help": "Start any Grand Prix. With the Star Tracker Score add-on on (Shop), your score shows in the race HUD."},
         ]
         return {"done": bool(hist), "steps": steps}
 
@@ -930,72 +887,6 @@ class App:
     def show(self, kind: str, name: str) -> str:
         return names.show(kind, name, self.lang())
 
-    def cup_label(self, cup: int, cls: int) -> str:
-        return f"{self.show('cup', CUP_NAMES[cup])} {CLASS_LABELS[cls]}"
-
-    # ---------- the overlay in the menus: what to do next ----------
-    def _menu_card(self, v) -> None:
-        """Adds to v.menu what the overlay shows there: the cup just left, the next target, the setup."""
-        m = v.menu
-        if m.get("last"):
-            m["last_label"] = self.cup_label(m["last"]["cup"], m["last"]["cls"])
-        save = self.saves.save
-        lic = save.licenses[max(0, min(self.license_slot, len(save.licenses) - 1))] if save and save.licenses else None
-        key = (tuple(sorted((k, v_) for k, v_ in m.items() if k.startswith(("mode", "class", "mirror", "course", "character", "vehicle")))),
-               self.saves.mtime, self.license_slot, self.lang())
-        if getattr(self, "_card_key", None) != key:
-            self._card_key = key
-            try:
-                self._card = self._card_for(m, lic) if lic else None
-            except Exception:   # the overlay just shows less
-                log.exception("menu card")
-                self._card = None
-        m["card"] = self._card
-
-    def _card_for(self, m: dict, lic) -> dict | None:
-        from .coach import CUP_COURSES
-        from .hud import RANK_SHORT
-        inv = self._inventory(lic)
-        mode = m["mode"]
-        if mode in (2, 5) and inv:   # Time Trials: the closest target, or the course picked
-            rows = inv["tt"]["rows"]
-            course = m["course"]
-            row = rows[course] if 0 <= course < len(rows) and rows[course]["next"] else None
-            if row is None:
-                timed = [r for r in rows if r["ms"] and r["next"]]
-                row = min(timed, key=lambda r: r["next"]["gap_ms"]) if timed else next((r for r in rows if r["next"]), None)
-            if not row:
-                return {"number": "★", "word": "every ghost", "sub": "all expert ghosts beaten", "state": "gold"}
-            nx = row["next"]
-            p = inv["picks"].get(row["course_id"], [None] * 4)[2]
-            sub = f"{nx['name'].lower()} {nx['time']}" + (f" · {self.show('vehicle', p['yours'][1])}" if p else "")
-            number = f"{nx['gap_ms'] / 1000:.2f}" if nx["gap_ms"] is not None else nx["time"]
-            return {"number": number, "word": self.show("course", row["course"]), "sub": sub, "state": "tight"}
-        # Grand Prix (or anything else): the next cup to 3-star, in the class being picked if there is one
-        cls = 3 if m["mirror"] else m["class"]
-        classes = [cls] if 0 <= cls < 4 else [0, 1, 2, 3]
-        todo = [c for c in lic.cups if c.engine_class in classes and not c.three_stars]
-        if not todo:
-            if 0 <= cls < 4:
-                return {"number": "3★", "word": f"all {CLASS_LABELS[cls]}", "sub": "every cup at 3 stars", "state": "gold"}
-            return None
-        best = min(todo, key=lambda c: (c.rank if c.completed else 9, c.engine_class, c.cup))
-        number = RANK_SHORT[best.rank] if best.completed and best.rank < len(RANK_SHORT) else "–"
-        sub = ""
-        w = None
-        if inv:
-            from .picks import cup_pick
-            w = cup_pick(inv["picks"], CUP_COURSES[best.cup], best.engine_class)
-        bad = False
-        if w:
-            d, veh = w
-            sub = f"{self.show('vehicle', veh)} · {self.show('character', d)}"
-            have_c, have_v = names.character_name(m["character"]), names.vehicle_name(m["vehicle"])
-            if have_v and have_c and (have_c, have_v) != (d, veh) and mode == 0:
-                sub, bad = f"take {sub}", True
-        return {"number": number, "word": self.cup_label(best.cup, best.engine_class), "sub": sub,
-                "state": "gold", "sub_bad": bad}
-
     # ---------- snapshot for the page ----------
     def _snapshot(self, v) -> dict:
         d = self.session.dolphin
@@ -1008,17 +899,15 @@ class App:
         gp = bool(v.header) and not v.tt
         self._remember_dolphin()
         play = {k: v_ for k, v_ in self.launcher.state(self.cfg, save.region if save else "").items() if k != "cmd"}
+        self.bridge.disc_path = play.get("path", "")   # the 3D map reads course meshes from it
         state = {
             "play": play,
             "dolphin": "racing" if gp else ("connected" if d.hooked else "waiting"),
             "window": self.window_kind,
-            "overlay": overlaycfg.state(self.cfg) | {"demo": time.monotonic() < self._demo_until},
-            "goto": {"id": self._goto[0], "page": self._goto[1]},
             "names": names.table(self.lang()),
             "lang": {"setting": self.cfg.get("name_lang", "auto") if self.cfg.get("name_lang") in names.LANGS else "auto",
                      "auto": self._auto_lang(), "options": names.LANGS},
-            "settings": {"auto_overlay": bool(self.cfg.get("auto_overlay", True)),
-                         "update_checks": bool(self.cfg.get("update_checks", True)),
+            "settings": {"update_checks": bool(self.cfg.get("update_checks", True)),
                          "star_cursor": bool(self.cfg.get("star_cursor", True))},
             "save": {"ok": bool(lic), "error": self.saves.error},
             "licenses": [{"slot": i, "name": l.name} for i, l in enumerate(save.licenses)] if save else [],
@@ -1093,7 +982,7 @@ class App:
             "races_done": len(done),
             "races_left": 4 - k - (1 if finished_now else 0),
             "hidden_so_far": sum(int(sc) for _, sc in done if sc.lstrip("-").isdigit()),
-            # the race right now, as the overlay shows it
+            # the race right now, as the in-game score shows it
             "headline": v.headline, "label": v.headline_label, "sub": v.sub, "margin": v.margin,
             "slack": v.slack_s, "pace": v.pace, "limit": v.finish_by,
             "losses": [{"name": n, "pts": p} for n, p in v.losses], "bonus": v.bonus_total,
@@ -1196,6 +1085,21 @@ def _autostart() -> bool:
     return autostart_enabled()
 
 
+def _downloads() -> Path:
+    d = Path.home() / "Downloads"
+    return d if d.is_dir() else Path.home()
+
+
+def _free_name(p: Path) -> Path:
+    """p, or p with (2), (3)... before the extension if that file is already there."""
+    i = 2
+    out = p
+    while out.exists():
+        out = p.with_name(f"{p.stem} ({i}){p.suffix}")
+        i += 1
+    return out
+
+
 def _open_path(path: Path) -> None:
     path.mkdir(parents=True, exist_ok=True)
     if sys.platform == "win32":
@@ -1241,8 +1145,7 @@ def _why(c) -> str:
     return ""
 
 
-def run(wii_wheel: bool = False, auto_drift: bool = False, save_path: str | None = None,
-        managed_overlay: bool = False) -> None:
+def run(wii_wheel: bool = False, auto_drift: bool = False, save_path: str | None = None) -> None:
     existing = running_instance()
     if existing:  # already running: just bring the stats window back
         open_window(existing)
@@ -1261,7 +1164,7 @@ def run(wii_wheel: bool = False, auto_drift: bool = False, save_path: str | None
 
     recorder = Recorder(history, license_name)
     session = Session(wii_wheel, auto_drift, recorder=recorder)
-    app = App(session, history, managed_overlay)
+    app = App(session, history)
     app_ref["app"] = app
     orig = recorder.handle
 

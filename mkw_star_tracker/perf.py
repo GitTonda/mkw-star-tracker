@@ -22,10 +22,6 @@ class Speed:
     dips: int           # slowdowns: separate stretches below 90%
     seconds: float      # racing time measured
 
-    def as_dict(self) -> dict:
-        return {"avg": round(self.avg, 1), "worst": round(self.worst, 1), "slow_share": round(self.slow_share, 1),
-                "dips": self.dips, "seconds": round(self.seconds, 1)}
-
 
 class SpeedMeter:
     """One race at a time: add() samples while it runs, finish() gives its Speed."""

@@ -67,8 +67,8 @@ class InGameTest(unittest.TestCase):
         self.assertEqual(d.writes, [])
 
     def test_flash_wins_and_states_have_colours(self):
-        self.assertEqual(ingame.line(Hud(RACE, "+40", "pace", GOOD)), ("+40", 0x33))
-        self.assertEqual(ingame.line(Hud(RACE, "+40", "pace", GOOD, flash="Wall −30", flash_state=BAD)), ("Wall −30", 0x40))
+        self.assertEqual(ingame.line(Hud(RACE, "+40", GOOD)), ("+40", 0x33))
+        self.assertEqual(ingame.line(Hud(RACE, "+40", GOOD, flash="Wall −30", flash_state=BAD)), ("Wall −30", 0x40))
         self.assertEqual(ingame.line(Hud(HIDDEN))[0], "")
 
     def test_long_text_is_cut_to_fit(self):

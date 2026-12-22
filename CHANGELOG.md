@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **3D course map with racing lines.** The Map shows the course in 3D (drag to turn, scroll to zoom), read from your own game disc the first time you open it, with up to three lines on it: your best Time Trial, the fastest staff ghost you've raced and the fastest other ghost (a world record when the game says so). A ghost file only stores button presses, so a ghost's line is recorded the first time you race it in a Time Trial. Works with NKit ISO and RVZ/WIA images; a plain ISO or WBFS is encrypted, and the page asks you to convert it to RVZ in Dolphin. Every Time Trial card has a 3D map button. The 2D map of mistakes is still there under "Mistakes".
+- **Lighter.** The window overlay and the terminal view are gone: your score lives in the game's own race HUD (the Star Tracker Score add-on, switched on the first time you press Play). Star Tracker no longer needs Tk, uses about a fifth less memory, and reads less from the game each update (no more menu or kart reads it only needed for the overlay).
+- **Score math checked against the game's own code**, and it was already right. It now also matches the game bit for bit in cases no real race reaches: the time part uses the Wii's single-precision arithmetic, and the counters are read as the 16-bit numbers the game scores. The rank thresholds and the target times match the game's memory. `tools/check_rank.py` runs the game's code in an emulator and compares.
+- Export saves the transfer file to Downloads and opens the folder. Import, and texture packs where there's no file picker, use an upload button in the page.
+- On Windows, Dolphin is no longer started with borderless fullscreen forced on.
+
 ## 1.12.2
 
 - **Restart in a Grand Prix loads the first race's track.** In 1.12.1 it went back to race 1 with no points, but the track you were on stayed loaded, so you raced it again. Restart now reloads the race the way the game does between races. It takes a couple of seconds longer.

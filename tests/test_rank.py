@@ -28,6 +28,23 @@ class RaceScoreTest(unittest.TestCase):
     def test_offroad_is_per_frame_div_3(self):
         self.assertEqual(raw_race_score(RaceStats(frames=KRT, offroad_frames=5), KRT), -1)
 
+    def test_time_term_is_single_precision_like_the_game(self):
+        # Values from the game's own code run in an emulator (tools/check_rank.py):
+        # double-precision math gives -8266 and -8804 here.
+        from mkw_star_tracker.rank import time_term
+        self.assertEqual(time_term(115022, 12412), -8267)
+        self.assertEqual(time_term(149511, 15250), -8803)
+
+    def test_game_rank_tables(self):
+        # read from the game (RMCE01 0x8088BC50 / 0x8088BC68)
+        from mkw_star_tracker.rank import PERF_THRESHOLDS, POINT_THRESHOLDS
+        self.assertEqual(PERF_THRESHOLDS, (1000, 700, 400, 200, 0))
+        self.assertEqual(POINT_THRESHOLDS, (60, 52, 40, 20))
+        self.assertEqual(gp_rank(1000, 60), 0)
+        self.assertEqual(gp_rank(999, 60), 1)
+        self.assertEqual(gp_rank(-1, 0), 7)
+        self.assertEqual(gp_rank(1000, 19), 4)
+
     def test_clamp(self):
         self.assertEqual(clamp(400), 250)
         self.assertEqual(clamp(-300), -50)

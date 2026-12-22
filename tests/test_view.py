@@ -3,7 +3,7 @@ import unittest
 from mkw_star_tracker.game import Snapshot
 from mkw_star_tracker.rank import RaceStats
 from mkw_star_tracker.rank import projected_finish_frame
-from mkw_star_tracker.view import BEHIND, DONE, OK, WAITING, WARN, RaceResult, Tracker, build_view
+from mkw_star_tracker.view import BEHIND, DONE, OK, WAITING, WARN, Tracker, build_view
 
 LUIGI = 8  # KRT 150cc = 6670 frames
 

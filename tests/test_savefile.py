@@ -1,6 +1,5 @@
 import struct
 import unittest
-from pathlib import Path
 
 from mkw_star_tracker import savefile as sf
 

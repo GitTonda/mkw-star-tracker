@@ -44,6 +44,14 @@ def main(kind: str, title: str, start: str) -> int:
     return 0
 
 
+def available() -> bool:
+    """Whether ask() can show the system picker here (Linux/BSD with GTK 4 for Python)."""
+    if sys.platform == "win32" or getattr(sys, "frozen", False):
+        return False
+    from importlib.util import find_spec
+    return find_spec("gi") is not None
+
+
 def ask(kind: str, title: str, start: str) -> str | None:
     """Show the system picker; None if it couldn't be shown (use another), '' if cancelled."""
     if sys.platform == "win32" or getattr(sys, "frozen", False):

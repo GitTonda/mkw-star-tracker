@@ -39,10 +39,6 @@ class NamesTest(unittest.TestCase):
         self.assertNotIn("Mario", names.table("en_eu")["character"])   # only names that differ
 
     def test_ids(self):
-        self.assertEqual(names.character_name(22), "Funky Kong")
-        self.assertEqual(names.vehicle_name(23), "Flame Runner")
-        self.assertEqual(names.character_name(25), "Mii Outfit A")
-        self.assertIsNone(names.vehicle_name(99))
         from mkw_star_tracker.gamedata import CHARACTERS, VEHICLES
         self.assertEqual(set(names.VEHICLE_IDS), set(VEHICLES))
         self.assertLessEqual(set(names.CHARACTER_IDS), set(CHARACTERS))

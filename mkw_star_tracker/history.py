@@ -53,6 +53,16 @@ CREATE TABLE IF NOT EXISTS race_traces (
     PRIMARY KEY (cup_id, race_number)
 );
 CREATE INDEX IF NOT EXISTS race_traces_course ON race_traces(course, mirror);
+-- the 3D map's racing lines: per course, the fastest run of each kind (you, staff, expert, wr, ghost)
+CREATE TABLE IF NOT EXISTS tt_lines (
+    course INTEGER NOT NULL,
+    mirror INTEGER NOT NULL DEFAULT 0,
+    kind TEXT NOT NULL,
+    finish_ms INTEGER NOT NULL,
+    recorded_at REAL NOT NULL,
+    path TEXT NOT NULL,      -- JSON [[x, y, z], ...]
+    PRIMARY KEY (course, mirror, kind)
+);
 CREATE TABLE IF NOT EXISTS race_speed (
     finished_at REAL NOT NULL,
     course INTEGER, race_number INTEGER,
@@ -171,6 +181,32 @@ class History:
             try:
                 out.append((json.loads(r["path"]), [Event.from_list(e) for e in json.loads(r["events"])]))
             except (ValueError, IndexError, TypeError):
+                continue
+        return out
+
+    def add_tt_line(self, course: int, mirror: bool, kind: str, finish_ms: int, path: list) -> bool:
+        """Keep a racing line if it's the first of its kind on the course, faster, or the same
+        run recorded further (a ghost you finished ahead of stops short). True if kept."""
+        row = self.db.execute("SELECT finish_ms, path FROM tt_lines WHERE course = ? AND mirror = ? AND kind = ?",
+                              (course, int(mirror), kind)).fetchone()
+        if row is not None:
+            old_ms, old_len = row[0], len(json.loads(row[1]))
+            if finish_ms > old_ms or (finish_ms == old_ms and len(path) <= old_len):
+                return False
+        self.db.execute("INSERT OR REPLACE INTO tt_lines VALUES (?,?,?,?,?,?)",
+                        (course, int(mirror), kind, finish_ms, time.time(),
+                         json.dumps([list(p) for p in path], separators=(",", ":"))))
+        self.db.commit()
+        return True
+
+    def tt_lines(self, course: int, mirror: bool = False) -> dict[str, dict]:
+        """kind -> {"ms": finish ms, "path": [[x, y, z], ...]} for a course."""
+        out = {}
+        for r in self.db.execute("SELECT kind, finish_ms, path FROM tt_lines WHERE course = ? AND mirror = ?",
+                                 (course, int(mirror))):
+            try:
+                out[r[0]] = {"ms": r[1], "path": json.loads(r[2])}
+            except ValueError:
                 continue
         return out
 
@@ -332,6 +368,8 @@ class Recorder:
                 if res.trace is not None:
                     cup, eclass, mirror = key
                     self.h.add_trace(self.cup_id, res.race_number, res.course_id, eclass, mirror, res.trace)
+            elif kind == "tt_line":
+                self.h.add_tt_line(*ev[1:])
             elif kind == "cup_done":
                 self._close("complete", hidden_total=ev[1], points_total=ev[2], final_rank=ev[3])
             elif kind == "cup_abandoned":

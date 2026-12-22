@@ -1,4 +1,4 @@
-"""Overlay settings (position, scale, opacity) saved per OS convention."""
+"""Star Tracker's settings, saved per OS convention."""
 from __future__ import annotations
 
 import json
@@ -6,11 +6,11 @@ import os
 import sys
 from pathlib import Path
 
-DEFAULTS = {"x": 0, "y": 0, "manual_pos": False, "scale": 1.0, "alpha": 1.0, "expanded": False,
-            "save_path": None, "auto_overlay": True, "star_cursor": True, "name_lang": "auto",
-            "update_checks": True, "skip_version": None,
-            "rel_x": None, "rel_y": None,  # before 1.2: offset on the game window (now `anchor`)
-            "anchor": None}                # [fx, fy]: the overlay's top-centre on the game, as fractions
+DEFAULTS = {"save_path": None, "star_cursor": True, "name_lang": "auto", "update_checks": True,
+            "skip_version": None}
+# Settings of the overlay window, removed in 1.13: dropped from old files.
+GONE = ("x", "y", "manual_pos", "scale", "alpha", "expanded", "auto_overlay", "rel_x", "rel_y", "anchor",
+        "opaque_v1", "overlay", "overlay_profiles")
 
 
 def config_path() -> Path:
@@ -40,10 +40,8 @@ def load() -> dict:
         cfg.update(json.loads(config_path().read_text()))
     except (OSError, ValueError):
         pass
-    if not cfg.get("opaque_v1"):
-        # 1.3.1: a see-through overlay made compositors that blur (Hyprland, KDE) re-blur the
-        # game behind it every frame, and Windows composite it as a layered window: lag. Opaque.
-        cfg["alpha"], cfg["opaque_v1"] = 1.0, True
+    for k in GONE:
+        cfg.pop(k, None)
     return cfg
 
 

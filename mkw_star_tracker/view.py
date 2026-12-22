@@ -1,5 +1,5 @@
-"""UI-independent view model: what to show. Both the terminal view and the
-overlay draw a `View`."""
+"""UI-independent view model: what the in-game score and the stats page show, worked out from
+the game state."""
 from __future__ import annotations
 
 import logging
@@ -7,7 +7,7 @@ import time
 from dataclasses import dataclass, field
 
 from .dolphin import Dolphin, DolphinError, InvalidPointer
-from .game import REGION_NAMES, Game, Snapshot
+from .game import Game, Snapshot
 from .perf import SpeedMeter
 from .trace import RaceTrace
 from .krt import CLASS_NAMES, course_name, krt_frames
@@ -231,11 +231,8 @@ class View:
     losses: list[tuple[str, int]] = field(default_factory=list)  # nonzero penalties
     bonus_total: int = 0
     cup: list[tuple[str, str]] = field(default_factory=lambda: [("pending", "")] * 4)
-    cup_line: str = ""                # "Cup total before this race 416 of 500"
     header: str = ""                  # "Leaf Cup 50cc, race 2 of 4"
     course: str = ""
-    details: list[str] = field(default_factory=list)  # expanded-mode lines
-    source: str = ""
     position: int = 0
     finish_by: str = ""               # latest finish time that keeps 250 (HUD clock)
     pace: str = ""                    # projected finish time (HUD clock)
@@ -245,19 +242,14 @@ class View:
     course_id: int = -1
     race: int = 0                     # 1-4
     finished: bool = False            # this race is over (results screen)
-    gone: bool = False                # 3 stars can't happen any more this cup
     tt: bool = False                  # a Time Trial (ttview): slack_s against tt_target
     tt_target: str = ""               # "expert 1:33.702"
     tt_flash: tuple = (0, "", "")     # (sequence, text, status): a new sequence flashes once
-    menu: dict | None = None          # in the menus: what's being set up, and the cup just left (Session)
-
-    @property
-    def banner(self) -> str:
-        return f"{self.headline} {self.headline_label} {self.sub}".strip()
+    menu: dict | None = None          # in the menus: {} (None in a race or a loading screen)
 
 
-def build_view(s: Snapshot, t: Tracker, source: str = "", tight_pts: int = 15) -> View:
-    v = View(source=source)
+def build_view(s: Snapshot, t: Tracker, tight_pts: int = 15) -> View:
+    v = View()
     if not s.in_gp:
         v.sub = "Waiting for a Grand Prix"
         return v
@@ -279,8 +271,6 @@ def build_view(s: Snapshot, t: Tracker, source: str = "", tight_pts: int = 15) -
             sc = r.shown if (i == s.race_number and r.shown is not None) else r.best_score
             ok = r.position == 1 and sc >= THREE_STAR_RACE_SCORE
             v.cup[i] = ("ok" if ok else "fail", str(sc))
-            src = "confirmed by the game" if r.game_delta is not None else "calculated"
-            v.details.append(f"Race {i + 1}, {course_name(r.course_id)}: {r.best_score} ({src})")
         elif i < s.race_number:
             v.cup[i] = ("unknown", "?")
         elif i == s.race_number:
@@ -312,16 +302,8 @@ def build_view(s: Snapshot, t: Tracker, source: str = "", tight_pts: int = 15) -
     ) if pts]
     v.bonus_total = ((25 if st.rocket_start else 0) + 2 * st.mini_turbos + 5 * st.item_hits
                      + st.ai_bonus + (10 if st.wii_wheel else 0) + (25 if st.auto_drift else 0))
-    v.details += [
-        f"Race time {hud(st.frames)}, {fmt_time(st.frames_in_first, 2)} in 1st, target {hud(krt)}",
-        f"Rocket start {'yes' if st.rocket_start else 'no'}, {st.mini_turbos} mini-turbos, "
-        f"{st.item_hits} item hits, AI bonus {st.ai_bonus}",
-    ]
     perf_before, pts_before = t.totals_before(s)
     remaining = 3 - s.race_number
-    if s.race_number:
-        v.cup_line = (f"Before this race: {perf_before} of {THREE_STAR_RACE_SCORE * s.race_number} "
-                      f"hidden, {pts_before} of {POINTS_FOR_WIN * s.race_number} points")
     first = s.position in (0, 1)
 
     settled = True
@@ -382,7 +364,6 @@ def build_view(s: Snapshot, t: Tracker, source: str = "", tight_pts: int = 15) -
                    + POINTS_FOR_WIN * remaining)
     v.best_rank = best
     fail = t.prior_failure(s)
-    v.gone = bool(fail) or (not s.finished and s.stage == 2 and latest_finish_frame(st, krt) is None)
     if fail:
         v.rank_line = f"{fail}, best now {RANK_NAMES[best]}"
     elif best:
@@ -399,7 +380,7 @@ class Session:
     RETRY_S = 2.0  # how often to look for Dolphin / a booted game
 
     def __init__(self, wii_wheel: bool = False, auto_drift: bool = False, recorder=None) -> None:
-        self.tight_pts = 15     # overlay option: under this many points to spare is yellow
+        self.tight_pts = 15     # under this many points to spare is yellow
         self.recorder = recorder  # history.Recorder, or None to keep nothing
         self.dolphin = Dolphin()
         self.game = Game(self.dolphin, wii_wheel, auto_drift)
@@ -414,21 +395,11 @@ class Session:
         self.speeds: list[tuple] = []  # finished races: (course_id, race_number, Speed), drained by the app
         from . import ttview
         self.tt = ttview.TTTracker()
+        from .ttlines import LineRecorder
+        self.tt_lines = LineRecorder()   # racing lines for the 3D map
         self.tt_best: dict[int, int] = {}  # course id -> best Time Trial ms from the save, set by the app
         self._in_menu = False
         self._menu_since: float | None = None
-        self._last_cup: dict | None = None   # the cup the player last left, shown for a while in the menus
-        self._last_cup_at = 0.0
-
-    def mini_turbo(self):
-        """The drift's mini-turbo charge (game.MiniTurbo) for the overlay's fast meter, or None.
-        One 6-byte read; never raises, so a bad read only blanks the meter until the next poll."""
-        if not self.dolphin.hooked:
-            return None
-        try:
-            return self.game.mini_turbo()
-        except Exception:
-            return None
 
     def poll(self) -> View:
         d = self.dolphin
@@ -444,7 +415,6 @@ class Session:
             if not self.game_id.strip():  # the ID is blank until the game has booted
                 self._read_game_id()
             snap = self.game.snapshot()
-            region = REGION_NAMES.get(snap.game_id, snap.game_id)
             if snap.in_menu:
                 return self._menu(snap)
             if self._menu_since is not None and not self._in_menu:   # how long loads take, to tune the holds
@@ -453,47 +423,53 @@ class Session:
             if snap.in_tt:  # Time Trials leave the Grand Prix cup alone
                 from . import ttview
                 self.tt.update(snap, self.tt_best)
-                return ttview.build(snap, self.tt, f"{region}, pid {d.pid}, {d.method}")
+                lines = self.tt_lines.update(snap)
+                if lines and self.recorder is not None:
+                    try:
+                        self.recorder.handle([("tt_line", *ln) for ln in lines], snap.game_id)
+                    except Exception as e:  # history must never break the live view
+                        self.history_error = f"{type(e).__name__}: {e}"
+                        _log.exception("could not save a racing line")
+                return ttview.build(snap, self.tt)
             self.tracker.update(snap)
             self._measure(snap)
             events = self.tracker.drain_events()
             if events and self.recorder is not None:
                 try:
                     self.recorder.handle(events, snap.game_id)
-                except Exception as e:  # history must never break the overlay
+                except Exception as e:  # history must never break the live view
                     self.history_error = f"{type(e).__name__}: {e}"
                     _log.exception("could not save race history")
             if self.tracker.input_bonus is not None and not self._manual_input:
                 self.game.wii_wheel, self.game.auto_drift = INPUT_BONUSES[self.tracker.input_bonus]
-            return build_view(snap, self.tracker, f"{region}, pid {d.pid}, {d.method}", self.tight_pts)
+            return build_view(snap, self.tracker, self.tight_pts)
         except InvalidPointer:
             self.game.invalidate()
             return View(sub="Not in a race")
         except DolphinError as e:
             d.unhook()
             self._problem(str(e))
-            self._idle = View(sub="Waiting for Dolphin", details=[str(e)])
+            self._idle = View(sub="Waiting for Dolphin")
             return self._idle
         except Exception as e:  # never kill the UI
             d.unhook()
             self._problem(f"{type(e).__name__}: {e}", exc=True)
-            self._idle = View(sub="Something went wrong reading the game",
-                              details=[f"{type(e).__name__}: {e}"])
+            self._idle = View(sub="Something went wrong reading the game")
             return self._idle
 
     MENU_HOLD_S = 1.5        # the race objects are gone this long: it's the menus, not a scene change
     MENU_HOLD_CUP_S = 6.0    # mid-cup, the load between two races looks the same: wait a little longer
 
     def _menu(self, s: Snapshot) -> View:
-        """The menus: what the player is choosing, and (for a while) how the cup just left went.
-        Between Grand Prix races the race objects vanish too, so a short gap is a loading screen."""
+        """The menus. Between Grand Prix races the race objects vanish too, so a short gap is a
+        loading screen; a cup left mid-way is closed in the history once it's really the menus."""
         now = time.monotonic()
         if self._menu_since is None:
             self._menu_since = now
         summary = self.tracker.summary()
         mid_cup = bool(summary and not summary["complete"])
         if now - self._menu_since < (self.MENU_HOLD_CUP_S if mid_cup else self.MENU_HOLD_S):
-            return View(sub="Loading")   # the overlay keeps what it showed
+            return View(sub="Loading")   # the in-game score keeps what it showed
         if not self._in_menu:   # just came out of a race
             self._in_menu = True
             tr = self.tracker
@@ -508,14 +484,7 @@ class Session:
                         self.recorder.handle(events, s.game_id)
                     except Exception:
                         _log.exception("couldn't record the cup you left")
-            if summary:
-                self._last_cup, self._last_cup_at = summary, now
-        m = {k: getattr(s, "menu_" + k) for k in ("mode", "class", "mirror", "cup", "course", "character", "vehicle")}
-        if m != getattr(self, "_menu_logged", None):   # what the menus read as, once per change (bug reports)
-            self._menu_logged = dict(m)
-            _log.info("menu: %s", m)
-        m["last"], m["last_age"] = self._last_cup, time.monotonic() - self._last_cup_at if self._last_cup else None
-        return View(sub="In the menus", menu=m)
+        return View(sub="In the menus", menu={})
 
     def _measure(self, s: Snapshot) -> None:
         if s.in_gp and s.stage == 2 and not s.finished and s.race_timer:

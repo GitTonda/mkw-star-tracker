@@ -1,10 +1,14 @@
 """Grand Prix star-rank math, mirroring RaceManagerPlayer::updateGpRankScore
-(PAL 0x805368F8) and RaceConfig::Player::computeGpRank from the MKW decomp.
+(PAL 0x805368F8, US 0x80531DB0) and RaceConfig::Player::computeGpRank as the game's
+own machine code does them. The time and first-place terms are run in an emulator and
+compared (tools/check_rank.py); bonuses, penalties, the clamp and the rank tables were
+checked against the disassembly and a memory dump.
 
 Pure functions only: no memory access here.
 """
 from __future__ import annotations
 
+import struct
 from dataclasses import dataclass
 
 FPS = 59.94
@@ -36,16 +40,21 @@ class RaceStats:
     auto_drift: bool = False
 
 
-def _trunc(x: float) -> int:
-    return int(x)  # C float->int cast truncates toward zero
+def _f32(x: float) -> float:
+    """x rounded to single precision, as the Wii's fmuls/fdivs leave it."""
+    return struct.unpack(">f", struct.pack(">f", x))[0]
 
 
 def time_term(frames: int, krt: int) -> int:
-    return _trunc(1000.0 * (krt - frames) / krt)
+    """1000 * (krt - frames) / krt in single precision (fmuls, fdivs), truncated (fctiwz).
+    Each step in double then rounded once to single gives the same bits as the Wii's
+    single-precision operation (a product of two singles is exact in double; for division,
+    double has more than 2 x 24 + 2 bits, so rounding twice can't differ)."""
+    return int(_f32(_f32(1000.0 * _f32(krt - frames)) / _f32(krt)))
 
 
 def first_place_term(frames_in_first: int, krt: int) -> int:
-    return frames_in_first * 150 // krt
+    return frames_in_first * 150 // krt   # mulli, divwu: both non-negative
 
 
 def other_terms(s: RaceStats) -> int:
