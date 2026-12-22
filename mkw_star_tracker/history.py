@@ -53,7 +53,19 @@ CREATE TABLE IF NOT EXISTS race_traces (
     PRIMARY KEY (cup_id, race_number)
 );
 CREATE INDEX IF NOT EXISTS race_traces_course ON race_traces(course, mirror);
--- the 3D map's racing lines: per course, the fastest run of each kind (you, staff, expert, wr, ghost)
+-- the 3D map's Time Trial runs: yours (the latest 20 per course and your best) and each ghost raced
+CREATE TABLE IF NOT EXISTS tt_runs (
+    id INTEGER PRIMARY KEY,
+    course INTEGER NOT NULL,
+    mirror INTEGER NOT NULL DEFAULT 0,
+    kind TEXT NOT NULL,      -- you | staff | expert | wr | ghost
+    finish_ms INTEGER NOT NULL,
+    recorded_at REAL NOT NULL,
+    path TEXT NOT NULL,      -- JSON [[x, y, z, frame], ...] (frame = race clock; missing in 1.13.0 lines)
+    events TEXT NOT NULL DEFAULT '[]'   -- JSON [[frame, "mt" | "smt", x, y, z], ...]
+);
+CREATE INDEX IF NOT EXISTS tt_runs_course ON tt_runs(course, mirror);
+-- 1.13.0 kept one line per kind here; moved into tt_runs when the history opens
 CREATE TABLE IF NOT EXISTS tt_lines (
     course INTEGER NOT NULL,
     mirror INTEGER NOT NULL DEFAULT 0,
@@ -131,6 +143,7 @@ class History:
         cols = {r[1] for r in self.db.execute("PRAGMA table_info(races)")}
         if "finish_ms" not in cols:   # added in 1.7
             self.db.execute("ALTER TABLE races ADD COLUMN finish_ms INTEGER")
+        move_tt_lines(self.db)
         self.db.commit()
 
     def close(self) -> None:
@@ -184,28 +197,22 @@ class History:
                 continue
         return out
 
-    def add_tt_line(self, course: int, mirror: bool, kind: str, finish_ms: int, path: list) -> bool:
-        """Keep a racing line if it's the first of its kind on the course, faster, or the same
-        run recorded further (a ghost you finished ahead of stops short). True if kept."""
-        row = self.db.execute("SELECT finish_ms, path FROM tt_lines WHERE course = ? AND mirror = ? AND kind = ?",
-                              (course, int(mirror), kind)).fetchone()
-        if row is not None:
-            old_ms, old_len = row[0], len(json.loads(row[1]))
-            if finish_ms > old_ms or (finish_ms == old_ms and len(path) <= old_len):
-                return False
-        self.db.execute("INSERT OR REPLACE INTO tt_lines VALUES (?,?,?,?,?,?)",
-                        (course, int(mirror), kind, finish_ms, time.time(),
-                         json.dumps([list(p) for p in path], separators=(",", ":"))))
-        self.db.commit()
-        return True
+    def add_tt_run(self, course: int, mirror: bool, kind: str, finish_ms: int, path: list,
+                   events: list = (), recorded_at: float | None = None) -> bool:
+        """Keep a Time Trial run for the 3D map. A ghost is kept once (the same ghost raced again
+        replaces it only if recorded further: you may have finished ahead of it); your own runs
+        are kept up to KEEP_RUNS per course, plus your fastest. True if kept."""
+        return add_tt_run(self.db, course, mirror, kind, finish_ms, path, events, recorded_at)
 
-    def tt_lines(self, course: int, mirror: bool = False) -> dict[str, dict]:
-        """kind -> {"ms": finish ms, "path": [[x, y, z], ...]} for a course."""
-        out = {}
-        for r in self.db.execute("SELECT kind, finish_ms, path FROM tt_lines WHERE course = ? AND mirror = ?",
+    def tt_runs(self, course: int, mirror: bool = False) -> list[dict]:
+        """Every kept run on a course, fastest first: {"id", "kind", "ms", "at", "path", "events"}."""
+        out = []
+        for r in self.db.execute("SELECT id, kind, finish_ms, recorded_at, path, events FROM tt_runs "
+                                 "WHERE course = ? AND mirror = ? ORDER BY finish_ms, recorded_at",
                                  (course, int(mirror))):
             try:
-                out[r[0]] = {"ms": r[1], "path": json.loads(r[2])}
+                out.append({"id": r[0], "kind": r[1], "ms": r[2], "at": r[3],
+                            "path": json.loads(r[4]), "events": json.loads(r[5])})
             except ValueError:
                 continue
         return out
@@ -323,6 +330,56 @@ class History:
         return dict(r)
 
 
+KEEP_RUNS = 20   # your own Time Trial runs kept per course (and your fastest, always)
+
+
+def add_tt_run(db, course, mirror, kind, finish_ms, path, events=(), recorded_at=None) -> bool:
+    """History.add_tt_run on a bare connection (also used when merging another PC's history)."""
+    js = lambda v: json.dumps([list(p) for p in v], separators=(",", ":"))   # noqa: E731
+    if kind != "you":
+        row = db.execute("SELECT id, path FROM tt_runs WHERE course = ? AND mirror = ? AND kind = ? AND finish_ms = ?",
+                         (course, int(mirror), kind, finish_ms)).fetchone()
+        if row is not None:
+            if len(path) <= len(json.loads(row[1])):
+                return False
+            db.execute("DELETE FROM tt_runs WHERE id = ?", (row[0],))
+    elif recorded_at is not None and db.execute(
+            "SELECT 1 FROM tt_runs WHERE course = ? AND mirror = ? AND kind = 'you' AND recorded_at = ?",
+            (course, int(mirror), recorded_at)).fetchone():
+        return False   # this very run is here already (a history merged twice)
+    db.execute("INSERT INTO tt_runs (course, mirror, kind, finish_ms, recorded_at, path, events) VALUES (?,?,?,?,?,?,?)",
+               (course, int(mirror), kind, finish_ms, time.time() if recorded_at is None else recorded_at,
+                js(path), js(events)))
+    if kind == "you":   # the latest KEEP_RUNS and the fastest stay
+        db.execute("DELETE FROM tt_runs WHERE course = ? AND mirror = ? AND kind = 'you' AND id NOT IN ("
+                   "SELECT id FROM tt_runs WHERE course = ? AND mirror = ? AND kind = 'you' "
+                   "ORDER BY recorded_at DESC LIMIT ?) AND id != (SELECT id FROM tt_runs WHERE course = ? "
+                   "AND mirror = ? AND kind = 'you' ORDER BY finish_ms, recorded_at LIMIT 1)",
+                   (course, int(mirror), course, int(mirror), KEEP_RUNS, course, int(mirror)))
+    db.commit()
+    return True
+
+
+def move_tt_lines(db, src=None) -> None:
+    """Lines kept by 1.13.0 (table tt_lines, one per kind) become runs. From `src` (another PC's
+    history being merged) or from db's own table, which is then emptied."""
+    src = src or db
+    try:
+        rows = src.execute("SELECT course, mirror, kind, finish_ms, recorded_at, path FROM tt_lines").fetchall()
+    except sqlite3.OperationalError:
+        return
+    for c, m, k, ms, at, path in rows:
+        try:
+            pts = json.loads(path)
+        except ValueError:
+            continue
+        if not db.execute("SELECT 1 FROM tt_runs WHERE course = ? AND mirror = ? AND kind = ? AND finish_ms = ?",
+                          (c, m, k, ms)).fetchone():
+            add_tt_run(db, c, bool(m), k, ms, pts, (), at)
+    if src is db:
+        db.execute("DELETE FROM tt_lines")
+
+
 class Recorder:
     """Turns Tracker events into history rows. One DB cup per cup played."""
 
@@ -368,8 +425,8 @@ class Recorder:
                 if res.trace is not None:
                     cup, eclass, mirror = key
                     self.h.add_trace(self.cup_id, res.race_number, res.course_id, eclass, mirror, res.trace)
-            elif kind == "tt_line":
-                self.h.add_tt_line(*ev[1:])
+            elif kind == "tt_run":
+                self.h.add_tt_run(*ev[1:])
             elif kind == "cup_done":
                 self._close("complete", hidden_total=ev[1], points_total=ev[2], final_rank=ev[3])
             elif kind == "cup_abandoned":

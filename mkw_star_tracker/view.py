@@ -426,7 +426,7 @@ class Session:
                 lines = self.tt_lines.update(snap)
                 if lines and self.recorder is not None:
                     try:
-                        self.recorder.handle([("tt_line", *ln) for ln in lines], snap.game_id)
+                        self.recorder.handle([("tt_run", *ln) for ln in lines], snap.game_id)
                     except Exception as e:  # history must never break the live view
                         self.history_error = f"{type(e).__name__}: {e}"
                         _log.exception("could not save a racing line")

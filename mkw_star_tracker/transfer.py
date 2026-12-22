@@ -259,13 +259,17 @@ def _merge(src, db) -> int:
                        "finished_at, path, events) VALUES (?,?,?,?,?,?,?,?)",
                        (new, r["race_number"], r["course"], r["engine_class"], r["mirror"], r["finished_at"],
                         r["path"], r["events"]))
-    for r in src.execute("SELECT * FROM tt_lines") if "tt_lines" in tables else []:   # 3D map: faster wins
-        have = db.execute("SELECT finish_ms, path FROM tt_lines WHERE course = ? AND mirror = ? AND kind = ?",
-                          (r["course"], r["mirror"], r["kind"])).fetchone()
-        if have is None or r["finish_ms"] < have[0] or (
-                r["finish_ms"] == have[0] and len(json.loads(r["path"])) > len(json.loads(have[1]))):
-            db.execute("INSERT OR REPLACE INTO tt_lines VALUES (?,?,?,?,?,?)",
-                       (r["course"], r["mirror"], r["kind"], r["finish_ms"], r["recorded_at"], r["path"]))
+    if "tt_runs" in tables:   # 3D map runs: each ghost once, your runs by when they were driven
+        from .history import add_tt_run
+        for r in src.execute("SELECT * FROM tt_runs"):
+            try:
+                path, events = json.loads(r["path"]), json.loads(r["events"])
+            except ValueError:
+                continue
+            add_tt_run(db, r["course"], bool(r["mirror"]), r["kind"], r["finish_ms"], path, events, r["recorded_at"])
+    if "tt_lines" in tables:  # a history from 1.13.0
+        from .history import move_tt_lines
+        move_tt_lines(db, src)
     if "race_speed" in tables:
         for r in src.execute("SELECT * FROM race_speed"):
             if not db.execute("SELECT 1 FROM race_speed WHERE finished_at = ?", (r["finished_at"],)).fetchone():

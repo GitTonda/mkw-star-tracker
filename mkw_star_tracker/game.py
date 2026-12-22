@@ -60,6 +60,9 @@ RS_ITEM_HITS = 0x0A
 # KartObject -> KartPointers (inline) -> KartBody -> VehicleDynamics -> position (vec3 f32)
 # (TASLabz/mkw-scripts: kart_object.py, kart_body.py, vehicle_dynamics.py)
 KO_POINTERS, KP_BODY, KB_DYNAMICS, VD_POSITION = 0x1C, 0x08, 0x90, 0x18
+# KartPointers -> KartMove: drift state (s16; 0 none, 1 charging, 2 blue mini-turbo ready, 3 orange
+# ready), as the 1.12 mini-turbo meter read it. Read in Time Trials only, for the 3D map.
+KP_MOVE, KM_DRIFT = 0x28, 0xFC
 @dataclass
 class Snapshot:
     game_id: str
@@ -86,6 +89,8 @@ class Snapshot:
     ghost_pos: tuple[float, float, float] | None = None
     ghost_type: int = 0     # RKG ghost type: 0x25 staff, 0x26 expert staff, 1 your best, 2 world record, ...; 0 unknown
     ghost_ms: int = 0       # the ghost's finish time from its header
+    drift: int = 0          # Time Trials: your drift state (0-3, see KM_DRIFT), and the ghost's
+    ghost_drift: int = 0
     # In the menus (no race running): what the player is setting up, as far as chosen so far
     in_menu: bool = False
 
@@ -109,7 +114,8 @@ class Game:
         self._pid = None
         self._key = None
         self._chain = None
-        self._ghost = None   # (position address, RKG type, RKG finish ms) of the ghost kart, in a Time Trial
+        self._ghost = None   # (position address, RKG type, RKG finish ms, drift address) of the ghost kart, in a Time Trial
+        self._drift = None   # your kart's drift state address
         self._ticks = 0
 
     def invalidate(self) -> None:
@@ -139,14 +145,30 @@ class Game:
         except InvalidPointer:
             dyn = None
         self._ghost = None
+        self._drift = self._drift_addr(ko)
         if ghost is not None:
             try:
                 gko = d.ptr(d.ptr(d.ptr(KART_OBJ_MGR[gid]) + KOM_OBJECTS) + ghost * 4)
                 gdyn = d.ptr(d.ptr(gko + KO_POINTERS + KP_BODY) + KB_DYNAMICS) + VD_POSITION
-                self._ghost = (gdyn, *self._rkg_header(rc))
+                self._ghost = (gdyn, *self._rkg_header(rc), self._drift_addr(gko))
             except InvalidPointer:
                 pass
         return idx, rm, rmp, gp, rs, mp, dyn
+
+    def _drift_addr(self, ko: int) -> int | None:
+        try:
+            return self.d.ptr(ko + KO_POINTERS + KP_MOVE) + KM_DRIFT
+        except InvalidPointer:
+            return None
+
+    def _drift_state(self, addr: int | None) -> int:
+        if addr is None:
+            return 0
+        try:
+            v = struct.unpack(">h", self.d.read(addr, 2))[0]
+        except InvalidPointer:
+            return 0
+        return v if 0 <= v <= 3 else 0
 
     def _rkg_header(self, rc: int) -> tuple[int, int]:
         """(ghost type, finish ms) of the ghost being raced: the first RKG buffer that isn't
@@ -260,12 +282,15 @@ class Game:
     def _position(self, snap: Snapshot, dyn) -> Snapshot:
         if dyn is not None:
             snap.pos = self._vec(dyn)
+        if snap.in_tt:
+            snap.drift = self._drift_state(self._drift)
         if snap.in_tt and self._ghost is not None:
-            gdyn, snap.ghost_type, snap.ghost_ms = self._ghost
+            gdyn, snap.ghost_type, snap.ghost_ms, gdrift = self._ghost
             try:
                 snap.ghost_pos = self._vec(gdyn)
             except InvalidPointer:
                 pass
+            snap.ghost_drift = self._drift_state(gdrift)
         return snap
 
     def _vec(self, addr: int):

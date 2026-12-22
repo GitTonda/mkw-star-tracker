@@ -299,6 +299,14 @@ section { display: flex; flex-direction: column; gap: 16px; min-width: 0 }
 .cuphead { display: flex; align-items: center; gap: 10px }
 .cuphead svg { width: 28px; height: 28px; flex: none; color: var(--cc, var(--ink)) }
 .cuphead h3 { margin: 0 }
+.tries { display: flex; flex-direction: column; gap: 6px; margin: 2px 0 4px }
+.tries > div { display: flex; gap: 4px; flex-wrap: wrap }
+.try { display: flex; align-items: center; gap: 6px; border: 0; background: var(--plate-2); color: var(--ink-2); padding: 6px 9px; cursor: var(--cur-hot);
+  font: italic 700 13px/1 var(--cond); clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); transition: background var(--t1), color var(--t1) }
+.try b { font-weight: 800; color: var(--ink) } .try.gold b { color: var(--gold) } .try.silver b { color: var(--silver) } .try.low b { color: var(--bad) } .try.none b { color: var(--ink-3) }
+.try .num { color: var(--ink-3); font-weight: 600 }
+.try:hover { background: #262C38 }
+.try[aria-pressed="true"] { background: var(--ink); color: var(--bg) } .try[aria-pressed="true"] b, .try[aria-pressed="true"] .num { color: var(--bg) }
 .cupc { --c: var(--cc) }
 .eyebrow.small { font-size: 12px }
 
@@ -649,17 +657,52 @@ dialog.side[open] { animation: sideIn 420ms var(--out) }
 @media (max-width: 760px) { .mapgrid { grid-template-columns: 1fr } }
 .map { background: var(--plate-2); display: flex; flex-direction: column; gap: 8px; padding: 10px }
 .map > svg { width: 100%; height: auto; max-height: 60vh }
-.map3d { position: relative; background: radial-gradient(120% 90% at 50% 30%, var(--plate-2), var(--bg)); height: min(62vh, 560px); min-height: 280px }
+#mapDlg { max-width: min(1240px, calc(100vw - 32px)) }
+.m3 { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 14px }
+@media (max-width: 860px) { .m3 { grid-template-columns: 1fr } }
+.map3d { position: relative; overflow: hidden; height: min(64vh, 600px); min-height: 300px;
+  background: radial-gradient(110% 80% at 50% 0%, #1B2130 0%, #10141B 55%, var(--bg) 100%); box-shadow: inset 0 0 0 1px var(--line) }
 .map3d canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab }
 .map3d canvas:active { cursor: grabbing }
 .map3d canvas:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px }
-.map3d .reset { position: absolute; right: 10px; top: 10px }
+.map3d .tools { position: absolute; right: 10px; top: 10px; display: flex; gap: 6px }
 .map3d .msg { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; color: var(--ink-2) }
-.ttc .tt3d { align-self: flex-start; border: 0; background: var(--plate-2); color: var(--ink-2); font: italic 700 12px/1 var(--cond); text-transform: uppercase; letter-spacing: .1em; padding: 6px 10px; clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); transition: color var(--t1), background var(--t1) }
-.ttc .tt3d:hover, .ttc .tt3d:focus-visible { background: var(--ink); color: var(--bg) }
-.lines3d { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13.5px; color: var(--ink-2) }
-.lines3d span { display: flex; align-items: center; gap: 7px }
-.lines3d i { width: 18px; height: 4px; display: inline-block; transform: skewX(-20deg) }
+.m3labels { position: absolute; inset: 0; pointer-events: none }
+.m3l { position: absolute; left: 0; top: 0; font: italic 700 12px/1 var(--cond); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap;
+  padding: 5px 8px; background: rgba(11,13,16,.82); color: var(--ink); border-left: 3px solid #fff; will-change: transform }
+.m3bar { position: absolute; left: 10px; right: 10px; bottom: 10px; display: flex; align-items: center; gap: 10px; padding: 8px 10px;
+  background: rgba(11,13,16,.78); backdrop-filter: blur(6px); box-shadow: inset 0 0 0 1px var(--line) }
+.m3bar .play { width: 36px; height: 32px; border: 0; background: var(--gold); color: var(--bg); display: grid; place-items: center; cursor: var(--cur-hot);
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%) }
+.m3bar .play svg { width: 16px; height: 16px; fill: currentColor }
+.m3bar input[type=range] { flex: 1; min-width: 60px; accent-color: var(--gold) }
+.m3bar .clock { font: italic 700 15px/1 var(--cond); min-width: 74px; text-align: right }
+.m3bar .filters button { padding: 7px 9px }
+.m3bar .tg { border: 0; background: var(--plate-2); color: var(--ink-3); font: italic 700 12px/1 var(--cond); text-transform: uppercase; letter-spacing: .08em;
+  padding: 8px 10px; cursor: var(--cur-hot); clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%) }
+.m3bar .tg[aria-pressed="true"] { background: var(--ink); color: var(--bg) }
+.map3d .tools .btn[aria-pressed="true"] { background: var(--ink); color: var(--bg) }
+.m3side { display: flex; flex-direction: column; gap: 14px; min-width: 0 }
+.m3side h3 { font-size: 15px; margin-bottom: 6px }
+.runs3 { display: flex; flex-direction: column; gap: 3px; max-height: 260px; overflow-y: auto }
+.run3 { display: grid; grid-template-columns: 22px 1fr auto; align-items: center; gap: 8px; padding: 7px 8px; background: var(--plate-2); border: 0; color: var(--ink-2);
+  text-align: left; font: inherit; font-size: 13.5px; cursor: var(--cur-hot); box-shadow: inset 3px 0 0 var(--rc); transition: background var(--t1) }
+.run3:hover { background: #232833 }
+.run3.focus { background: #262C38; color: var(--ink); box-shadow: inset 3px 0 0 var(--rc), inset 0 0 0 1px var(--rc) }
+.run3 .sw { width: 18px; height: 18px; border: 2px solid var(--rc); display: grid; place-items: center; cursor: var(--cur-hot) }
+.run3 .sw.on { background: var(--rc) }
+.run3 .sw.on::after { content: ""; width: 8px; height: 5px; border: 2px solid var(--bg); border-top: 0; border-right: 0; transform: rotate(-45deg) translate(1px, -1px) }
+.run3 b { font-weight: 600; color: inherit } .run3 small { color: var(--ink-3); display: block; font-size: 12px }
+.run3 .num { font: italic 700 14px/1 var(--cond) }
+.foc { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px }
+.foc span { display: flex; align-items: center; gap: 7px; padding: 7px 8px; background: var(--plate-2); font-size: 13px; color: var(--ink-2) }
+.foc span b { font: italic 700 16px/1 var(--cond); color: var(--ink); margin-left: auto }
+.foc i, .moments i { width: 9px; height: 9px; transform: rotate(45deg); flex: none; display: inline-block }
+.moments { display: flex; flex-direction: column; gap: 2px; max-height: 210px; overflow-y: auto }
+.moments button { display: flex; align-items: center; gap: 8px; border: 0; background: none; color: var(--ink-2); font: inherit; font-size: 13px; padding: 5px 6px; text-align: left; cursor: var(--cur-hot) }
+.moments button:hover { background: var(--plate-2); color: var(--ink) }
+.moments .num { margin-left: auto; color: var(--ink-3) }
+.speedkey { height: 6px; background: linear-gradient(90deg, #FF5A4F, #F2C94C, #2FBF9B) }
 .map .legend svg { width: 14px; height: 14px }
 .map .line { fill: none; stroke: var(--line); stroke-linejoin: round }
 .map .line.top { stroke: var(--ink) }
@@ -1038,14 +1081,17 @@ document.addEventListener("toggle", e => { const d = e.target; if (d.matches && 
 const spare = raw => raw > 250 ? `<small class="spare" title="The game counts at most 250 a race: this is what you had beyond it">+${raw - 250}</small>` : "";
 function renderCups() {
   const cls = picked ? picked[0] : classFilter, cup = picked ? picked[1] : null;
-  const cups = (S.history || []).filter(c => (cls === null || c.cls === cls) && (cup === null || c.cup === cup));
+  const runs = [];   // the same cup and class played again and again (in the full history): one card, its tries in a strip
+  for (const c of S.history || []) { const g = runs[runs.length - 1]; if (g && g[0].cup === c.cup && g[0].cls === c.cls) g.push(c); else runs.push([c]); }
+  const groups = runs.filter(g => (cls === null || g[0].cls === cls) && (cup === null || g[0].cup === cup));
   const liveId = S.live && S.history && S.history[0] && S.history[0].status === "playing" ? S.history[0].id : null;
-  return section("cups", {cups, liveId, title: picked ? `${N(CUPS[picked[1]] + " Cup")} ${CLASSES[picked[0]]}` : "Recent cups", classFilter, picked}, d => {
+  return section("cups", {groups, liveId, title: picked ? `${N(CUPS[picked[1]] + " Cup")} ${CLASSES[picked[0]]}` : "Recent cups", classFilter, picked, tries: {...cupTry}}, d => {
     let html = `<div class="head"><div><div class="eyebrow">History</div><h2 style="margin-top:8px">${esc(d.title)}</h2>
       <p class="note">Every race of your last cups. Open a race for its time, its mistakes and its bonuses.</p></div>
       <div class="filterbar">${picked ? `<button class="btn ghost" data-unpick>Show all cups</button>` : classFilters()}</div></div>`;
-    if (!d.cups.length) return html + `<div class="empty" data-in><b>No cups recorded yet</b><span>Play a Grand Prix with the app open and every race lands here.</span></div>`;
-    return html + `<div class="cupcards">` + d.cups.slice(0, 12).map((c, i) => {
+    if (!d.groups.length) return html + `<div class="empty" data-in><b>No cups recorded yet</b><span>Play a Grand Prix with the app open and every race lands here.</span></div>`;
+    return html + `<div class="cupcards">` + d.groups.slice(0, 12).map((g, i) => {
+      const gid = g[g.length - 1].id, sel = Math.max(0, g.findIndex(x => x.id === d.tries[gid])), c = g[sel];
       let result, rk = "";
       if (c.status === "complete" && c.final_rank !== null) { result = RANKS[c.final_rank]; rk = `<span class="rk ${c.final_rank === 0 ? "g three" : c.final_rank <= 2 ? "s" : "r"}" style="cursor:var(--cur)">${SHORT[c.final_rank]}</span>`; }
       else if (c.status === "playing" && c.id === d.liveId) { result = "playing now"; rk = `<span class="tag live" style="--c:var(--bad)"><i></i>Live</span>`; }
@@ -1061,13 +1107,25 @@ function renderCups() {
           <span class="tm num">${r.time_ms ? clockMs(r.time_ms) : ""}</span><span class="hs num" style="color:${col}">${r.hidden ?? "–"}${spare(r.raw)}</span>${CHEV}</summary>
           <div class="rbody">${raceDetail(r)}<button class="btn ghost" data-map="${r.course_id}" data-mirror="${c.cls === 3 ? 1 : 0}">Course map</button></div></details>`; }).join("");
       return `<article class="panel edge cupcard" style="${cupVar(c.cup)};--c:${c.status === "complete" ? (c.final_rank === 0 ? "var(--gold)" : c.final_rank <= 2 ? "var(--silver)" : "var(--bad)") : "var(--line)"};--i:${i}" data-in>
-        <div class="cuphead">${A.cupIcon(c.cup)}<h3>${esc(c.name)}</h3><span style="margin-left:auto">${rk}</span></div>
+        <div class="cuphead">${A.cupIcon(c.cup)}<h3>${esc(c.name)}</h3><span style="margin-left:auto">${rk}</span></div>${g.length > 1 ? triesStrip(g, gid, sel, d.liveId) : ""}
         <p class="when">${esc(c.when)}, ${esc(result)}. <b class="num">${total}</b> of 1000 hidden, ${c.races.reduce((a, r) => a + (r.points || 0), 0)} points.</p>
         <div class="races">${rows}</div>${c.why ? `<p class="why">${esc(c.why)}</p>` : ""}</article>`;
     }).join("") + `</div>`;
   });
 }
 
+const cupTry = {};   // a condensed card's shown try, by the card's oldest cup id
+function triesStrip(g, gid, sel, liveId) {
+  const done = g.filter(c => c.status === "complete" && c.final_rank !== null);
+  const best = done.length ? Math.min(...done.map(c => c.final_rank)) : null;
+  const chip = (c, k) => {
+    const total = c.races.reduce((a, r) => a + (r.hidden || 0), 0);
+    const mark = c.status === "complete" && c.final_rank !== null ? SHORT[c.final_rank] : c.id === liveId ? "Live" : `R${c.races.length}`;
+    const tone = c.status === "complete" && c.final_rank !== null ? (c.final_rank === 0 ? "gold" : c.final_rank <= 2 ? "silver" : "low") : "none";
+    return `<button class="try ${tone}" data-try="${gid}:${c.id}" aria-pressed="${k === sel}" title="${esc(c.when)}"><b>${esc(mark)}</b><span class="num">${total}</span></button>`;
+  };
+  return `<div class="tries"><span class="note">${g.length} tries in a row${best !== null ? ` · best ${esc(RANKS[best])}` : ""}</span><div role="group" aria-label="Tries, newest first">${g.map(chip).join("")}</div></div>`;
+}
 // every number of one race: clock, time in 1st, what cost points, what earned them
 const clockMs = ms => `${Math.floor(ms / 60000)}:${((ms % 60000) / 1000).toFixed(3).padStart(6, "0")}`;
 function raceDetail(r) {
@@ -1646,6 +1704,9 @@ const MAP_KINDS = ["wall", "hit", "fall", "offroad", "first"];
 let mapReq = null, mapData = null, mapHistKey = "", mapView = "3d", map3d = null;
 const meshes = {};   // course id -> mesh from /api/mesh (or {error}), fetched once
 const LINE_C = {you: "#F2C94C", staff: "#5AB4FF", expert: "#B48CFF", wr: "#FF5A8C", ghost: "#2FBF9B"};
+const RUN_C = ["#F28FAD", "#9AD0EC", "#E8A87C", "#C3B1E1", "#A0E7A0", "#FFD3B6", "#7FD8D8", "#E2E27A"];   // your other runs
+const FOC_C = {lap: "#FFFFFF", mt: "#5AB4FF", smt: "#FF8A3D", jump: "#B9FFB0", boost: "#FFB13D"};
+let m3 = null;   // the 3D view's state: {course, shown: Set, focus, speed, t, playing, rate, follow, max}
 function mapMark(kind, x, y, r, d = 0) {
   const st = `style="--d:${d}"`;
   if (kind === "wall") return `<rect class="ev k-wall" ${st} x="${x - r}" y="${y - r}" width="${2 * r}" height="${2 * r}"/>`;
@@ -1658,7 +1719,7 @@ function openMap(course, mirror) {
   mapReq = {course, mirror: !!mirror, range: mapReq && mapReq.course === course ? mapReq.range : 30};
   mapData = null; renderMap(); $("mapDlg").showModal(); requestMap();
 }
-$("mapDlg").addEventListener("close", () => { if (map3d && !$("mapDlg").open) { map3d.destroy(); map3d = null; } });
+$("mapDlg").addEventListener("close", () => { if (map3d && !$("mapDlg").open) { map3d.destroy(); map3d = null; if (m3) { m3.playing = false; cancelAnimationFrame(m3raf); } } });
 async function requestMap() {
   if (!mapReq) return;
   await fetch("/api/map", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(mapReq)}).catch(() => {});
@@ -1679,6 +1740,7 @@ function renderMap() {
   let html = `<div class="head"><h2 id="mapTitle">${esc(name)}${req.mirror ? " (Mirror)" : ""}</h2>${CLOSE}</div>
     <div class="row"><div class="filters" role="group" aria-label="View">${views}</div>${mapView === "2d" ? `<div class="filters" role="group" aria-label="Races">${seg}</div>` : ""}${c.mapped_mirror ? `<button class="btn ghost" data-map-mirror>${req.mirror ? "Normal" : "Mirror"}</button>` : ""}</div>`;
   if (map3d) { map3d.destroy(); map3d = null; }
+  if (m3) { m3.playing = false; cancelAnimationFrame(m3raf); }
   if (!m) { body.innerHTML = html + `<p class="note">Loading the map…</p>`; return; }
   if (mapView === "3d") { render3d(body, html, m, req); return; }
   if (!m.races) { body.innerHTML = html + `<div class="empty"><b>No map for this course yet</b><span>Every race you finish here from now on adds to it: your driving line becomes the track, and each wall, obstacle, fall and trip off-road is marked where it happened.</span></div>`; return; }
@@ -1706,19 +1768,104 @@ function renderMap() {
   if (line && !RM) { const len = line.getTotalLength(); line.style.setProperty("--len", len); line.classList.add("draw"); requestAnimationFrame(() => requestAnimationFrame(() => line.classList.remove("draw"))); }
 }
 function render3d(body, html, m, req) {
-  const mesh = meshes[req.course], lines = m.lines || [];
-  const legend = lines.length ? lines.map(ln => `<span><i style="background:${LINE_C[ln.kind]}"></i>${esc(ln.label)} <b class="num">${clockMs(ln.ms)}</b></span>`).join("")
-    : `<span>No racing lines yet.</span>`;
+  const mesh = meshes[req.course], runs = (m.runs || []).map(r => ({...r}));
+  let other = 0;
+  for (const r of runs) r.color = r.kind !== "you" ? LINE_C[r.kind] : r.label === "Your best" ? LINE_C.you : RUN_C[other++ % RUN_C.length];
+  if (!m3 || m3.course !== req.course || m3.mirror !== !!req.mirror) m3 = {course: req.course, mirror: !!req.mirror, shown: new Set(runs.filter(r => r.show).map(r => r.id)), focus: null, speed: false, t: 0, playing: false, rate: 1, follow: false};
+  m3.runs = runs;
+  for (const id of [...m3.shown]) if (!runs.some(r => r.id === id)) m3.shown.delete(id);
+  if (!runs.some(r => r.id === m3.focus)) m3.focus = (runs.find(r => m3.shown.has(r.id)) || runs[0] || {}).id ?? null;
   const msg = !mesh ? "Reading the course from your disc…" : mesh.error ? esc(mesh.error) : "";
-  body.innerHTML = html + `<div class="map3d">${msg ? `<div class="msg">${msg}</div>` : `<canvas tabindex="0" aria-label="3D map of ${esc(m.course)}: drag to turn, right-drag to move, scroll to zoom; arrow keys and + and - work too"></canvas><button class="btn ghost reset" data-map-reset>Reset view</button>`}</div>
-    <div class="lines3d" aria-label="Racing lines">${legend}</div>
-    <p class="note">Lines are recorded in Time Trials: your own run, and the ghost you race against (a staff ghost, or any ghost you've loaded). A ghost file only holds button presses, so its line appears after you race it once.</p>`;
-  if (!mesh) { loadMesh(req.course); return; }
-  if (mesh.error) return;
-  const cv = body.querySelector(".map3d canvas");
-  map3d = window.Map3D && Map3D.mount(cv, mesh, lines.map(ln => ({color: LINE_C[ln.kind], path: ln.path})), {mirror: req.mirror});
-  if (!map3d) body.querySelector(".map3d").innerHTML = `<div class="msg">This window can't draw 3D (WebGL is off).</div>`;
+  const PLAY = '<svg viewBox="0 0 16 16"><path d="M4 2l10 6-10 6z"/></svg>';
+  body.innerHTML = html + `<div class="m3"><div class="map3d">${msg ? `<div class="msg">${msg}</div>` : `<canvas tabindex="0" aria-label="3D map of ${esc(m.course)}: drag to turn, right-drag to move, scroll to zoom; arrow keys and + and - work too"></canvas>
+      <div class="m3labels" aria-hidden="true"></div>
+      <div class="tools"><button class="btn ghost" data-m3="speed" aria-pressed="${m3.speed}">Speed colours</button><button class="btn ghost" data-map-reset>Reset view</button></div>
+      <div class="m3bar"><button class="play" data-m3="play" aria-label="Play">${PLAY}</button>
+        <input type="range" min="0" max="1" step="1" value="0" data-m3="seek" aria-label="Playback position">
+        <span class="clock num" data-m3clock>0:00.000</span>
+        <div class="filters" role="group" aria-label="Playback speed">${[0.5, 1, 2, 4].map(v => `<button data-m3rate="${v}" aria-pressed="${m3.rate === v}">${v}×</button>`).join("")}</div>
+        <button class="tg" data-m3="follow" aria-pressed="${m3.follow}">Follow</button></div>`}</div>
+    <div class="m3side" data-m3side></div></div>
+    <p class="note">Runs are recorded in Time Trials: each of yours, and the ghost you race against. A ghost file only holds button presses, so its line appears after you race it once.</p>`;
+  if (!mesh) { loadMesh(req.course); m3side(); return; }
+  if (!mesh.error) {
+    const cv = body.querySelector(".map3d canvas");
+    map3d = window.Map3D && Map3D.mount(cv, mesh, {mirror: req.mirror, labels: body.querySelector(".m3labels"), still: RM,
+      onUnfollow: () => { m3.follow = false; const b = document.querySelector('[data-m3="follow"]'); if (b) b.setAttribute("aria-pressed", "false"); }});
+    if (!map3d) body.querySelector(".map3d").innerHTML = `<div class="msg">This window can't draw 3D (WebGL is off).</div>`;
+  }
+  m3push(); m3side(); m3clock();
+  if (map3d && m3.t) map3d.setTime(m3.t);
 }
+function m3push() {
+  if (!map3d || !m3) return;
+  map3d.setRuns(m3.runs.map(r => ({...r, show: m3.shown.has(r.id)})), m3.focus);
+  map3d.setSpeedColour(m3.speed);
+  map3d.follow(m3.follow ? m3.focus : null);
+  m3.max = Math.max(0, ...m3.runs.filter(r => m3.shown.has(r.id) && r.path.length && r.path[0].length > 3).map(r => r.path[r.path.length - 1][3]));
+  const seek = document.querySelector('[data-m3="seek"]');
+  if (seek) { seek.max = String(Math.max(1, Math.round(m3.max))); seek.disabled = !m3.max; }
+  const play = document.querySelector('[data-m3="play"]');
+  if (play) play.disabled = !m3.max;
+}
+const frameClock = f => clockMs(Math.max(0, Math.round(f / 59.94 * 1000)));
+const shortDay = at => at ? new Date(at * 1000).toLocaleDateString(undefined, {day: "numeric", month: "short"}) : "";
+function m3side() {
+  const el = document.querySelector("[data-m3side]");
+  if (!el || !m3) return;
+  const runs = m3.runs;
+  if (!runs.length) { el.innerHTML = `<div><h3>Runs</h3><p class="note">No runs on this course yet. Drive a Time Trial here and your line appears; race a ghost and its line does too.</p></div>`; return; }
+  const list = runs.map(r => `<div class="run3 ${r.id === m3.focus ? "focus" : ""}" style="--rc:${r.color}" data-m3focus="${r.id}" role="button" tabindex="0" aria-pressed="${r.id === m3.focus}">
+      <span class="sw ${m3.shown.has(r.id) ? "on" : ""}" data-m3show="${r.id}" role="checkbox" aria-checked="${m3.shown.has(r.id)}" aria-label="Show ${esc(r.label)}" tabindex="0"></span>
+      <span><b>${esc(r.label)}</b><small>${r.kind === "you" ? esc(shortDay(r.at)) : "Ghost"}${r.path.length && r.path[0].length < 4 ? " · no playback" : ""}</small></span><span class="num">${clockMs(r.ms)}</span></div>`).join("");
+  const run = runs.find(r => r.id === m3.focus);
+  let foc = "";
+  if (run && map3d) {
+    const f = map3d.focal(run), mts = f.mts.filter(e => e.kind === "mt").length, smts = f.mts.filter(e => e.kind === "smt").length;
+    const tile = (c, label, n) => `<span><i style="background:${c}"></i>${label}<b class="num">${n}</b></span>`;
+    const moments = [
+      ...f.laps.map(l => ({f: l.frame, c: FOC_C.lap, t: `Lap ${l.lap}`, v: (l.ms / 1000).toFixed(3)})),
+      ...f.jumps.map(j => ({f: j.frame, c: FOC_C.jump, t: j.ramp ? "Ramp jump" : "Jump", v: j.frames ? `${(j.frames / 59.94).toFixed(1)} s in the air` : ""})),
+      ...f.boosts.map(b => ({f: b.frame, c: FOC_C.boost, t: "Boost panel", v: ""})),
+      ...f.mts.map(e => ({f: e.frame, c: FOC_C[e.kind], t: e.kind === "smt" ? "Orange mini-turbo" : "Blue mini-turbo", v: ""})),
+    ].filter(x => x.f != null).sort((a, b) => a.f - b.f);
+    foc = `<div><h3>${esc(run.label)}: focal points</h3><div class="foc">${tile(FOC_C.lap, "Laps", f.laps.length)}${tile(FOC_C.jump, "Jumps", f.jumps.length)}${tile(FOC_C.mt, "Blue MTs", mts)}${tile(FOC_C.smt, "Orange MTs", smts)}${tile(FOC_C.boost, "Boost panels", f.boosts.length)}</div></div>
+      ${moments.length ? `<div class="moments" aria-label="Moments of the run">${moments.map(x => `<button data-m3seek="${Math.round(x.f)}"><i style="background:${x.c}"></i>${esc(x.t)}${x.v ? ` <span>${esc(x.v)}</span>` : ""}<span class="num">${frameClock(x.f)}</span></button>`).join("")}</div>` : `<p class="note">This run was recorded before Star Tracker kept the race clock, so it has no moments to jump to.</p>`}
+      ${m3.speed ? `<div><div class="speedkey"></div><div class="row note"><span>Slower</span><span>Faster</span></div></div>` : ""}`;
+  }
+  el.innerHTML = `<div><h3>Runs</h3><div class="runs3">${list}</div><p class="note" style="margin-top:6px">Tick to show a run; pick one to see its focal points.</p></div>${foc}`;
+}
+function m3clock() {
+  const c = document.querySelector("[data-m3clock]"), seek = document.querySelector('[data-m3="seek"]');
+  if (c) c.textContent = frameClock(m3 ? m3.t : 0);
+  if (seek && m3) seek.value = String(Math.round(m3.t));
+}
+let m3raf = 0, m3last = 0;
+function m3play(on) {
+  if (!m3) return;
+  m3.playing = on && m3.max > 0;
+  if (m3.playing && m3.t >= m3.max) m3.t = 0;
+  const b = document.querySelector('[data-m3="play"]');
+  if (b) { b.innerHTML = m3.playing ? '<svg viewBox="0 0 16 16"><path d="M3 2h4v12H3zM9 2h4v12H9z"/></svg>' : '<svg viewBox="0 0 16 16"><path d="M4 2l10 6-10 6z"/></svg>'; b.setAttribute("aria-label", m3.playing ? "Pause" : "Play"); }
+  if (map3d) map3d.setTime(m3.playing || m3.t > 0 ? m3.t : null);
+  cancelAnimationFrame(m3raf);
+  if (!m3.playing) return;
+  m3last = performance.now();
+  const tick = now => {
+    if (!m3 || !m3.playing || !map3d) return;
+    m3.t = Math.min(m3.max, m3.t + (now - m3last) / 1000 * 59.94 * m3.rate); m3last = now;
+    map3d.setTime(m3.t); m3clock();
+    if (m3.t >= m3.max) { m3play(false); return; }
+    m3raf = requestAnimationFrame(tick);
+  };
+  m3raf = requestAnimationFrame(tick);
+}
+function m3seek(f) { if (!m3) return; m3.t = Math.max(0, Math.min(m3.max || 0, f)); if (map3d) map3d.setTime(m3.t); m3clock(); }
+document.addEventListener("input", e => { if (e.target.matches && e.target.matches('[data-m3="seek"]')) { m3play(false); m3seek(Number(e.target.value)); } });
+document.addEventListener("keydown", e => {
+  const t = e.target.closest && e.target.closest("[data-m3show], [data-m3focus]");
+  if (t && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); t.click(); }
+});
 async function loadMesh(course) {
   if (meshes[course] !== undefined) return;
   meshes[course] = null;
@@ -1749,11 +1896,20 @@ function render() {
 
 // ---------- events ----------
 document.addEventListener("click", e => {
+  const sw = e.target.closest("[data-m3show]"), rf = !sw && e.target.closest("[data-m3focus]");
+  if (sw && m3) { const id = Number(sw.dataset.m3show); m3.shown.has(id) ? m3.shown.delete(id) : m3.shown.add(id); m3push(); m3side(); return; }
+  if (rf && m3) { m3.focus = Number(rf.dataset.m3focus); m3.shown.add(m3.focus); m3push(); m3side(); return; }
   const t = e.target.closest("button, a");
   if (!t) return;
   if (t.id === "quitBtn") { post("quit", {}); $("main").innerHTML = '<section><h1>Star Tracker has quit</h1><p class="lede">You can close this tab.</p></section>'; return; }
   if (t.id === "settingsBtn") { openSettings(); return; }
   if (t.dataset.map !== undefined) { openMap(Number(t.dataset.map), t.dataset.mirror === "1"); return; }
+  if (t.dataset.try) { const [gid, k] = t.dataset.try.split(":").map(Number); cupTry[gid] = k; render(); return; }
+  if (t.dataset.m3 === "play") { m3play(!(m3 && m3.playing)); return; }
+  if (t.dataset.m3 === "speed") { m3.speed = !m3.speed; t.setAttribute("aria-pressed", m3.speed); m3push(); m3side(); return; }
+  if (t.dataset.m3 === "follow") { m3.follow = !m3.follow; t.setAttribute("aria-pressed", m3.follow); if (map3d) map3d.follow(m3.follow ? m3.focus : null); if (m3.follow && !m3.playing && !m3.t) m3play(true); return; }
+  if (t.dataset.m3rate) { m3.rate = Number(t.dataset.m3rate); document.querySelectorAll("[data-m3rate]").forEach(b => b.setAttribute("aria-pressed", b === t)); return; }
+  if (t.dataset.m3seek) { m3play(false); m3seek(Number(t.dataset.m3seek)); return; }
   if (t.dataset.mapView) { mapView = t.dataset.mapView; renderMap(); return; }
   if (t.dataset.mapReset !== undefined) { if (map3d) map3d.reset(); return; }
   if (t.dataset.mapRange) { mapReq.range = Number(t.dataset.mapRange); mapData = null; renderMap(); requestMap(); return; }

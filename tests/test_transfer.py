@@ -122,17 +122,21 @@ class History_(Base):
         self.assertEqual(mine.db.execute("SELECT COUNT(*) FROM races").fetchone()[0], 6)
         self.assertEqual(transfer.merge_history(mine, data), 0)   # twice: nothing more
 
-    def test_racing_lines_merge_keeping_the_faster(self):
+    def test_time_trial_runs_merge_once(self):
         mine, theirs = self.history("mine.db"), self.history("theirs.db")
-        mine.add_tt_line(8, False, "you", 80000, [(0, 0, 0)] * 9)
-        mine.add_tt_line(8, False, "staff", 89670, [(0, 0, 0)] * 9)
-        theirs.add_tt_line(8, False, "you", 79000, [(1, 1, 1)] * 9)     # faster: replaces mine
-        theirs.add_tt_line(8, False, "staff", 89670, [(1, 1, 1)] * 4)   # same ghost, shorter: mine stays
-        theirs.add_tt_line(3, False, "expert", 131852, [(2, 2, 2)] * 9)  # new course
-        transfer.merge_history(mine, transfer._snapshot_db(theirs.path))
-        self.assertEqual(mine.tt_lines(8)["you"]["ms"], 79000)
-        self.assertEqual(mine.tt_lines(8)["staff"]["path"][0], [0, 0, 0])
-        self.assertIn("expert", mine.tt_lines(3))
+        mine.add_tt_run(8, False, "you", 80000, [(0, 0, 0, 0)] * 9, (), 1.0)
+        mine.add_tt_run(8, False, "staff", 89670, [(0, 0, 0, 0)] * 9)
+        theirs.add_tt_run(8, False, "you", 80000, [(0, 0, 0, 0)] * 9, (), 1.0)   # the same run: once
+        theirs.add_tt_run(8, False, "you", 79000, [(1, 1, 1, 1)] * 9, (), 2.0)   # another run: added
+        theirs.add_tt_run(8, False, "staff", 89670, [(1, 1, 1, 1)] * 4)          # same ghost, shorter: mine stays
+        theirs.add_tt_run(3, False, "expert", 131852, [(2, 2, 2, 2)] * 9)
+        data = transfer._snapshot_db(theirs.path)
+        transfer.merge_history(mine, data)
+        transfer.merge_history(mine, data)
+        runs = mine.tt_runs(8)
+        self.assertEqual(sorted((r["kind"], r["ms"]) for r in runs), [("staff", 89670), ("you", 79000), ("you", 80000)])
+        self.assertEqual([r for r in runs if r["kind"] == "staff"][0]["path"][0], [0, 0, 0, 0])
+        self.assertEqual(mine.tt_runs(3)[0]["kind"], "expert")
 
 
 class Network(unittest.TestCase):

@@ -236,6 +236,41 @@ class Mesh(unittest.TestCase):
         self.assertEqual(len(set(course3d.COURSE_FILES)), 32)
 
 
+def kmp_file(start=(100.0, 50.0, 200.0, 0.0, 90.0, 0.0), finish=(-500.0, 300.0, 500.0, 300.0)) -> bytes:
+    """A course.kmp with KTPT and CKPT (two checkpoints, the second the finish line)."""
+    ktpt = b"KTPT" + struct.pack(">HH", 1, 0) + struct.pack(">6fhH", *start, -1, 0)
+    ckpt = b"CKPT" + struct.pack(">HH", 2, 0) + struct.pack(">4f4B", 0, 0, 1, 1, 0, 0xFF, 0xFF, 1) \
+        + struct.pack(">4f4B", *finish, 0, 0, 0, 0xFF)
+    secs = [b"ENPT" + struct.pack(">HH", 0, 0), ktpt, ckpt]
+    head = 0x10 + 4 * len(secs)
+    offs, body = [], b""
+    for sec in secs:
+        offs.append(len(body))
+        body += sec
+    return b"RKMD" + struct.pack(">IHHI", head + len(body), len(secs), head, 2520) + struct.pack(f">{len(secs)}I", *offs) + body
+
+
+class Kmp(unittest.TestCase):
+    def test_start_and_finish_line(self):
+        self.assertEqual(course3d.kmp_start(kmp_file()),
+                         {"start": {"pos": [100, 50, 200], "yaw": 90.0}, "finish": [[-500, 300], [500, 300]]})
+
+    def test_mesh_carries_them(self):
+        k = kcl_file([(*TRI, 0x00)])
+        m = course3d.course_mesh(yaz0_literal(u8_archive({"./course.kcl": k, "./course.kmp": kmp_file()})))
+        self.assertEqual(m["finish"], [[-500, 300], [500, 300]])
+
+    def test_not_kmp_or_cut_short(self):
+        self.assertEqual(course3d.kmp_start(b"RKMD" + bytes(4)), {})
+        self.assertEqual(course3d.kmp_start(kmp_file()[:60]), {})
+        self.assertEqual(course3d.kmp_start(b"XXXX" + bytes(40)), {})
+
+    def test_jump_surfaces_are_their_own_kinds(self):
+        k = kcl_file([(*TRI, 0x06), (*TRI, 0x07), (*TRI, 0x08)])
+        m = course3d.course_mesh(yaz0_literal(u8_archive({"./course.kcl": k})))
+        self.assertEqual(list(base64.b64decode(m["kind"])), [course3d.BOOST, course3d.RAMP, course3d.JUMP_PAD])
+
+
 class Images(unittest.TestCase):
     FILES = {"Race/Course/castle_course.szs": b"S" * 3000, "Race/x.bin": bytes(range(200))}
 

@@ -1037,7 +1037,7 @@ class App:
             return self._hist_cache[1], self._hist_cache[2]
         today = dt.date.today()
         cups = []
-        for c in self.history.recent_cups(limit=40):
+        for c in self.history.recent_cups(limit=80):
             when = dt.datetime.fromtimestamp(c.started_at)
             day = ("Today" if when.date() == today else "Yesterday" if when.date() == today - dt.timedelta(days=1)
                    else when.strftime("%d %b"))

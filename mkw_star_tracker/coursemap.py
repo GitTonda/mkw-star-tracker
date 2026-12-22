@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from .krt import course_name
 from .trace import LABEL, describe, hotspots
-from .ttlines import KINDS, LABELS
+from .ttlines import LABELS
 
 MAX_EVENTS = 800
 OUTLINE_POINTS = 64
@@ -40,27 +40,28 @@ def outline(path: list, n: int = OUTLINE_POINTS) -> list:
     return out
 
 
-def racing_lines(history, course: int, mirror: bool = False) -> list[dict]:
-    """The 3D map's lines, at most three: your best Time Trial, the fastest staff ghost you've
-    raced, and the fastest other ghost (a world record when the game says so)."""
-    got = history.tt_lines(course, mirror)
-    out = []
-    picks = [["you"], ["expert", "staff"], ["wr", "ghost"]]
-    for group in picks:
-        have = [k for k in group if k in got]
-        if not have:
-            continue
-        k = min(have, key=lambda k: got[k]["ms"])
-        out.append({"kind": k, "label": LABELS[k], "ms": got[k]["ms"], "path": got[k]["path"]})
-    out.sort(key=lambda ln: KINDS.index(ln["kind"]))
-    return out
+def racing_runs(history, course: int, mirror: bool = False) -> list[dict]:
+    """The 3D map's runs on a course, fastest first, each {"id", "kind", "label", "ms", "at",
+    "path", "events", "show"}. Shown at first: your best, the fastest staff ghost you've raced
+    and the fastest other ghost (a world record when the game says so)."""
+    runs = history.tt_runs(course, mirror)
+    shown = set()
+    for group in (("you",), ("expert", "staff"), ("wr", "ghost")):
+        best = next((r for r in runs if r["kind"] in group), None)   # fastest first already
+        if best:
+            shown.add(best["id"])
+    best_you = next((r["id"] for r in runs if r["kind"] == "you"), None)
+    for r in runs:
+        r["show"] = r["id"] in shown
+        r["label"] = "Your best" if r["id"] == best_you else LABELS[r["kind"]]
+    return runs
 
 
 def build(history, course: int, mirror: bool = False, races: int = 30) -> dict:
     rows = history.traces(course, mirror, limit=races)
     out = {"course": course_name(course), "course_id": course, "mirror": mirror, "range": races,
            "races": len(rows), "path": [], "events": [], "hotspots": [], "totals": {}, "bounds": None,
-           "lines": racing_lines(history, course, mirror)}
+           "runs": racing_runs(history, course, mirror)}
     if not rows:
         return out
     path = rows[0][0]   # newest race: the outline

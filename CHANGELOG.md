@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **A better-looking 3D map.** Lit, shaded course with fog and a floor grid, a checkered finish line read from the course's own data, ramps and jump pads in their own colour, and glowing lines.
+- **Every Time Trial run is kept**, not only your best: your last 20 plus your fastest, each with the race clock along its line and where your mini-turbos fired. Lines from 1.13.0 are moved over (without the clock, so they don't play back).
+- **Focal points of a run.** Pick a run to see its laps with split times, jumps and airtime, blue and orange mini-turbos and boost panels, as pins on the course and as a list; click a moment to jump to it. "Speed colours" paints the line from slow (red) to fast (green).
+- **Show or hide each run, and play them back.** Tick the runs you want on the map; play them together at ½×–4×, scrub, and let the camera follow the run you picked.
+- **Cups in a row are one card.** Playing the same cup again and again shows one card with a strip of tries (rank or how far you got, and the score); pick one to see its races.
+
 ## 1.13.0
 
 - **3D course map with racing lines.** The Map shows the course in 3D (drag to turn, scroll to zoom), read from your own game disc the first time you open it, with up to three lines on it: your best Time Trial, the fastest staff ghost you've raced and the fastest other ghost (a world record when the game says so). A ghost file only stores button presses, so a ghost's line is recorded the first time you race it in a Time Trial. Works with NKit ISO and RVZ/WIA images; a plain ISO or WBFS is encrypted, and the page asks you to convert it to RVZ in Dolphin. Every Time Trial card has a 3D map button. The 2D map of mistakes is still there under "Mistakes".

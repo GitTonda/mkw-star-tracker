@@ -26,17 +26,17 @@ COURSE_FILES = (
 )
 
 # KCL surface types (low 5 bits of a prism's flag) -> what the map draws, or None to skip.
-ROAD, OFFROAD, BOOST, WALL, HAZARD = range(5)
+ROAD, OFFROAD, BOOST, WALL, HAZARD, RAMP, JUMP_PAD = range(7)
 SURFACE = {
     0x00: ROAD, 0x01: ROAD, 0x05: ROAD, 0x09: ROAD, 0x0B: ROAD, 0x13: ROAD, 0x15: ROAD,
     0x16: ROAD, 0x17: ROAD, 0x1D: ROAD,
     0x02: OFFROAD, 0x03: OFFROAD, 0x04: OFFROAD,
-    0x06: BOOST, 0x07: BOOST, 0x08: BOOST,
+    0x06: BOOST, 0x07: RAMP, 0x08: JUMP_PAD,
     0x0C: WALL, 0x0F: WALL, 0x19: WALL, 0x1E: WALL,
     0x0A: HAZARD,
 }   # invisible walls, fall boundaries, cannon and sound/effect triggers: not drawn
 
-CACHE_VERSION = 1
+CACHE_VERSION = 2
 
 
 class CourseError(Exception):
@@ -149,10 +149,37 @@ def kcl(data: bytes) -> list[tuple[tuple, tuple, tuple, int]]:
     return tris
 
 
+def kmp_start(data: bytes) -> dict:
+    """Where the race starts, from course.kmp: the start position (KTPT: position, then rotation
+    in degrees) and the finish line, the checkpoint of type 0 (CKPT: left x/z, right x/z, respawn,
+    type, previous, next). {} when the file doesn't say."""
+    if data[:4] != b"RKMD" or len(data) < 0x10:
+        return {}
+    n, head = struct.unpack_from(">HH", data, 8)
+    out: dict = {}
+    try:
+        for off in struct.unpack_from(f">{n}I", data, 0x10):
+            at = head + off
+            magic, count = data[at:at + 4], struct.unpack_from(">H", data, at + 4)[0]
+            if magic == b"KTPT" and count:
+                x, y, z, _, ry, _ = struct.unpack_from(">6f", data, at + 8)
+                out["start"] = {"pos": [round(x), round(y), round(z)], "yaw": round(ry, 1)}
+            elif magic == b"CKPT":
+                for i in range(count):
+                    x1, z1, x2, z2, _, kind, _, _ = struct.unpack_from(">4f4B", data, at + 8 + i * 0x14)
+                    if kind == 0:
+                        out["finish"] = [[round(x1), round(z1)], [round(x2), round(z2)]]
+                        break
+    except struct.error:
+        return {}
+    return out
+
+
 def course_mesh(szs: bytes) -> dict:
     """The map's mesh from a course .szs: triangles quantised to 16 bits in a bounding box.
     {"bounds": [minx, miny, minz, maxx, maxy, maxz], "pos": base64 u16 x 9 per triangle
-    (little-endian), "kind": base64 u8 per triangle (ROAD..HAZARD), "count": n}."""
+    (little-endian), "kind": base64 u8 per triangle (ROAD..JUMP_PAD), "count": n,
+    "start": {...}, "finish": [[x, z], [x, z]]} (the last two from course.kmp, when present)."""
     files = u8(yaz0(szs) if szs[:4] == b"Yaz0" else szs)
     raw = next((v for k, v in files.items() if k.rsplit("/", 1)[-1] == "course.kcl"), None)
     if raw is None:
@@ -167,9 +194,10 @@ def course_mesh(szs: bytes) -> dict:
     for t in tris:
         for v in t[:3]:
             q += struct.pack("<3H", *(round((v[k] - lo[k]) / span[k] * 65535) for k in range(3)))
+    kmp = next((v for k, v in files.items() if k.rsplit("/", 1)[-1] == "course.kmp"), b"")
     return {"bounds": [round(x, 1) for x in lo + hi], "count": len(tris),
             "pos": base64.b64encode(bytes(q)).decode(),
-            "kind": base64.b64encode(bytes(t[3] for t in tris)).decode()}
+            "kind": base64.b64encode(bytes(t[3] for t in tris)).decode(), **kmp_start(kmp)}
 
 
 def load(disc_path: Path | None, course: int, cache_dir: Path) -> dict:
