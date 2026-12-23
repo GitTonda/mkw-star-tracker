@@ -55,6 +55,12 @@ def selftest() -> int:
     import mkw_star_tracker.app  # noqa: F401
     if sys.platform == "win32":
         import mkw_star_tracker.dolphin.windows  # noqa: F401
+    if getattr(sys, "frozen", False):
+        from .disc import _zstd
+        z = _zstd()   # Dolphin's default RVZ compression; missing if built with Python < 3.14
+        if z is None or z.decompress(z.compress(b"ok")) != b"ok":
+            print("Zstandard is missing: build with Python 3.14 or newer")
+            return 1
     print("ok")
     return 0
 

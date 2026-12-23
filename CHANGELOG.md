@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.14.1
+
+- **The 3D map reads Dolphin's default RVZ files on Windows.** The Windows app came with a Python too old for their Zstandard compression, so the map asked for "Python 3.14 or newer" whatever you had installed. It now comes with 3.14; nothing to install or convert.
+
 ## 1.14.0
 
 - **A better-looking 3D map.** Lit, shaded course with fog and a floor grid, a checkered finish line read from the course's own data, ramps and jump pads in their own colour, and glowing lines.
