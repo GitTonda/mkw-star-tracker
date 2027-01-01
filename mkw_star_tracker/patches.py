@@ -1,6 +1,7 @@
 """Opt-in Gecko codes that make Mario Kart Wii nicer to play without touching how it scores,
 and custom (HD) textures. Each code is copied as published by its author, per disc region, except the
-Mini-turbo Meter: stebler's speedometer with its number block rewritten (tools/hudcodes.py). They're
+Mini-turbo Meter: stebler's speedometer with its number block rewritten (tools/hudcodes.py), and 60 FPS
+for the Japanese and Korean discs, worked out from the author's other code (see MP_60FPS). They're
 switched on or off in the game's own Dolphin settings file (see switch and dolphincfg.set_gecko).
 Nothing here changes races, items or the hidden score, so Star Tracker's reads stay right.
 """
@@ -1721,6 +1722,20 @@ SKIP_FLYOVER = {
         "RMCK01": ["045954F8 480000AC"],
     }
 
+# 60FPS in Multiplayer [Nick Reynolds]: https://wiki.dolphin-emu.org/index.php?title=Mario_Kart_Wii
+# The game always simulates 60 steps a second; with 3 or 4 players it draws every second one. The first line
+# sets how many screen refreshes each picture lasts (1, not 2); the second clears RKSystem's "two steps per
+# picture" flag (+0x69, read by RKSystem::run in doldecomp/mkw). So race speed, timers and scores don't change.
+# Published for RMCP01 and RMCE01. RMCJ01 and RMCK01 use the addresses of his Force 30 FPS code (in Dolphin's
+# own game settings), which writes the same two bytes on every disc; not tried on those two discs yet.
+MP_60FPS = {
+        "RMCE01": ["004250D4 00000001", "0029FD69 00000000"],
+        "RMCP01": ["00429454 00000001", "002A40E9 00000000"],
+        "RMCJ01": ["00428DD4 00000001", "002A3A69 00000000"],
+        "RMCK01": ["00417474 00000001", "002920E9 00000000"],
+    }
+FORCE_30 = "Force 30 FPS"   # Dolphin's own code: writes the same bytes, so only one of the two can be on
+
 PATCHES = [
     {"id": "speedometer", "name": "Pretty Speedometer", "author": "stebler", "cat": "race", "glyph": "speedo",
      "title": "Speedometer in the race HUD",
@@ -1775,6 +1790,12 @@ PATCHES = [
      "title": "Skip the course fly-over",
      "why": "No camera tour of the course before each race: straight to the countdown.",
      "source": "https://mariokartwii.com/showthread.php?tid=2605", "codes": SKIP_FLYOVER},
+    {"id": "mp_60fps", "name": "60FPS in Multiplayer", "author": "Nick Reynolds", "cat": "race", "glyph": "fps",
+     "title": "60 FPS with 3 or 4 players",
+     "why": "Split-screen with 3 or 4 players runs at 30 pictures a second; this makes it 60, as smooth as playing "
+            "alone (50 on a PAL game in 50 Hz mode). Races don't get faster. It's more work for your PC: if the "
+            "game slows down, press Remove.",
+     "source": "https://wiki.dolphin-emu.org/index.php?title=Mario_Kart_Wii", "codes": MP_60FPS},
 ]
 
 # Online play on WiiLink WFC, the free community server that supports Dolphin. Its code is a small
@@ -1949,6 +1970,8 @@ def switch(game_ini_text: str, pid: str, game_id: str, on: bool) -> str:
     p = by_id(pid)
     if p is None or game_id not in p["codes"]:
         return game_ini_text
+    if pid == "mp_60fps" and on:
+        game_ini_text = set_gecko(game_ini_text, FORCE_30, "", [], False)
     if pid not in [x for x, _, _ in HUD_PARTS]:
         return set_gecko(game_ini_text, p["name"], p["author"], p["codes"][game_id], on)
     have, enabled = gecko_state(game_ini_text)

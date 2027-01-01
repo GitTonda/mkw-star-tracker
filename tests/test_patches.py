@@ -29,6 +29,46 @@ class PatchesTest(unittest.TestCase):
         self.assertFalse(any(st.values()))
 
 
+class Multiplayer60Test(unittest.TestCase):
+    # Dolphin's own "Force 30 FPS" [Nick Reynolds], Data/Sys/GameSettings/<id>.ini
+    FORCE_30 = {"RMCP01": ["00429454 00000002", "002A40E9 00000002"], "RMCE01": ["004250D4 00000002", "0029FD69 00000002"],
+                "RMCJ01": ["00428DD4 00000002", "002A3A69 00000002"], "RMCK01": ["00417474 00000002", "002920E9 00000002"]}
+
+    def test_writes_the_bytes_force_30_writes(self):
+        self.assertEqual(patches.MP_60FPS["RMCP01"], ["00429454 00000001", "002A40E9 00000000"])   # as published
+        self.assertEqual(patches.MP_60FPS["RMCE01"], ["004250D4 00000001", "0029FD69 00000000"])
+        for g in GAME_IDS:
+            sixty = [ln.split() for ln in patches.MP_60FPS[g]]
+            self.assertEqual([a for a, _ in sixty], [ln.split()[0] for ln in self.FORCE_30[g]], g)
+            self.assertEqual([v for _, v in sixty], ["00000001", "00000000"], g)
+
+    def test_getting_it_takes_force_30_off(self):
+        from mkw_star_tracker.dolphincfg import gecko_state
+        for g in GAME_IDS:
+            text = patches.switch("[Gecko_Enabled]\n$Force 30 FPS\n$Mine\n", "mp_60fps", g, True)
+            self.assertEqual(gecko_state(text)[1], {"60FPS in Multiplayer", "Mine"})
+            text = patches.switch(text, "mp_60fps", g, False)
+            self.assertEqual(gecko_state(text)[1], {"Mine"})
+
+    def test_force_30_from_run_better_takes_it_off(self):
+        import tempfile
+        from pathlib import Path
+        from types import SimpleNamespace
+        from unittest import mock
+        from mkw_star_tracker import dolphincfg, tweaks
+        from mkw_star_tracker.app import App
+        tuned = {"Core.CPUThread": "True", "Core.GFXBackend": "Vulkan", "Video_Settings.ShaderCompilationMode": "2"}
+        rec = tweaks.recommend(tuned, {}, [{"avg": 90}, {"avg": 90}], platform="linux")
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(dolphincfg, "_backups", lambda: Path(d) / "backup"):
+            ini = Path(d) / "RMCP01.ini"
+            ini.write_text(patches.switch("", "mp_60fps", "RMCP01", True))
+            app = SimpleNamespace(_build_run_better=lambda: None, _rec=rec, _tweak_note="",
+                                  _dolphin=lambda: (SimpleNamespace(game_ini=lambda g: ini), "RMCP01", {}),
+                                  session=SimpleNamespace(dolphin=SimpleNamespace(hooked=False)))
+            App._tweaks(app, {"action": "apply", "ids": ["force30"]})
+            self.assertEqual(dolphincfg.gecko_state(ini.read_text())[1], {"Force 30 FPS"})
+
+
 def gecko_blocks(lines):
     """A Gecko code as (type, address, payload words), read line by line the way the code handler does."""
     words = [w for ln in lines for w in ln.split()]

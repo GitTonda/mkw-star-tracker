@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.15.0
+
+- **60 FPS with 3 or 4 players.** A new add-on in the Shop (Race). Mario Kart Wii drops to 30 pictures a second in 3 and 4 player split-screen; with this it stays at 60. Races run at the same speed, only smoother. It's more work for your PC, so if the game slows down, press Remove. It can't be on together with Dolphin's "Force 30 FPS" code: switching one on takes the other off. The code is published for PAL and USA discs; the Japanese and Korean versions are worked out from the same author's work and not tried yet. Get it, then restart the game in Dolphin.
+
 ## 1.14.1
 
 - **The 3D map reads Dolphin's default RVZ files on Windows.** The Windows app came with a Python too old for their Zstandard compression, so the map asked for "Python 3.14 or newer" whatever you had installed. It now comes with 3.14; nothing to install or convert.

@@ -785,7 +785,7 @@ class App:
 
     def _tweaks(self, body: dict) -> None:
         """Apply chosen recommendations to the game's Dolphin settings file, or undo the last time."""
-        from . import dolphincfg
+        from . import dolphincfg, patches
         self._build_run_better()
         paths, game_id, _ = self._dolphin()
         try:
@@ -801,7 +801,10 @@ class App:
                         sets.update(c["sets"])
                         for sec, ls in c["lines"].items():
                             lines.setdefault(sec, []).extend(ls)
-                    dolphincfg.apply(paths, game_id, sets, lines)
+                    edit = None
+                    if any(c["id"] == "force30" for c in chosen):   # the 60 FPS add-on writes the same bytes
+                        edit = lambda t: patches.switch(t, "mp_60fps", game_id, False)  # noqa: E731
+                    dolphincfg.apply(paths, game_id, sets, lines, edit=edit)
                     log.info("applied Dolphin tweaks for %s: %s", game_id, ", ".join(c["id"] for c in chosen))
                     self._tweak_note = ("Saved. Restart Mario Kart Wii in Dolphin to use it (stop the game, start it again)."
                                         if self.session.dolphin.hooked else "Saved. It applies the next time you start Mario Kart Wii.")

@@ -6,6 +6,7 @@ To get 3 stars, Mario Kart Wii wants you to **win every race and score 250 on it
 
 - **Score in the game's HUD**: the *Star Tracker Score* add-on (Shop) shows your hidden score at your current pace as one coloured number, and flashes what you just lost (walls, hits, falls).
 - **Speedometer and Mini-turbo meter**: two more Shop add-ons drawn in the game's HUD. The mini-turbo meter counts to the next mini-turbo while you drift (white, then blue, then orange).
+- **60 FPS with 3 or 4 players**: a Shop add-on that keeps split-screen as smooth as playing alone.
 - **Stats window**: your 3-star progress across all 32 cups (from your save file), recent cups and what cost you the stars, your weakest courses, and the next cup to aim for.
 - **Move your save** to another PC over Wi-Fi (a 6-digit code) or as a file, with your history merged and Undo.
 - **Garage**: what's still locked (characters, karts, bikes, cups, Mirror) and exactly how to unlock each, with your progress.
